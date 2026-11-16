@@ -150,6 +150,10 @@ Rscript scripts/build_workflows_index.R
   view** (`catalog.json` `views.obs`). `check_obs_pair_parity()` must pass. Do not
   rename `value`, `root_id` or `hex7`; append columns. A catalog view carries a
   `{{table}}` token, never a path.
+- **A surrogate id the release mints is stable** (`obs_id`, `obs_attribute_id`,
+  `sample_measurement_id`): `assemble_core()` derives it from the row's natural key
+  (`assign_stable_ids()`, `stable_id_keys()`), never a row number; a new id-bearing table states
+  its key there. A change to the scheme publishes `obs_id_crosswalk` for that release.
 - Every `sample_key` is `dataset_key:sample_type:id`; `grid_key` / `cruise_key`
   stay denormalized on `obs`; `hex_id` is H3 res 10 on `obs`, aggregate with
   `h3_cell_to_parent()`; `geom` lives on `sample`, never on `obs`.
@@ -290,7 +294,9 @@ Rscript scripts/build_workflows_index.R
   pinned `CC_PUBLISH_FORMAT`; never the code or the release version), it lives at
   `publish_object_path()` (`…/{dataset_key}/{hash24}/`), is named for its `since`, and an
   object that exists is never rebuilt, re-uploaded or deleted; bumping `CC_PUBLISH_FORMAT`
-  is what republishes. Uploads are opt-in flags; `publish_status.qmd` lists what is due.
+  is what republishes. EDI and OBIS stage to the bucket on every run (an unchanged object
+  costs a HEAD); the zip and netCDF uploads are opt-in flags; `publish_status.qmd` lists
+  what is due.
 - **Release objects** (`release-objects`): released parquet is content-addressed
   under `ducklake/tables/{table}/{hash}/`; never build a
   `releases/{v}/parquet/` path by hand, go through `cc_catalog()` /

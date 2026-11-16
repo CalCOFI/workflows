@@ -13,6 +13,22 @@ empty). Conventions: `CLAUDE.md` § "Release rules" and the `release-run` skill.
 
 # Unreleased
 
+## Stable observation ids, and a signature that sees a renamed column
+
+`obs_id` (and `obs_attribute_id`, `sample_measurement_id`) is now derived from each row's natural
+key instead of being a row number over every dataset (calcofi4db 4.42.0): the same observation
+keeps its id in every release, whatever else changed. This release's ids therefore all differ from
+v2026.11.14's; `obs_id_crosswalk` (hidden by default, like a supplemental table) maps each previous
+id to the new one. Before, any change to one dataset renumbered every dataset after it, so
+unchanged data were re-uploaded and re-published, and ties let ids trade places, which shipped
+`calcofi_bottle` in v2026.11.14 with the `obs` objects and the `obs_bio` / `obs_env` pair
+disagreeing on most of its ids (the deprecated `obs` partition was a reused older object). The
+row signature that decides "unchanged" also carries the ordered column names and types now, so
+every table's `content_hash` changes once, in this release. The EDI publisher reads `obs` through
+the catalog's view instead of the deprecated objects. netCDF point files write replicate records
+(several values of one type at one sample and depth) as their own points with a `replicate`
+variable instead of keeping only the largest (calcofi_dic lost 722 values to that).
+
 ## Published files are content-addressed, as the release's tables are
 
 No table changes. The four publishers (download zips, CF netCDF, EDI staging, Darwin Core
@@ -21,8 +37,7 @@ identity is a `content_hash` over the dataset's rows, its metadata record and a 
 version (calcofi4db 4.41.0, `CC_PUBLISH_FORMAT`), the path carries it
 (`…/{dataset_key}/{content_hash[1:24]}/`), and a file names the release its content first
 appeared in (`since`). A release that leaves a dataset alone only lists the existing file;
-nothing is re-uploaded or deleted. Bucket staging for EDI and OBIS is now opt-in
-(`CALCOFI_PUBLISH_EDI_STAGE`, `CALCOFI_PUBLISH_DWCA`), like the zip and netCDF uploads.
+nothing is re-uploaded or deleted.
 
 ## Download bundles: every dataset as zips a researcher can open
 

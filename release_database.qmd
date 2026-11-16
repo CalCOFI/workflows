@@ -2283,6 +2283,38 @@ datatable(d_xw_chk, caption = paste(
 core_keep <- c(core_keep, "grid_crosswalk")
 ```
 
+### Observation id crosswalk
+
+Since calcofi4db 4.42.0 every surrogate id (`obs_id`, `obs_attribute_id`, `sample_measurement_id`)
+is a function of its row's natural key (`assign_stable_ids()`, `stable_id_keys()`), so the same
+observation keeps its id in every release. Through v2026.11.14 `obs_id` was a row number over every
+dataset, renumbered whenever any dataset changed. For the release where the scheme changes,
+**`obs_id_crosswalk`** maps each `obs_id` of the previous promoted release to the id the new rule
+gives the same row (`stable_id_crosswalk()`: the new id is a function of the previous row alone).
+It is published (hidden by default, like a supplemental table) only when some id actually moved,
+so after the transition it is not rebuilt. Built in `con_wdl`, so it is in `core_spec` below.
+
+```{r}
+#| label: obs_id_crosswalk
+prev_for_xw <- calcofi4db::read_promoted_release(bucket = "calcofi-db", prefix = release_prefix)
+prev_cat_xw <- tryCatch(calcofi4r::cc_catalog(prev_for_xw), error = function(e) NULL)
+n_xw_moved <- 0
+if (!is.null(prev_cat_xw) && "obs" %in% names(calcofi4r::cc_catalog_views(prev_cat_xw))) {
+  rp_prev <- function(tb) calcofi4r::cc_read_parquet_sql(calcofi4r::cc_release_sources(prev_cat_xw, tb))
+  n_xw <- stable_id_crosswalk(con_wdl, paste0("(", calcofi4r::cc_view_sql(prev_cat_xw, "obs", rp_prev), ")"),
+                              table = "obs", id_col = "obs_id", out = "obs_id_crosswalk")
+  n_xw_moved <- dbGetQuery(con_wdl, "SELECT count(*) AS n FROM obs_id_crosswalk WHERE obs_id_old <> obs_id")$n
+  # every new id of a row the previous release carried is an id of this release's obs, unless the
+  # row itself changed: report, the release does not stop on a dataset that changed
+  n_xw_found <- dbGetQuery(con_wdl, "SELECT count(*) AS n FROM obs_id_crosswalk x SEMI JOIN obs USING (obs_id)")$n
+  cat(glue("obs_id_crosswalk from {prev_for_xw}: {format(n_xw, big.mark = ',')} rows, ",
+           "{format(n_xw_moved, big.mark = ',')} with a new id, ",
+           "{format(n_xw_found, big.mark = ',')} found in this release's obs\n"))
+  if (n_xw_moved == 0) dbExecute(con_wdl, "DROP TABLE obs_id_crosswalk") else
+    supplemental_keep <- c(supplemental_keep, "obs_id_crosswalk")
+}
+```
+
 ### Relationship integrity
 
 `calcofi4db::check_release_relationships()` (>= 4.7.0) walks every declared key on the
@@ -2486,6 +2518,8 @@ core_spec <- dplyr::bind_rows(
   tibble(table = "isopycnal", partitioned = FALSE),
   # built in [grid_crosswalk] from the assembled grid: no ingest writes it, so it must be exported here
   tibble(table = "grid_crosswalk", partitioned = FALSE),
+  # built in [obs_id_crosswalk] for the release where the id scheme changes (calcofi4db 4.42.0)
+  tibble(table = "obs_id_crosswalk", partitioned = TRUE),
   tibble(table = supp_tbls, partitioned = TRUE))
 core_spec <- core_spec |>
   filter(table %in% dbListTables(con_wdl), !table %in% freeze_stats$table) |>
