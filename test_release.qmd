@@ -43,7 +43,10 @@ previously-promoted version.
 ```{r}
 #| label: setup
 
-devtools::load_all(here::here("../calcofi4db"))
+# the engine package from its sibling checkout; CALCOFI4DB_DIR points a worktree's run at its own
+# calcofi4db (a staging build of a branch must run that branch's package, not main's)
+devtools::load_all(Sys.getenv("CALCOFI4DB_DIR", here::here("../calcofi4db")))
+message(glue::glue("calcofi4db {packageVersion('calcofi4db')} from {Sys.getenv('CALCOFI4DB_DIR', here::here('../calcofi4db'))}"))
 librarian::shelf(
   CalCOFI / calcofi4db,
   DBI,
@@ -1214,10 +1217,14 @@ message(glue(
 # total size) and test_results.json exist and latest.txt points here — the
 # appendix carries the validation result and the "promoted" mark. Notes are not
 # data, so a failure here is a warning, never an un-promotion.
-tryCatch(
+# the notes and the DOI patch go under THIS run's prefix, and never from a staging run:
+# publish_release_notes() defaults to the production prefix, where a staging version's notes,
+# RELEASES.md and a rebuilt versions.json must not land (it stopped only because a staging run
+# leaves RELEASES.md without the version's section)
+if (!staging) tryCatch(
   publish_release_notes(
     release_version, here::here("RELEASES.md"), releases_dir,
-    bucket = gcs_bucket,
+    bucket = gcs_bucket, prefix = release_prefix,
     pkg_versions = c(
       calcofi4db = as.character(packageVersion("calcofi4db")),
       calcofi4r  = as.character(packageVersion("calcofi4r")))),

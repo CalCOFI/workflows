@@ -120,7 +120,10 @@ cat("\n```\n")
 ```{r}
 #| label: setup
 
-devtools::load_all(here::here("../calcofi4db"))
+# the engine package from its sibling checkout; CALCOFI4DB_DIR points a worktree's run at its own
+# calcofi4db (a staging build of a branch must run that branch's package, not main's)
+devtools::load_all(Sys.getenv("CALCOFI4DB_DIR", here::here("../calcofi4db")))
+message(glue::glue("calcofi4db {packageVersion('calcofi4db')} from {Sys.getenv('CALCOFI4DB_DIR', here::here('../calcofi4db'))}"))
 devtools::load_all(here::here("../calcofi4r"))
 # cleanup_gcs_obsolete(dry_run = F)
 librarian::shelf(
@@ -2296,8 +2299,13 @@ so after the transition it is not rebuilt. Built in `con_wdl`, so it is in `core
 
 ```{r}
 #| label: obs_id_crosswalk
-prev_for_xw <- calcofi4db::read_promoted_release(bucket = "calcofi-db", prefix = release_prefix)
-prev_cat_xw <- tryCatch(calcofi4r::cc_catalog(prev_for_xw), error = function(e) NULL)
+# the previous PROMOTED release (CALCOFI_PREV_PREFIX: a staging run maps from production), read
+# by its own URL — calcofi4r::cc_catalog() would follow this run's staging prefix
+xw_prefix   <- Sys.getenv("CALCOFI_PREV_PREFIX", release_prefix)
+prev_for_xw <- calcofi4db::read_promoted_release(bucket = "calcofi-db", prefix = xw_prefix)
+prev_cat_xw <- tryCatch(jsonlite::fromJSON(glue(
+  "https://storage.googleapis.com/calcofi-db/{xw_prefix}/{prev_for_xw}/catalog.json"), simplifyVector = FALSE),
+  error = function(e) NULL)
 n_xw_moved <- 0
 if (!is.null(prev_cat_xw) && "obs" %in% names(calcofi4r::cc_catalog_views(prev_cat_xw))) {
   rp_prev <- function(tb) calcofi4r::cc_read_parquet_sql(calcofi4r::cc_release_sources(prev_cat_xw, tb))
@@ -2591,12 +2599,18 @@ for (tbl in freeze_stats$table) {
 }
 
 # --- the previous release's catalog is the reuse ledger ---------------------
-prev_version <- calcofi4db::read_promoted_release(bucket = "calcofi-db", prefix = release_prefix)
+# CALCOFI_PREV_PREFIX (default: this run's prefix) names whose promoted release is "previous": a
+# staging run of a change to content identity sets it to ducklake/releases, so upload/exists,
+# `since` and the obs_id crosswalk are measured against what consumers actually read. An object
+# the production catalog reuses is uploaded to the staging store anyway when that store lacks it
+# (the `missing` rule below): a staging run reads production, never writes it.
+prev_prefix  <- Sys.getenv("CALCOFI_PREV_PREFIX", release_prefix)
+prev_version <- calcofi4db::read_promoted_release(bucket = "calcofi-db", prefix = prev_prefix)
 prev_catalog <- NULL
 if (!is.na(prev_version) && prev_version != release_version) {
   prev_catalog <- tryCatch(
     jsonlite::fromJSON(glue(
-      "https://storage.googleapis.com/calcofi-db/{release_prefix}/{prev_version}/catalog.json"),
+      "https://storage.googleapis.com/calcofi-db/{prev_prefix}/{prev_version}/catalog.json"),
       simplifyVector = TRUE),
     error = function(e) { message(glue("no previous catalog readable ({conditionMessage(e)})")); NULL })
 }
