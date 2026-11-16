@@ -95,8 +95,17 @@ RELEASE <- "v2026.07.17"
 PQ      <- function(tbl) cc_release_parquet(tbl, RELEASE)
 CACHE   <- here("data/cache"); dir.create(CACHE, recursive = TRUE, showWarnings = FALSE)
 
-NC_URL   <- glue("https://storage.calcofi.io/calcofi-files-public/netcdf/ctd-cast/{RELEASE}/ctd-cast.nc")
-NCF_URL  <- glue("https://storage.calcofi.io/calcofi-files-public/netcdf/ctd-cast_full/{RELEASE}/ctd-cast_full.nc")
+# the netCDF through its dataset's manifests.json (the ids became calcofi_ctd-cast[_full] in
+# 2026-08, and files are content-addressed since 2026-11): this release's file, else the newest
+nc_url <- function(ds, release) {
+  h <- jsonlite::fromJSON(glue("https://storage.googleapis.com/calcofi-files-public/netcdf/{ds}/manifests.json"),
+                          simplifyVector = FALSE)$releases
+  hit <- Filter(function(r) identical(r$version, release), h)
+  if (!length(hit)) hit <- h[order(vapply(h, `[[`, "", "version"), decreasing = TRUE)][1]
+  hit[[1]]$canonical_url
+}
+NC_URL   <- nc_url("calcofi_ctd-cast", RELEASE)
+NCF_URL  <- nc_url("calcofi_ctd-cast_full", RELEASE)
 NC_PATH  <- file.path(CACHE, "ctd-cast.nc")
 NCF_PATH <- file.path(CACHE, "ctd-cast_full.nc")
 
