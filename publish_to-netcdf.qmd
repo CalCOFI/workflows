@@ -388,16 +388,25 @@ build_one <- function(ds, plan) {
     grain <- c("sample_key", "depth_min_m", ident)
     carry <- intersect(c("cruise_key", "grid_key", "latitude", "longitude", "datetime"),
                        dbGetQuery(con, glue("DESCRIBE SELECT * FROM read_parquet('{part}')"))$column_name)
+    part_cols <- dbGetQuery(con, glue("DESCRIBE SELECT * FROM read_parquet('{part}')"))$column_name
+    # replicates — several rows of one type in one grain group (calcofi_dic: records the ingest
+    # matched onto one bottle; phytoplankton, farallon) — each get their own point, numbered in
+    # record order (time, position, then value and the stable obs_id); MAX() used to keep one
+    # and drop the rest (722 dic values in v2026.11.14). Nothing is averaged.
     sql <- obs_wide_sql(ds, mts, obs_tbl = glue("read_parquet('{part}')"),
                         grain = grain, carry = carry, order_by = grain,
-                        count_col = "n_long")
+                        count_col = "n_long", replicate_col = "replicate",
+                        replicate_by = c(carry, "measurement_value", intersect("obs_id", part_cols)))
     wide <- dbGetQuery(con, sql)
-    # more long rows than measurement types inside one grain group means MAX()
-    # discarded a value — report it rather than let it vanish
-    dup_n <- sum(wide$n_long > length(mts))
+    n_long_rel <- dbGetQuery(con, glue("SELECT count(*) AS n FROM read_parquet('{part}') WHERE dataset_key = '{ds}'
+                                         AND measurement_type IN ({paste0(\"'\", mts, \"'\", collapse = ', ')})"))$n
+    stopifnot("every long obs row must reach a wide row" = sum(wide$n_long) == n_long_rel)
     wide$n_long <- NULL
-    if (dup_n) cat(glue("\n- `{ds}`: {dup_n} grain group(s) held more rows than ",
-                        "measurement types — duplicate values collapsed\n"))
+    if (max(wide$replicate) == 1) wide$replicate <- NULL else {
+      if (shape != "point") stop(glue("{ds}: replicates in a {shape} dataset; only point files carry a replicate variable"))
+      cat(glue("\n- `{ds}`: {sum(wide$replicate > 1)} replicate point(s) written beside their first ",
+               "(up to {max(wide$replicate)} per sample, depth and taxon) — none dropped\n"))
+    }
     if ("datetime" %in% names(wide)) {
       wide$time <- as.numeric(wide$datetime); wide$datetime <- NULL
     }
@@ -531,7 +540,7 @@ build_one <- function(ds, plan) {
     wide$depth <- NULL; obs_cols <- setdiff(obs_cols, "depth")
   }
   keep <- c(intersect(c("sample_key", "cruise_key", "grid_key"), names(wide)),
-            obs_cols, ident, intersect("scientific_name", names(wide)), mts)
+            obs_cols, ident, intersect(c("scientific_name", "replicate"), names(wide)), mts)
   wide <- wide[, unique(keep), drop = FALSE]
 
   d_obs <- ncdim_def("obs", "", seq_len(nrow(wide)), create_dimvar = FALSE)
@@ -541,6 +550,13 @@ build_one <- function(ds, plan) {
   nc_profile_atts(nc, mts, var_meta, profile_vars = character(),
                   profile_id_var = NULL, feature_type = "point",
                   obs_cols = obs_cols)
+  if ("replicate" %in% names(wide)) {
+    ncatt_put(nc, "replicate", "long_name", "replicate number within sample, depth and taxon")
+    ncatt_put(nc, "replicate", "comment", paste(
+      "1 for the first (or only) value of each measurement at a sample, depth and taxon; 2, 3, ...",
+      "for further records the provider reports at the same sample and depth, in the order of",
+      "their own time and position. Each is its own point; none is averaged."))
+  }
   nc_close(nc)
 
   list(note = glue("{nrow(wide)} points, {length(mts)} measurement variables"),

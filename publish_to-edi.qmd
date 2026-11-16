@@ -139,7 +139,15 @@ EDI_STAGE_ROOT <- "publish/edi"
 staged_url <- function(key, content_hash, file)
   glue("{BASE_HTTPS}/{publish_object_path('edi', key, content_hash, file)}")
 # copying packages to gs://calcofi-db/publish/edi/ is opt-in, as every publisher's upload is
-STAGE_GCS <- identical(Sys.getenv("CALCOFI_PUBLISH_EDI_STAGE"), "true") && !STAGING
+# staging to gs://calcofi-db/publish/edi/ is the default, as it always was (owner, 2026-11-16);
+# CALCOFI_PUBLISH_EDI_STAGE=false holds it. Content-addressed, so an unchanged package costs HEADs
+STAGE_GCS <- !identical(Sys.getenv("CALCOFI_PUBLISH_EDI_STAGE"), "false") && !STAGING
+# the no-licence override (off by default): a dataset whose record states no licence is built
+# with an EML that says so plainly (calcofi4db::eml_rights_unstated(); never a licence's name),
+# check_eml() reports `license_unstated` (a warning) instead of the blocking `no_license`, and
+# so the package is no longer held back for that reason. The deposit at EDI itself still
+# needs CALCOFI_PUBLISH_EDI=true and credentials.
+ALLOW_NO_LICENSE <- identical(Sys.getenv("CALCOFI_EDI_ALLOW_NO_LICENSE"), "true")
 # per-dataset row signatures of shared release objects, cached by content_hash
 # (true forever: objects are content-addressed); shared by every publisher
 SIG_CACHE <- here("data/publish/object_signatures.csv")
@@ -231,7 +239,11 @@ dbExecute(con, "SET preserve_insertion_order = true")
 # references (an excluded supplemental contributes nothing but its name)
 entity_tables <- function(key)
   plan_tbl$table[plan_tbl$dataset_key == key & plan_tbl$class != "excluded_supplemental"]
-sigs <- publish_object_signatures(con, catalog, unique(unlist(lapply(names(records), entity_tables))),
+# a view's rows are signed through the tables it reads (obs -> obs_bio + obs_env), never through the
+# deprecated objects the view replaces
+view_srcs <- function(tbls) { v <- calcofi4r::cc_catalog_views(catalog)
+  unique(unlist(lapply(tbls, function(t) if (t %in% names(v)) calcofi4r::cc_view_tables(v[[t]]) else t))) }
+sigs <- publish_object_signatures(con, catalog, view_srcs(unique(unlist(lapply(names(records), entity_tables)))),
                                   owners = owners, cache = SIG_CACHE, base_url = BASE_HTTPS)
 code_parts <- publish_code_parts(CODE_FILES)
 
@@ -242,7 +254,7 @@ for (key in names(records)) {
   taxa <- Filter(function(t) key %in% vapply(t[["datasets"]] %||% list(), function(d) d[["dataset_key"]] %||% "", ""),
                  coverage_json[["taxa"]] %||% list())
   fps[[key]] <- publish_fingerprint(
-    data     = publish_data_parts(sigs, key, tbls),
+    data     = publish_data_parts(sigs, key, view_srcs(tbls)),
     metadata = list(
       record   = publish_record_digest(records[[key]]),
       sidecar  = sidecars[[key]],
@@ -250,6 +262,7 @@ for (key in names(records)) {
       columns  = cols[sub("\\..*$", "", names(cols)) %in% tbls],
       taxa     = taxa,
       gear     = gear,
+      rights   = if (ALLOW_NO_LICENSE) "unstated-statement" else "record",
       excluded = plan_tbl$table[plan_tbl$dataset_key == key & plan_tbl$class == "excluded_supplemental"]),
     code     = code_parts,
     format   = CC_PUBLISH_FORMAT[["edi"]])
@@ -319,7 +332,7 @@ for (key in names(records)) {
 
   # ---- build ----------------------------------------------------------------
   doc <- build_eml(rec, sidecar = sidecars[[key]], meta = meta_json, coverage = coverage_json,
-                   release = release_block, gear = gear)
+                   release = release_block, gear = gear, unstated_rights = ALLOW_NO_LICENSE)
   ch <- fps[[key]]$content_hash
   pkg_dir <- file.path(OUT_DIR, key, substr(ch, 1, 24))
   unlink(pkg_dir, recursive = TRUE)
@@ -348,10 +361,19 @@ for (key in names(records)) {
     }
     # cls == "csv": write this dataset's rows for `tb` to a local CSV
     csv_path <- file.path(pkg_dir, glue("{tb}.csv"))
-    plan_i <- edi_table_read_plan(catalog, tb, key)
-    from_sql <- if (plan_i$mode == "partition")
-      glue("read_parquet('{plan_i$url}')") else
-      glue("read_parquet([{paste(sprintf(\"'%s'\", plan_i$urls), collapse=', ')}]) {plan_i$filter_sql}")
+    # a table the catalog serves as a VIEW (obs, over obs_bio + obs_env since v2026.09) is read
+    # through it: the deprecated `obs` objects ship only until `removed_in`, and in v2026.11.14 the
+    # bottle's disagreed with the view on 8,813,087 obs_ids (stale object reuse; calcofi4db 4.42.0)
+    views <- calcofi4r::cc_catalog_views(catalog)
+    if (tb %in% names(views)) {
+      rp_https <- function(t) calcofi4r::cc_read_parquet_sql(calcofi4r::cc_release_sources(catalog, t, base_https = BASE_HTTPS))
+      from_sql <- glue("({calcofi4r::cc_view_sql(catalog, tb, rp_https)}) WHERE dataset_key = '{key}' ORDER BY obs_id")
+    } else {
+      plan_i <- edi_table_read_plan(catalog, tb, key)
+      from_sql <- if (plan_i$mode == "partition")
+        glue("read_parquet('{plan_i$url}')") else
+        glue("read_parquet([{paste(sprintf(\"'%s'\", plan_i$urls), collapse=', ')}]) {plan_i$filter_sql}")
+    }
     dbExecute(con, glue(
       "COPY (SELECT * FROM {from_sql}) TO '{csv_path}' (FORMAT CSV, HEADER, DELIMITER ',', NULLSTR '')"))
     csv_bytes  <- file.size(csv_path)
@@ -437,8 +459,17 @@ inspect it, and so PASTA can fetch each entity from the URL its EML names. The a
 content-addressed, as a release table's is: `gs://calcofi-db/publish/edi/{dataset_key}/{content_hash[1:24]}/`.
 A package whose content already exists there is never written again, nothing is ever
 deleted (a package a newer content replaced stays where its EML says it is), and this
-release's `manifest.csv` is kept under `publish/edi/releases/{version}/`. Staging is opt-in,
-`CALCOFI_PUBLISH_EDI_STAGE=true`; a staging run stages nothing.
+release's `manifest.csv` is kept under `publish/edi/releases/{version}/`. Staging runs on every
+render (`CALCOFI_PUBLISH_EDI_STAGE=false` holds it); a staging run stages nothing.
+
+**No licence on the record.** By default such a package is built and staged but its EML has no
+`intellectualRights`, and `check_eml()`'s `no_license` blocks the deposit.
+`CALCOFI_EDI_ALLOW_NO_LICENSE=true` (off by default) writes an `intellectualRights` that says no
+licence has been established and whom to ask (`calcofi4db::eml_rights_unstated()`, never a
+licence's name); `check_eml()` then reports `license_unstated`, a warning, and the deposit is no
+longer held for it. EML 2.2 permits a free-text `intellectualRights` (and its absence), so the
+document stays schema-valid; EDI's own guidance asks for a CC0 or CC BY licence, so expect its
+evaluation to flag the statement. The deposit still needs `CALCOFI_PUBLISH_EDI=true`.
 
 ```{r}
 #| label: stage
@@ -454,7 +485,7 @@ if (STAGE_GCS) {
   }
   put_gcs_file(file.path(OUT_DIR, "manifest.csv"), glue("gs://calcofi-db/publish/edi/releases/{RELEASE_VERSION}/manifest.csv"))
   put_gcs_file(file.path(OUT_DIR, "manifest.csv"), "gs://calcofi-db/publish/edi/manifest.csv")
-} else cat(glue("CALCOFI_PUBLISH_EDI_STAGE is not true (or a staging run): nothing staged to GCS; ",
+} else cat(glue("CALCOFI_PUBLISH_EDI_STAGE=false (or a staging run): nothing staged to GCS; ",
                 "the packages are local under {OUT_DIR}"), "\n")
 ```
 

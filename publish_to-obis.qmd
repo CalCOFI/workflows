@@ -130,13 +130,15 @@ CODE_FILES <- c(here("publish_to-obis.qmd"), file.path(PKG_DIR, "R/dwc.R"),
 # the duplicate check asks api.obis.org; off-line it is skipped, never faked
 NET  <- !identical(Sys.getenv("CALCOFI_OFFLINE"), "true")
 # copying archives to gs://calcofi-db/publish/dwca/ is opt-in, as every publisher's upload is
-STAGE_GCS <- identical(Sys.getenv("CALCOFI_PUBLISH_DWCA"), "true") && !STAGING
+# staging to gs://calcofi-db/publish/dwca/ is the default, as it always was (owner, 2026-11-16);
+# CALCOFI_PUBLISH_DWCA=false holds it. Content-addressed, so an unchanged archive costs a HEAD
+STAGE_GCS <- !identical(Sys.getenv("CALCOFI_PUBLISH_DWCA"), "false") && !STAGING
 DWCA_HTTPS <- glue("{BASE_HTTPS}/publish/dwca")
 
 cat(glue("release  : {RELEASE} (prefix {RELEASE_PREFIX})"), "\n")
 cat(glue("output   : {OUT_DIR}"), "\n")
 cat(glue("network  : {NET} (set CALCOFI_OFFLINE=true to skip the OBIS duplicate check)"), "\n")
-cat(glue("stage    : {STAGE_GCS} (CALCOFI_PUBLISH_DWCA=true copies new archives to gs://calcofi-db/publish/dwca/)"), "\n")
+cat(glue("stage    : {STAGE_GCS} (CALCOFI_PUBLISH_DWCA=false holds staging to gs://calcofi-db/publish/dwca/)"), "\n")
 if (length(ONLY)) cat(glue("restricted to: {paste(ONLY, collapse = ', ')}"), "\n")
 ```
 
@@ -506,8 +508,8 @@ if (nrow(fin)) kable(fin[fin$finding != "ok", ],
 An archive is uploaded to the IPT by hand and only after its provider agrees, but the
 bundle itself should be inspectable before that — by the provider, and by the dataset
 page (calcofi.io/datasets/{dataset_key}/ lists it under *Archives & portals* as "built,
-not deposited"). Under `CALCOFI_PUBLISH_DWCA=true`, every archive built here (new content
-only: one that exists is never written again) is copied to its content-addressed address,
+not deposited"). On every render (`CALCOFI_PUBLISH_DWCA=false` holds it), every archive built
+here (new content only: one that exists is never written again) is copied to its content-addressed address,
 `gs://calcofi-db/publish/dwca/{dataset_key}/{content_hash[1:24]}/{dataset_key}_{since}.zip`,
 with the dataset's `{dataset_key}_manifest.json` beside its folders and this release's copy
 under `publish/dwca/releases/{version}/`. Nothing is deleted; a staging run stays local.
@@ -528,7 +530,7 @@ if (STAGE_GCS && nrow(res)) {
     put_gcs_file(mp, glue("gs://calcofi-db/publish/dwca/releases/{RELEASE}/{k}_manifest.json"), content_type = "application/json")
     put_gcs_file(mp, glue("gs://calcofi-db/publish/dwca/{k}/{k}_manifest.json"), content_type = "application/json")
   }
-} else cat(glue("CALCOFI_PUBLISH_DWCA is not true (or a staging run): nothing staged to GCS; ",
+} else cat(glue("CALCOFI_PUBLISH_DWCA=false (or a staging run): nothing staged to GCS; ",
                 "{sum(res$status == 'built')} new archive(s) are local under {OUT_DIR}"), "\n")
 ```
 
