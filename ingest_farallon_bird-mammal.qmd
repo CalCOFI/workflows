@@ -136,6 +136,7 @@ if (overwrite) {
 dir_create(dirname(db_path))
 con <- get_duckdb_con(db_path)
 load_duckdb_extension(con, "spatial")
+load_duckdb_extension(con, "json")
 ```
 
 ## Read Source Data
@@ -356,6 +357,52 @@ d_observation <- d_ob |>
             observation_id = idnum)
 dbWriteTable(con, "bird_mammal_observation", d_observation, overwrite = TRUE)
 cat(glue("bird_mammal_observation: {nrow(d_observation)} rows"), "\n")
+```
+
+## Drop Short Transects
+
+The Farallon Institute routinely leaves transect bins under 1 km out of its own
+analyses (Sarah Ann Thompson, 2026-12-05), so the release does the same. Longer
+bins stay: the early counts (1987 to about 1995) were timed 5-minute counts of
+roughly 10 km and are valid. Dropping the shorts also keeps a tiny bin from
+turning a handful of birds into an extreme per-km² density. A dropped transect
+takes its observations with it, so nothing is left without a transect.
+
+```{r}
+#| label: short_transects
+
+min_transect_km <- 1   # provider's own exclusion rule; change here only if they do
+
+n_tr_0   <- dbGetQuery(con, "SELECT COUNT(*) FROM bird_mammal_transect")[[1]]
+n_ob_0   <- dbGetQuery(con, "SELECT COUNT(*) FROM bird_mammal_observation")[[1]]
+n_nolen  <- dbGetQuery(con, "SELECT COUNT(*) FROM bird_mammal_transect WHERE length_m IS NULL")[[1]]
+short_sql <- glue("length_m < {min_transect_km * 1000}")  # a NULL length is kept, not guessed at
+
+dbExecute(con, glue("
+  DELETE FROM bird_mammal_observation
+  WHERE gis_key IN (SELECT gis_key FROM bird_mammal_transect WHERE {short_sql})"))
+dbExecute(con, glue("DELETE FROM bird_mammal_transect WHERE {short_sql}"))
+
+n_tr_1 <- dbGetQuery(con, "SELECT COUNT(*) FROM bird_mammal_transect")[[1]]
+n_ob_1 <- dbGetQuery(con, "SELECT COUNT(*) FROM bird_mammal_observation")[[1]]
+cat(glue("transects under {min_transect_km} km dropped: {n_tr_0 - n_tr_1} of {n_tr_0} ",
+         "({round(100 * (n_tr_0 - n_tr_1) / n_tr_0, 1)}%); ",
+         "their observations dropped: {n_ob_0 - n_ob_1} of {n_ob_0}; ",
+         "transects with no length kept: {n_nolen}"), "\n")
+
+# what is left: the length spread, so an oversized bin would show up here
+dbGetQuery(con, "
+  SELECT COUNT(*) AS n,
+         MIN(length_m) / 1000 AS min_km,
+         quantile_cont(length_m, 0.5) / 1000 AS median_km,
+         quantile_cont(length_m, 0.99) / 1000 AS p99_km,
+         MAX(length_m) / 1000 AS max_km
+  FROM bird_mammal_transect") |>
+  datatable(caption = "Transect length after dropping bins under 1 km", rownames = FALSE)
+
+n_orph <- dbGetQuery(con, "SELECT COUNT(*) FROM bird_mammal_observation o
+  LEFT JOIN bird_mammal_transect t USING (gis_key) WHERE t.gis_key IS NULL")[[1]]
+stopifnot("observations left without a transect after the short-transect drop" = n_orph == 0)
 ```
 
 ## Resolve cruise_key + Spatial
