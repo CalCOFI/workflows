@@ -13,6 +13,26 @@ empty). Conventions: `CLAUDE.md` § "Release rules" and the `release-run` skill.
 
 # Unreleased
 
+## Bottle values: only observed bottles feed anything derived; every record in `obs_bottle_full`
+
+The bottle database mixes the bottles themselves with records that are not one observed bottle,
+and until now the release treated them all alike. Its record indicator (RecInd) tells them apart
+(Rasmus Swalethorp, 2026-12-04): 3 is an observed bottle; 5 means use the CTD data only and ignore
+any bottle values; 6 is an extra bottle, usually at a duplicate depth; 7 is a value interpolated to
+a standard depth, mostly for nutrients. Of the 895,371 records, 474,987 are RecInd 3, 81,177 are 5,
+4,202 are 6, 335,003 are 7 and two (2005) are 4, a code not defined.
+
+- `obs`, and so `obs_env`, now carries only RecInd 3 for `calcofi_bottle`. Everything built from
+  it follows: the bottle `climatology` and anomalies, the bottle-derived sigma-theta, spiciness and
+  nitracline, the Explorer, the transect apps and the station portal.
+- A new supplemental table, `obs_bottle_full`, holds every bottle record in the shape of `obs` plus
+  `rec_ind`, so the old interpolated values can still be downloaded, labelled
+  (`cc_get_db(supplemental = TRUE)`).
+- Ten cruises of 1969-1983 (401 casts) have no RecInd 3 record: every value is RecInd 5 or 7.
+  Their casts stay in `sample`, and their values are in `obs_bottle_full` only. Whether RecInd 5,
+  which outnumbers observed bottles in the 1970s, is an early STD/CTD reading that belongs in `obs`
+  is asked of the provider.
+
 ## Farallon transect bins shorter than 1 km are dropped
 
 Farallon Institute bird and mammal transect bins under 1 km, and their observations, are no longer

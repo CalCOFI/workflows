@@ -33,6 +33,7 @@ calcofi:
     - {table: sample, shared: true, note: "core event dimension (cast -> bottle adjacency list)"}
     - {table: obs, shared: true, note: "core observations (env, bottle hydrography)"}
     - {table: sample_measurement, shared: true, note: "cast conditions + bottom depth"}
+    - {table: obs_bottle_full, supplemental: true, note: "every bottle record with its RecInd (rec_ind), the interpolated and extra records (RecInd 4-7) that obs leaves out included"}
     - {table: measurement_type, shared: true, note: "shared registry across bottle/ctd/dic"}
   erd:
     color: "#f5cad9"
@@ -1694,14 +1695,63 @@ append_sample(con, glue("
          NULL::VARCHAR AS tow_type
   FROM bottle b JOIN casts c USING (cast_id)"))
 
-# obs — the long bottle measurements, at realm = 'env'
-append_obs(con, glue("
+# obs — the long bottle measurements, at realm = 'env', OBSERVED BOTTLES ONLY.
+# The bottle database's record indicator (RecInd, `rec_ind`) tells the bottles
+# themselves (3) from records that are not one observed bottle (Rasmus Swalethorp,
+# 2026-12-04): 5 = use CTD data only, ignore bottle values if present; 6 = extra
+# bottle, usually at a duplicate depth; 7 = interpolated to a standard depth,
+# primarily for nutrients. 4 (two 2005 surface rows) is undefined. "Anything that
+# is not an observation should not be included in anything downstream", so only
+# RecInd 3 reaches `obs`, and through it obs_env, the climatology, the bottle-derived
+# sigma-theta, spiciness and nitracline, the Explorer and the transect apps. Every
+# record, with its rec_ind, ships in the supplemental obs_bottle_full below, so a
+# download can still get the old interpolated values, labelled.
+REC_IND_OBSERVED <- 3L
+obs_select <- glue("
   SELECT 'env', '{ds_key}', {ns_key(ds_key, 'bottle', 'b.bottle_id')},
          c.grid_key, c.cruise_key, c.latitude, c.longitude,
          CAST(c.datetime_start_utc AS TIMESTAMP), b.depth_m, b.depth_m,
          NULL::VARCHAR, NULL::VARCHAR,
          m.measurement_type, m.measurement_value, m.measurement_qual, m.measurement_prec
-  FROM bottle_measurement m JOIN bottle b USING (bottle_id) JOIN casts c USING (cast_id)"))
+  FROM bottle_measurement m JOIN bottle b USING (bottle_id) JOIN casts c USING (cast_id)")
+stopifnot("every bottle carries a RecInd" =
+  dbGetQuery(con, "SELECT COUNT(*) FROM bottle WHERE TRY_CAST(rec_ind AS INTEGER) IS NULL")[[1]] == 0)
+append_obs(con, glue("{obs_select} WHERE TRY_CAST(b.rec_ind AS INTEGER) = {REC_IND_OBSERVED}"))
+
+# obs_bottle_full — every bottle record, the observed ones included, with its
+# rec_ind: the same rows obs would have held before 2026-12, plus one column.
+n_full <- append_obs(con, obs_tbl = "obs_bottle_full", select_sql = obs_select)
+dbExecute(con, "ALTER TABLE obs_bottle_full ADD COLUMN rec_ind INTEGER")
+dbExecute(con, glue("
+  UPDATE obs_bottle_full f SET rec_ind = TRY_CAST(b.rec_ind AS INTEGER)
+  FROM bottle b WHERE f.sample_key = {ns_key(ds_key, 'bottle', 'b.bottle_id')}"))
+
+# what leaves obs, per measurement type: the before/after a reader of the release
+# notes (and the provider) sees
+d_rec_ind <- dbGetQuery(con, "
+  SELECT measurement_type, COUNT(*) AS n_all,
+         COUNT(*) FILTER (WHERE rec_ind = 3) AS n_observed,
+         COUNT(*) FILTER (WHERE rec_ind = 4) AS n_rec4,
+         COUNT(*) FILTER (WHERE rec_ind = 5) AS n_rec5,
+         COUNT(*) FILTER (WHERE rec_ind = 6) AS n_rec6,
+         COUNT(*) FILTER (WHERE rec_ind = 7) AS n_rec7,
+         ROUND(100 * COUNT(*) FILTER (WHERE rec_ind <> 3) / COUNT(*), 1) AS pct_out
+  FROM obs_bottle_full GROUP BY 1 ORDER BY n_all DESC")
+datatable(d_rec_ind, rownames = FALSE, caption = paste(
+  "Bottle values by RecInd: only RecInd 3 (observed) reaches obs; all are in obs_bottle_full."))
+d_rec_ind_cruise <- dbGetQuery(con, "
+  SELECT cruise_key, COUNT(DISTINCT sample_key) AS bottles
+  FROM obs_bottle_full GROUP BY 1 HAVING bool_and(rec_ind <> 3) ORDER BY 1")
+# the supplemental table is published, so it takes the same bounds assertion as obs
+# (the CTD and METS full tables do the same): it derives from the guarded
+# bottle_measurement, so a violation here means that link broke
+b_full <- check_measurement_bounds(con, "obs_bottle_full", mt = d_meas_type)
+stopifnot("obs_bottle_full must inherit the bounds guard applied to bottle_measurement" =
+            sum(b_full$status == "out_of_range") == 0)
+cat(glue("obs_bottle_full: {format(n_full, big.mark=',')} rows; ",
+         "{format(sum(d_rec_ind$n_all - d_rec_ind$n_observed), big.mark=',')} not RecInd 3 ",
+         "and so not in obs; {nrow(d_rec_ind_cruise)} cruise(s) with no observed bottle: ",
+         "{paste(d_rec_ind_cruise$cruise_key, collapse = ', ')}"), "\n")
 
 # sample_measurement — event-level cast conditions (wind, sea state, bottom
 # depth, …). `cast_id` is DOUBLE in cast_condition, so cast through BIGINT first
@@ -1729,10 +1779,26 @@ stopifnot(
   "sample_key must be globally unique" =
     dbGetQuery(con, "SELECT COUNT(*) FROM (SELECT sample_key FROM sample
                      GROUP BY 1 HAVING COUNT(*) > 1)")[[1]] == 0,
-  "obs must be one row per bottle measurement" =
+  "obs must be one row per OBSERVED (RecInd 3) bottle measurement" =
     core$obs ==
+    dbGetQuery(con, glue("SELECT COUNT(*) FROM bottle_measurement m JOIN bottle b USING (bottle_id)
+                     JOIN casts c USING (cast_id)
+                     WHERE TRY_CAST(b.rec_ind AS INTEGER) = {REC_IND_OBSERVED}"))[[1]],
+  "obs_bottle_full must be one row per bottle measurement" =
+    n_full ==
     dbGetQuery(con, "SELECT COUNT(*) FROM bottle_measurement m JOIN bottle b USING (bottle_id)
                      JOIN casts c USING (cast_id)")[[1]],
+  "every obs_bottle_full row carries its rec_ind" =
+    dbGetQuery(con, "SELECT COUNT(*) FROM obs_bottle_full WHERE rec_ind IS NULL")[[1]] == 0,
+  "obs is exactly obs_bottle_full's RecInd 3 rows" =
+    dbGetQuery(con, "SELECT COUNT(*) FROM (
+                       SELECT sample_key, measurement_type, measurement_value FROM obs
+                       EXCEPT ALL
+                       SELECT sample_key, measurement_type, measurement_value FROM obs_bottle_full
+                       WHERE rec_ind = 3)")[[1]] == 0,
+  "every obs_bottle_full.sample_key must resolve in sample" =
+    dbGetQuery(con, "SELECT COUNT(*) FROM obs_bottle_full f LEFT JOIN sample s USING (sample_key)
+                     WHERE s.sample_key IS NULL")[[1]] == 0,
   "every bottle must resolve to its cast" =
     dbGetQuery(con, "SELECT COUNT(*) FROM sample c LEFT JOIN sample p
                      ON c.parent_sample_key = p.sample_key
@@ -1778,8 +1844,8 @@ compat <- c(
   bottle_measurement = "
     SELECT obs_id AS bottle_measurement_id,
            CAST(split_part(sample_key, ':', 3) AS BIGINT) AS bottle_id,
-           measurement_type, measurement_value, measurement_qual, measurement_prec
-    FROM obs WHERE dataset_key = 'calcofi_bottle'")
+           measurement_type, measurement_value, measurement_qual, measurement_prec, rec_ind
+    FROM obs_bottle_full WHERE dataset_key = 'calcofi_bottle'")
 for (nm in names(compat)) {
   # DROP has to know which it is: DuckDB refuses "DROP TABLE" on a view (and
   # vice versa), and a re-run inside one session finds the view already there
@@ -1816,15 +1882,17 @@ mismatches <- list(
 # export only tables this ingest creates (dependency _new deltas added later)
 # core shards + the shared refs this ingest owns; casts/bottle/bottle_measurement
 # /cast_condition are VIEWs over the core now, not stored bytes
-own_tables <- core_output_tables(con, extra = c("measurement_type", "dataset"))
+own_tables <- core_output_tables(con, extra = c("obs_bottle_full", "measurement_type", "dataset"))
 
 parquet_stats <- write_parquet_outputs(
   con              = con,
   output_dir       = dir_parquet,
   tables           = own_tables,
+  partition_by     = list(obs_bottle_full = "cruise_key"),
   sort_by          = list(
-    obs    = c("grid_key", "measurement_type"),
-    sample = "hilbert:longitude,latitude"),
+    obs             = c("grid_key", "measurement_type"),
+    obs_bottle_full = c("grid_key", "depth_min_m", "measurement_type", "datetime"),
+    sample          = "hilbert:longitude,latitude"),
   strip_provenance = FALSE,
   mismatches       = mismatches
 )
