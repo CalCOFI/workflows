@@ -16,6 +16,10 @@
       "name_long": "Sample Measurement",
       "description_md": "Event-level (effort) measurements: quantities that describe the sampling event itself rather than anything observed in it — net volume filtered, standard haul factor, proportion sorted, bottle cast conditions. Kept apart from `obs` so effort is never mistaken for an observation."
     },
+    "obs_bottle_full": {
+      "name_long": "Observation (Full Bottle)",
+      "description_md": "Supplemental: every record of the bottle database, identical in shape to `obs` plus `rec_ind`. `obs` carries only the observed bottles (RecInd 3); this table adds the records that are not one observed bottle (RecInd 5 use CTD data only, 6 extra bottle at a duplicate depth, 7 interpolated to a standard depth, 4 undefined), labelled, for download. Nothing derived (climatology, nitracline, sigma-theta, the apps) reads it. Opt in with `cc_get_db(supplemental = TRUE)`."
+    },
     "measurement_type": {
       "name_long": "Measurement Type",
       "description_md": "reference table for measurement/condition type codes with units and descriptions"
@@ -235,7 +239,7 @@
     },
     "obs.obs_id": {
       "name_long": "Observation ID",
-      "description_md": "Surrogate key, renumbered globally when the release concatenates the per-dataset shards."
+      "description_md": "Surrogate key, numbered inside its dataset's block (`metadata/id_block.csv`) when the release concatenates the per-dataset shards: it changes only when its own dataset's rows change."
     },
     "obs.realm": {
       "name_long": "Realm",
@@ -308,6 +312,100 @@
     "obs.hex_id": {
       "name_long": "Hex ID",
       "description_md": "H3 cell at resolution 10, stored as UBIGINT. Aggregate coarser at query time with `h3_cell_to_parent(hex_id, res)` — there is no per-resolution column ladder."
+    },
+    "obs_bottle_full.obs_id": {
+      "name_long": "Obs Id",
+      "units": null,
+      "description_md": ""
+    },
+    "obs_bottle_full.realm": {
+      "name_long": "Realm",
+      "units": null,
+      "description_md": ""
+    },
+    "obs_bottle_full.dataset_key": {
+      "name_long": "Dataset Key",
+      "units": null,
+      "description_md": ""
+    },
+    "obs_bottle_full.sample_key": {
+      "name_long": "Sample Key",
+      "units": null,
+      "description_md": ""
+    },
+    "obs_bottle_full.grid_key": {
+      "name_long": "Grid Key",
+      "units": null,
+      "description_md": ""
+    },
+    "obs_bottle_full.cruise_key": {
+      "name_long": "Cruise Key",
+      "units": null,
+      "description_md": ""
+    },
+    "obs_bottle_full.latitude": {
+      "name_long": "Latitude",
+      "units": null,
+      "description_md": ""
+    },
+    "obs_bottle_full.longitude": {
+      "name_long": "Longitude",
+      "units": null,
+      "description_md": ""
+    },
+    "obs_bottle_full.datetime": {
+      "name_long": "Datetime",
+      "units": null,
+      "description_md": ""
+    },
+    "obs_bottle_full.depth_min_m": {
+      "name_long": "Depth Min M",
+      "units": null,
+      "description_md": ""
+    },
+    "obs_bottle_full.depth_max_m": {
+      "name_long": "Depth Max M",
+      "units": null,
+      "description_md": ""
+    },
+    "obs_bottle_full.taxon_key": {
+      "name_long": "Taxon Key",
+      "units": null,
+      "description_md": ""
+    },
+    "obs_bottle_full.life_stage": {
+      "name_long": "Life Stage",
+      "units": null,
+      "description_md": ""
+    },
+    "obs_bottle_full.measurement_type": {
+      "name_long": "Measurement Type",
+      "units": null,
+      "description_md": ""
+    },
+    "obs_bottle_full.measurement_value": {
+      "name_long": "Measurement Value",
+      "units": null,
+      "description_md": ""
+    },
+    "obs_bottle_full.measurement_qual": {
+      "name_long": "Measurement Qual",
+      "units": null,
+      "description_md": ""
+    },
+    "obs_bottle_full.measurement_prec": {
+      "name_long": "Measurement Prec",
+      "units": null,
+      "description_md": ""
+    },
+    "obs_bottle_full.hex_id": {
+      "name_long": "Hex Id",
+      "units": null,
+      "description_md": ""
+    },
+    "obs_bottle_full.rec_ind": {
+      "name_long": "Record Indicator",
+      "description_md": "The bottle database's RecInd: 3 = observed bottle (the only records in `obs`); 4 = undefined (two 2005 records); 5 = use CTD data only, ignore bottle values if present; 6 = extra bottle, usually at a duplicate depth; 7 = interpolated bottle data depth, usually a standard level, primarily for nutrients (Rasmus Swalethorp, 2026-12-04)."
     },
     "sample.sample_key": {
       "name_long": "Sample Key",
@@ -418,7 +516,7 @@
       "shared": true
     },
     "obs": {
-      "rows": 11135334,
+      "rows": 6306386,
       "owned": true,
       "shared": true
     },
@@ -427,8 +525,13 @@
       "owned": true,
       "shared": true
     },
+    "obs_bottle_full": {
+      "rows": 11135334,
+      "owned": true,
+      "shared": false
+    },
     "measurement_type": {
-      "rows": 292,
+      "rows": 305,
       "owned": true,
       "shared": true
     }
