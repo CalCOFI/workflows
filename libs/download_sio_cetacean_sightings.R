@@ -70,8 +70,12 @@ download_sio_cetacean_sightings <- function(
     "the protocol is a PDF" =
       identical(rawToChar(readBin(paths[["protocol"]], "raw", 4)), "%PDF"))
 
-  commit <- jsonlite::fromJSON(system2(
-    gh, c("api", shQuote(sprintf("repos/%s/commits/%s", repo, ref))), stdout = TRUE))
+  commit_url <- sprintf("repos/%s/commits/%s", repo, ref)
+  gh_text <- function(q) paste(
+    system2(gh, c("api", shQuote(commit_url), "-q", q), stdout = TRUE), collapse = "\n")
+  commit <- list(commit = list(
+    committer = list(date = gh_text(".commit.committer.date")),
+    message   = gh_text(".commit.message")))
   jsonlite::write_json(list(
     repo         = repo,
     ref          = ref,

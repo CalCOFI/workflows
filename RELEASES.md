@@ -30,6 +30,12 @@ it is now one type for both datasets. Join `sample_measurement` (filtered on
 `dataset_key = 'farallon_bird-mammal'` and `measurement_type`) to `obs` on `sample_key`. A bin with
 no recorded length or area has no row for it.
 
+## Phytoplankton abundance is in cells per 100 ml
+
+The unit of `phytoplankton_abundance` (CalCOFI Phytoplankton, Venrick) was labelled cells/L, marked
+provisional. It is cells/100 ml, confirmed, and question Q02 is closed. Only the label changes; no
+value changes.
+
 # v2026.11.26
 
 ## A row's id now changes only when its own dataset changes
