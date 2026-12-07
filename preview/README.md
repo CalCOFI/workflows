@@ -43,19 +43,27 @@ reviewer ──► Cloud Run service calcofi-preview
 ## Timers on the data team's machine
 
 Two launchd agents on the Mac mini run every 10 minutes as the calcofi-admin service account
-(`~/.config/calcofi/env.sh`) against the `~/Github/CalCOFI/workflows` checkout, logging to
-`~/_big/calcofi/logs/`: `io.calcofi.preview-feedback` files each feedback report as a private
+(`~/.config/calcofi/env.sh`): `io.calcofi.preview-feedback` files each feedback report as a private
 issue (`scripts/preview_feedback_issues.py`) and `io.calcofi.preview-consent` folds each
 decision into the dataset's consent question, pushes the row to the provider's Sheet and commits
 the CSV on main (`scripts/pull_preview_consent.R --execute --push-sheets --commit`). The
-templates are in `scripts/launchd/`; Ben loads them:
+templates are in `scripts/launchd/`.
+
+They run in their own clone, `~/Github/CalCOFI/workflows-timers`, never in the `workflows`
+checkout people work in: the consent agent pulls, commits and pushes main every run and refuses
+a checkout on any other branch. Each pulls before it runs, so the clone follows main. They log to
+`~/Library/Logs/calcofi/`, on the internal disk: launchd cannot open a log under `~/_big` (an
+external volume), and an agent pointed there never starts (`launchctl list` shows exit 78,
+EX_CONFIG; the feedback agent did that from 2026-11-04 to 2026-12-07).
 
 ```sh
-mkdir -p ~/_big/calcofi/logs
+git clone https://github.com/CalCOFI/workflows.git ~/Github/CalCOFI/workflows-timers
+mkdir -p ~/Library/Logs/calcofi
 cp scripts/launchd/io.calcofi.preview-*.plist ~/Library/LaunchAgents/
-launchctl load ~/Library/LaunchAgents/io.calcofi.preview-feedback.plist
-launchctl load ~/Library/LaunchAgents/io.calcofi.preview-consent.plist
-launchctl list | grep io.calcofi.preview      # loaded; `launchctl unload …` stops one
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.calcofi.preview-feedback.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.calcofi.preview-consent.plist
+launchctl list | grep io.calcofi.preview      # PID or exit 0; `launchctl bootout gui/$(id -u)/<label>` stops one
+tail ~/Library/Logs/calcofi/preview_*.log
 ```
 
 A dry run by hand, touching nothing: `Rscript scripts/pull_preview_consent.R` (and
