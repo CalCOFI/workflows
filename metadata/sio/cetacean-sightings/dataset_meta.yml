@@ -58,44 +58,49 @@
     This dataset supports study of cetacean distribution and habitat use
     relative to oceanographic conditions, for researchers studying marine
     mammal ecology in the California Current.
-  # source: EDI knb-lter-cce.262.2 EML (creators, pubDate, title, DOI), read from
-  # the package zip Betty downloaded, 2026-09-27. The ingest reads the lab's wider
-  # 2004-2025 on-effort product (unpublished; a manuscript is pending), so the
-  # citation for it is still asked in Q02.
-  citation_main: "CalCOFI - Scripps Institution of Oceanography and J. Hildebrand. 2017. Index of visual monitoring, location, species behavior, and identification of cetaceans from CalCOFI cruises in the California Current System, 2005-2015 (ongoing). ver 2. Environmental Data Initiative. https://doi.org/10.6073/pasta/9ee6ca9b4a316708ca3d17ddc92debfb"
+  # Betty Huang, 2026-12-06: the citation the lab used for its Zenodo release (Michaela Alksne's
+  # message); Zenodo builds it from the record, which lists Michaela alone. The seven authors are in
+  # `creators` below, from the lab repo's .zenodo.json / CITATION.cff on main.
+  citation_main: "Michaela Alksne. (2026). MarineBioAcousticsRC/CalCOFI_visual_survey_data_2004_2025: CalCOFI_v1.0 (Version CalCOFI_v1.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24867811"
   link_calcofi_org: ""
-  # empty: the ingest's source is the lab's unpublished product, read from its
-  # PRIVATE GitHub repository (MarineBioAcousticsRC/CalCOFI_visual_survey_data_2004_2025,
-  # 2026-11-13) into the CalCOFI Data Folder (data-private/sio/cetacean-sightings/);
-  # neither has a public URL. Set it when the lab makes the repository or a DOI public.
-  link_data_source: ""
+  # Betty Huang, 2026-12-06: the lab's public Zenodo release (CalCOFI_v1.0) of the product the ingest reads
+  link_data_source: https://zenodo.org/records/24867811
   link_others:
+    - https://doi.org/10.6073/pasta/9ee6ca9b4a316708ca3d17ddc92debfb
     - https://oceaninformatics.ucsd.edu/datazoo/catalogs/ccelter/datasets/284
     - https://doi.org/10.1016/j.dsr2.2014.10.008
-  # source: https://cite.edirepository.org/cite/knb-lter-cce.262.2?style=ESIP, checked 2026-09-05
-  doi: 10.6073/pasta/9ee6ca9b4a316708ca3d17ddc92debfb
-  # source: EML <intellectualRights> of EDI knb-lter-cce.262.2, 2026-09-27 --
-  # scholarly use, acknowledge the originating investigator, no commercial use
-  # without written permission (not a Creative Commons licence). marmam-app's
-  # MIT LICENSE is the app's. Q01 asks the lab to confirm it covers 2004-2022.
-  license: custom
-  license_url: https://portal.edirepository.org/nis/metadataviewer?packageid=knb-lter-cce.262.2
+  # Betty Huang, 2026-12-06: Zenodo DOI of CalCOFI_v1.0 (the version Michaela cites); the earlier EDI package
+  # (knb-lter-cce.262.2, 2005-2015) is under link_others
+  doi: 10.5281/zenodo.24867811
+  # Betty Huang, 2026-12-06: CC BY 4.0, as in the lab repo's .zenodo.json and CITATION.cff (main); replaces the
+  # EDI terms the dataset carried while the licence was unconfirmed
+  license: CC-BY-4.0
   pi_names: John Hildebrand; Simone Baumann-Pickering
-  # source: caloos-sheet row 23, 2026-09-05 (one sheet cell, split in two here)
+  # Betty Huang, 2026-12-06: the seven authors of the lab's .zenodo.json / CITATION.cff (main), in its order;
+  # Hildebrand and Baumann-Pickering keep `lead` from the caloos sheet (row 23), Michaela is the curator
   creators:
-    - name: John Hildebrand
+    - name: Michaela N. Alksne
+      organization: UCSD SIO
+      role: curation/management
+    - name: Len Thomas
+      organization: University of St Andrews
+      role: other
+    - name: John A. Hildebrand
       organization: UCSD SIO
       email: jahildebrand@ucsd.edu
       role: lead
+    - name: Joshua M. Jones
+      organization: UCSD SIO
+      role: other
+    - name: Bruce J. Thayre
+      organization: UCSD SIO
+      role: other
+    - name: Katherine Whitaker
+      organization: UCSD SIO
+      role: other
     - name: Simone Baumann-Pickering
       organization: UCSD SIO
-      email: ~
       role: lead
-  # source: CalCOFI/marmam-app data/more_info_page.Rmd (co-author list), 2026-09-27;
-  # Simone Baumann-Pickering's email of 2026-10-07 (Michaela worked up the files read)
-  associated_parties:
-    - name: Michaela Alksne
-      role: curation/management
   contact: jahildebrand@ucsd.edu
   # source: caloos-sheet row 23, 2026-09-05 (the sheet's one keyword had been
   # split on its commas into three broken entries; rejoined 2026-09-27)
@@ -103,8 +108,7 @@
     - "Marine Turtles, Birds, and Mammals"
   quality_control_md: 'QC flags present: No. The sightings and segments were quality-controlled by Michaela Alksne (Scripps Whale Acoustics Lab) and are on effort only. Each counted sighting carries its segment''s on/off-transect flag as obs_attribute effort_status (ON/OFF); line-transect density uses ON only. The lab''s perpendicular distances are reproduced from the reticle or recorded distance and the angle off the bow before a sighting is placed at the animal. A sighting with a Best group size of 0 (animals seen but not counted) would keep its sample row and publish no obs (none in the 2026-11-13 files).'
   maintenance: ongoing
-  # blank 2026-10-04: marmam-app's info page names ONR award N00014-22-1-2719,
-  # an FY22 award that cannot have funded the 2004-2012 data; asked in Q02
-  funding: ""
+  # Betty Huang, 2026-12-06: the lab's funding statement (.zenodo.json `notes`); shown under Credit on the dataset page
+  funding: Funded by the Chief of Naval Operations (CNO N45) and the United States Pacific Fleet, award numbers N00244-11-1-027, N00244-12-C-0058, W9126G-14-2-0040, W9126G-15-2-0032, N62473-16-2-0012, N62473-17-2-0014, N62473-18-2-0016, N62473-19-2-0028, N62473-20-2-0012, N62473-21-2-0012, N62473-22-2-0014 and N62473-26-2-0001.
   keywords_gcmd:
     - "EARTH SCIENCE > BIOLOGICAL CLASSIFICATION > ANIMALS/VERTEBRATES > MAMMALS"
