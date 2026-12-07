@@ -544,8 +544,8 @@ cat(glue("obs parity: {format(n_obs, big.mark = ',')} rows; ",
 
 phyto_types <- tibble(
   measurement_type = "phytoplankton_abundance",
-  description = "Phytoplankton abundance by inverted-microscope count (cells/L)",
-  units = "cells/L", `_source_column` = "abundance", `_source_table` = "phyto_measurement",
+  description = "Phytoplankton abundance by inverted-microscope count (cells/100 ml)",
+  units = "cells/100 ml", `_source_column` = "abundance", `_source_table` = "phyto_measurement",
   `_source_datasets` = "calcofi_phytoplankton", `_qual_column` = NA_character_, `_prec_column` = NA_character_)
 new_types <- phyto_types |> filter(!measurement_type %in% d_meas_type$measurement_type)
 if (nrow(new_types) > 0) { d_meas_type <- bind_rows(d_meas_type, new_types); write_csv(d_meas_type, meas_type_csv, na = "") }
