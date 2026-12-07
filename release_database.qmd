@@ -24,6 +24,7 @@ calcofi:
     sample_measurement: "#e8e8e8"
     obs_ctd_full:       "#e8e8e8"
     obs_mets_full:      "#e8e8e8"
+    obs_bottle_full:    "#e8e8e8"
     spatial:            "#cfe8ea"
     spatial_attribute:  "#cfe8ea"
     # browser-shaped objects (Explorer plan D4; chunk browser_objects)
@@ -310,6 +311,7 @@ registry <- build_release_table_registry(here())
 # So the core is excluded here and assembled by union below (assemble_core()).
 core_shard_tables <- c(
   "sample", "obs", "obs_attribute", "sample_measurement", "sample_track", "obs_ctd_full", "obs_mets_full",
+  "obs_bottle_full",
   "taxon", "dataset_taxon", "taxon_group")
 
 # use only canonical, non-supplemental tables
@@ -990,7 +992,14 @@ d_bounds <- bind_rows(d_bounds, purrr::map_dfr(
     mutate(table = tb, dataset_key = paste0("(supplemental) ", tb), .before = 1)))
 
 n_oob <- sum(d_bounds$status == "out_of_range")
-n_und <- sum(d_bounds$status == "undeclared")
+# obs_bottle_full (2026-12) holds every calcofi_bottle record, the RecInd 3 ones that
+# are also in `obs` included, so an undeclared bottle type would be counted twice: once
+# for `obs`, once for the supplemental. It is one undeclared type, not two; a type the
+# supplemental alone carries still counts.
+und_bottle_obs <- d_bounds$measurement_type[d_bounds$table == "obs" &
+  d_bounds$dataset_key == "calcofi_bottle" & d_bounds$status == "undeclared"]
+n_und <- sum(d_bounds$status == "undeclared" &
+  !(d_bounds$table == "obs_bottle_full" & d_bounds$measurement_type %in% und_bottle_obs))
 cat(glue("bounds: {n_oob} out-of-range type(s), {n_und} undeclared ",
          "(ratchet {BOUNDS_UNDECLARED_MAX}), ",
          "{sum(d_bounds$status == 'ok')} ok, across ",
@@ -1286,7 +1295,14 @@ ORPHAN_CRUISES_MAX <- c(
   # all "not sequenced, PCR negative", which publish a sample and no edna_presence
   # (Q04, held by design, Ben 2026-10-01). Drops to 0 when Q04 is answered.
   # Held out of the release since 2026-10-08 (in_release: false); kept for its return.
-  "sio_cetacean-edna"    =  1L)
+  "sio_cetacean-edna"    =  1L,
+  # calcofi_bottle (2026-12): `obs` carries only the observed bottles (RecInd 3), and
+  # 10 cruises of 1969-1983 (401 casts) hold none: every record is RecInd 5 (use CTD
+  # data only) or 7 (interpolated). Their casts stay in `sample` because every record
+  # is in obs_bottle_full. Not a loss; it is the provider's rule (Rasmus Swalethorp,
+  # 2026-12-04), and whether RecInd 5 is an early STD/CTD reading that belongs in
+  # `obs` is asked of them (2026-12-07). Drops to 0 if it does.
+  "calcofi_bottle"       = 10L)
 
 # NOT `d_cov` — that name is live from the `dataset_coverage` chunk above and is
 # read again in `upload_frozen` (d_cov$coverage_temporal_observed). Reusing it
