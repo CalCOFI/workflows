@@ -192,8 +192,14 @@ load_duckdb_extension(con, "spatial")
 # (2026-11-13): UTC_offset_h added, sightings restored (Q25), one behaviour
 # codebook for all years (Q31), the observation protocol PDF
 # 1b596d9 (2026-12-02, CalCOFI_v1.0 on Zenodo) after 44019d2: 4 off-effort
-# sightings removed (CC2303SH_053-056); 5,421 sightings, 3,431 segments
-src_ref   <- "1b596d932cff934d2bfcba5e521fa9b846687d4b"
+# sightings removed (CC2303SH_053-056); 5,421 sightings, 3,431 segments.
+# 991ffdb (2026-12-05, the lab's main) after 1b596d9: the same sightings and segments,
+# plus .zenodo.json + CITATION.cff, the 2005-2025 survey event log (not read here) and
+# codes.csv defining behaviour 6 (Hauled out) and 7 (Tail lobbing), which read
+# "Unknown" at 1b596d9. The CalCOFI_v1.0 tag (Zenodo 10.5281/zenodo.24867811 and
+# 24868420) archives 1b596d9, before .zenodo.json existed; the citation is the
+# concept DOI 10.5281/zenodo.24867810 until the lab tags a release at or after this.
+src_ref   <- "991ffdbd3596dd9738d8a6059bdd9b2ef85497b4"
 src_files <- download_sio_cetacean_sightings(dir_src, ref = src_ref)
 stopifnot("a source file is missing" = all(file_exists(src_files)))
 src_meta  <- read_json(file.path(dir_src, "_source.json"))
