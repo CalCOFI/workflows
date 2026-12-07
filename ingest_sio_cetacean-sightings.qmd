@@ -1,6 +1,14 @@
 ---
 title: "Ingest SIO Cetacean Sightings (CalCOFI visual surveys)"
 calcofi:
+  # Scripps Whale Acoustics Lab reviews and signs off (Simone Baumann-Pickering,
+  # 2026-10-07). The source is Michaela Alksne's final QA/QC'd on-effort product
+  # (the lab's private GitHub repository, 2026-11-13), the basis of a
+  # density-estimation manuscript still pending; the earlier marmam-app copy was
+  # keeps it out of every release; the notebook also skips every GCS upload
+  # while it is set (publish_to_gcs below).
+  # is wrangled here and projected into sample / obs / obs_attribute /
+  # sample_measurement + the taxa refs.
   target_name: ingest_sio_cetacean_sightings
   workflow_type: ingest
   dependency:
@@ -11,13 +19,7 @@ calcofi:
   workflow_url: https://calcofi.io/workflows/ingest_sio_cetacean-sightings.html
   questions_file: metadata/sio/cetacean-sightings/questions.csv
   # HELD (Ben, 2026-10-08): staged, never released or uploaded, until the
-  # Scripps Whale Acoustics Lab reviews and signs off (Simone Baumann-Pickering,
-  # 2026-10-07). The source is Michaela Alksne's final QA/QC'd on-effort product
-  # (the lab's private GitHub repository, 2026-11-13), the basis of a
-  # density-estimation manuscript still pending; the earlier marmam-app copy was
   # exploratory and must not be used. `in_release: false`
-  # keeps it out of every release; the notebook also skips every GCS upload
-  # while it is set (publish_to_gcs below).
   in_release: false
   dataset_meta:
     dataset_name: CalCOFI Cetacean Visual Line-Transect Sightings
@@ -25,8 +27,6 @@ calcofi:
     category: "Seabirds & Marine Mammals"
     color: "#5b7fa6"
   # publishes the consolidated core: the segment / sighting / species source shape
-  # is wrangled here and projected into sample / obs / obs_attribute /
-  # sample_measurement + the taxa refs.
   tables_owned:
     - {table: sample, shared: true, note: "core event dimension (effort segment at its midpoint + sighting at the animal's position)"}
     - {table: sample_track, shared: true, note: "effort segment start/mid/end (x, y, t) + the observer's line of sight to each placed sighting"}
@@ -191,7 +191,15 @@ load_duckdb_extension(con, "spatial")
 # previous one before it is re-staged). 44019d2 (2026-11-18) after 2388e8f
 # (2026-11-13): UTC_offset_h added, sightings restored (Q25), one behaviour
 # codebook for all years (Q31), the observation protocol PDF
-src_ref   <- "44019d23245452b6c27d0b6b9371bea9660e3df4"
+# 1b596d9 (2026-12-02, CalCOFI_v1.0 on Zenodo) after 44019d2: 4 off-effort
+# sightings removed (CC2303SH_053-056); 5,421 sightings, 3,431 segments.
+# 991ffdb (2026-12-05, the lab's main) after 1b596d9: the same sightings and segments,
+# plus .zenodo.json + CITATION.cff, the 2005-2025 survey event log (not read here) and
+# codes.csv defining behaviour 6 (Hauled out) and 7 (Tail lobbing), which read
+# "Unknown" at 1b596d9. The CalCOFI_v1.0 tag (Zenodo 10.5281/zenodo.24867811 and
+# 24868420) archives 1b596d9, before .zenodo.json existed; the citation is the
+# concept DOI 10.5281/zenodo.24867810 until the lab tags a release at or after this.
+src_ref   <- "991ffdbd3596dd9738d8a6059bdd9b2ef85497b4"
 src_files <- download_sio_cetacean_sightings(dir_src, ref = src_ref)
 stopifnot("a source file is missing" = all(file_exists(src_files)))
 src_meta  <- read_json(file.path(dir_src, "_source.json"))
