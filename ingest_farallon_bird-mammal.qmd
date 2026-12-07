@@ -35,6 +35,7 @@ calcofi:
     - {table: sample, shared: true, note: "core event dimension (transect grain)"}
     - {table: obs, shared: true, note: "core occurrence headline (bio, per transect x species)"}
     - {table: obs_attribute, shared: true, note: "behavior breakdown per occurrence"}
+    - {table: sample_measurement, shared: true, note: "transect_length + transect_area per transect (surveyed effort)"}
     - {table: taxon, shared: true, note: "shared taxa reference (seabirds itis:, mammals worms:)"}
     - {table: dataset_taxon, shared: true, note: "species_code -> taxon_key crosswalk"}
     - {table: taxon_group, shared: true, note: "calcofi:seabirds / calcofi:marine_mammals"}
@@ -958,6 +959,63 @@ append_obs_attribute(con, glue("
                             AND dt.ds_taxa_code = CAST(o.species_code AS VARCHAR)
   LEFT JOIN bird_mammal_behavior bb ON bb.behavior_code = o.behavior_code"))
 
+# sample_measurement — the effort each transect surveyed, so a count can be turned into
+# a density per km2 surveyed from the release alone (it replaces the Explorer's own
+# public/farallon_area.csv, CalCOFI/explore#62). Both are the provider's own values
+# (ERDDAP length_km, area_km2; the transect table holds them in m / m2, so they
+# come back out exactly at six decimals). A NULL is skipped, never filled: a bin
+# with no recorded length keeps its sample row and publishes no effort.
+meas_type_csv <- here("metadata/measurement_type.csv")
+d_meas_type   <- read_measurement_type(meas_type_csv)
+
+# transect_length is the type sio_cetacean-sightings defined for the length of an
+# on-effort segment; a Farallon bin is the same quantity, so the type is shared
+# (its description widened) rather than duplicated. upsert keeps every registry-owned
+# and bound column of the row it replaces.
+len_desc <- "Length of an on-effort visual survey segment or transect bin (event-level effort)"
+if (!identical(d_meas_type$description[d_meas_type$measurement_type == "transect_length"], len_desc)) {
+  d_meas_type <- upsert_measurement_types(
+    d_meas_type,
+    d_meas_type |> filter(measurement_type == "transect_length") |> mutate(description = len_desc))
+  readr::write_csv(d_meas_type, meas_type_csv, na = "")
+  d_meas_type <- read_measurement_type(meas_type_csv)
+}
+d_meas_type <- add_measurement_source_dataset("transect_length", ds_key, meas_type_csv, quiet = TRUE)
+
+# transect_area is new: the strip surveyed (length x width), km2, as the provider
+# supplies it. P06 SQKM (Square kilometres) is an exact unit match; no P01 concept
+# says "area surveyed", so nerc_p01 stays empty. A lower bound of 0 is the only
+# one that is physically defensible (no ceiling is claimed).
+d_meas_type <- register_measurement_types(
+  tibble(measurement_type = "transect_area",
+         description      = "Area of the strip surveyed along a transect bin (length x width, as supplied by the provider); divide a count by it for a density per km2 surveyed",
+         units            = "km2",
+         grain            = "sample",
+         `_source_column` = "area_km2",
+         `_source_table`  = "bird_mammal_transect",
+         `_source_datasets` = ds_key),
+  meas_type_csv, quiet = TRUE)
+d_meas_type <- declare_measurement_fields(
+  tibble(measurement_type = "transect_area", category = "Seabirds & Marine Mammals",
+         is_canonical = "TRUE",
+         units_nerc_p06 = "http://vocab.nerc.ac.uk/collection/P06/current/SQKM/"),
+  meas_type_csv, categories = read_csv(here("metadata/category.csv"))$category,
+  overwrite = TRUE, quiet = TRUE)
+d_meas_type <- declare_measurement_bounds(
+  tibble(measurement_type = "transect_area", valid_min = 0),
+  meas_type_csv, overwrite = TRUE, quiet = TRUE)
+stopifnot("transect_length and transect_area are registered" =
+            all(c("transect_length", "transect_area") %in% d_meas_type$measurement_type))
+
+append_sample_measurement(con, glue("
+  SELECT {ns_key(ds_key, 'transect', 'gis_key')}, '{ds_key}', 'transect_length',
+         ROUND(length_m / 1000.0, 6), NULL::VARCHAR
+  FROM bird_mammal_transect WHERE length_m IS NOT NULL"))
+append_sample_measurement(con, glue("
+  SELECT {ns_key(ds_key, 'transect', 'gis_key')}, '{ds_key}', 'transect_area',
+         ROUND(area_m2 / 1e6, 6), NULL::VARCHAR
+  FROM bird_mammal_transect WHERE area_m2 IS NOT NULL"))
+
 core <- list(
   sample        = dbGetQuery(con, "SELECT COUNT(*) FROM sample")[[1]],
   obs           = dbGetQuery(con, "SELECT COUNT(*) FROM obs")[[1]],
@@ -1017,11 +1075,45 @@ stopifnot(
                      WHERE o.taxon_key IS NOT NULL AND t.taxon_key IS NULL")[[1]] == 0,
   "behavior is the only obs_attribute type here" =
     dbGetQuery(con, "SELECT COUNT(*) FROM obs_attribute
-                     WHERE measurement_type <> 'behavior'")[[1]] == 0)
+                     WHERE measurement_type <> 'behavior'")[[1]] == 0,
+  "every sample_measurement.sample_key must resolve in sample" =
+    dbGetQuery(con, "SELECT COUNT(*) FROM sample_measurement m LEFT JOIN sample s USING (sample_key)
+                     WHERE s.sample_key IS NULL")[[1]] == 0,
+  "one transect_length and one transect_area per transect at most" =
+    dbGetQuery(con, "SELECT COUNT(*) FROM (SELECT sample_key, measurement_type FROM sample_measurement
+                     GROUP BY 1, 2 HAVING COUNT(*) > 1)")[[1]] == 0,
+  "sample_measurement holds the two effort types and nothing else" =
+    dbGetQuery(con, "SELECT COUNT(*) FROM sample_measurement
+                     WHERE measurement_type NOT IN ('transect_length', 'transect_area')")[[1]] == 0)
 cat(glue("obs parity: {format(n_obs, big.mark = ',')} headline rows ",
          "({format(n_null, big.mark = ',')} without taxon_key = the ",
          "{length(excluded_codes)} excluded codes, up to {n_null_max} of them ",
          "on one transect); behavior attribution reconciles"), "\n")
+```
+
+### Measurement bounds
+
+Every type this ingest emits is checked against its declared bound, on the observation
+counts and on the effort rows.
+
+```{r}
+#| label: bounds
+
+b <- bind_rows(
+  check_measurement_bounds(con, "obs",                mt = d_meas_type, dataset_key = ds_key),
+  check_measurement_bounds(con, "sample_measurement", mt = d_meas_type, dataset_key = ds_key))
+bounds_datatable(b)
+stopifnot("every emitted bound is declared and respected" = all(b$status == "ok"))
+
+# the effort rows, as published: how many transects carry each, and their spread
+dbGetQuery(con, "
+  SELECT measurement_type, COUNT(*) AS n, MIN(measurement_value) AS min,
+         MEDIAN(measurement_value) AS median, MAX(measurement_value) AS max
+  FROM sample_measurement GROUP BY 1 ORDER BY 1") |>
+  datatable(caption = "effort per transect (km, km2)", rownames = FALSE)
+cat(glue("transects {dbGetQuery(con, 'SELECT COUNT(*) FROM bird_mammal_transect')[[1]]}; ",
+         "without length {dbGetQuery(con, 'SELECT COUNT(*) FROM bird_mammal_transect WHERE length_m IS NULL')[[1]]}; ",
+         "without area {dbGetQuery(con, 'SELECT COUNT(*) FROM bird_mammal_transect WHERE area_m2 IS NULL')[[1]]}"), "\n")
 ```
 
 ## Write Outputs + Upload

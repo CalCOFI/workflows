@@ -13,6 +13,23 @@ empty). Conventions: `CLAUDE.md` § "Release rules" and the `release-run` skill.
 
 # Unreleased
 
+## Farallon transect bins shorter than 1 km are dropped
+
+Farallon Institute bird and mammal transect bins under 1 km, and their observations, are no longer
+released: the Farallon Institute leaves them out of its own analyses, and a tiny bin can turn a few
+birds into an extreme density per km². 274 of 64,421 transects (0.4 %) and 105 of 87,813
+observations go; bins with no recorded length stay.
+
+## Farallon transects now carry the length and area they surveyed
+
+Each Farallon bird and mammal transect now has its surveyed `transect_length` (km) and its new
+`transect_area` (km², the strip surveyed, as the Farallon Institute supplies it) in
+`sample_measurement`, so a count can be turned into a density per km² surveyed from the release
+alone, without a separate file of areas. `transect_length` was the cetacean survey's segment length;
+it is now one type for both datasets. Join `sample_measurement` (filtered on
+`dataset_key = 'farallon_bird-mammal'` and `measurement_type`) to `obs` on `sample_key`. A bin with
+no recorded length or area has no row for it.
+
 # v2026.11.26
 
 ## A row's id now changes only when its own dataset changes
