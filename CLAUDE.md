@@ -106,6 +106,13 @@ Rscript scripts/build_workflows_index.R
 
 ## Release rules — `release-run` skill
 
+- **A release-content change is applied, not prepared.** It is done when a promoted release carries
+  it, not when it merges. In the same piece of work: re-render the ingest that produces it, show the
+  staged shard holds it (`Rscript scripts/check_staged_shards.R` exits 0), and cut the release that
+  day. One version per Pacific date: a change that misses today's goes out in tomorrow's, named by
+  its date. `# Unreleased` in `RELEASES.md` is the list of what is merged but not yet released, and
+  every entry in it must already be in the staged bytes. Never tell anyone a change "takes effect in
+  the next release" without naming that version and having queued it.
 - **A staging run is a staging run everywhere.** Set
   `CALCOFI_RELEASE_PREFIX=ducklake-staging/releases` **and**
   `CALCOFI_TABLES_PREFIX=ducklake-staging/tables`; before it,

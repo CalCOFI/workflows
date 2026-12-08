@@ -7,6 +7,36 @@ description: "Cutting a release with release_database.qmd and test_release.qmd â
 
 > Moved verbatim out of `CLAUDE.md` on 2026-09-08 so the rules stay in every session's context and the mechanics and incidents behind them load only when needed. `CLAUDE.md` summarizes each rule and names this skill.
 
+## Applied, not prepared: a merged change is not done until a release carries it
+
+**The rule.** A change that alters release content (a notebook, a registry, a sidecar) is done when
+a promoted release carries it. Merging it, or writing its `# Unreleased` entry, is preparation. The
+same piece of work re-renders the ingest that produces it, proves the staged bytes hold it, and cuts
+the release. A release is named for its Pacific date (`vYYYY.MM.DD`, one per day); a change that
+misses today's version goes out in tomorrow's, and whoever is told about it is told that version.
+
+**Where the pending work is.** `# Unreleased` in `RELEASES.md` lists every change merged but not yet
+in a promoted release, and nothing else: an entry there whose data is not in the staged shards is a
+false statement about the next release. Before staging, run
+
+```sh
+Rscript scripts/check_staged_shards.R    # exit 0 = every merged change is in the staged bytes
+```
+
+It reports (1) any staged table whose row count differs from its committed `manifest.json`, and
+(2) any ingest whose notebook changed in git after its target last ran, setting apart a change to the
+YAML header only (the release reads it itself) and a held dataset (`in_release: false`).
+
+**Why (2026-12-08).** `RELEASES.md` announced two Farallon changes for the next release: transect
+bins under 1 km dropped (#289) and `transect_length` / `transect_area` in `sample_measurement`
+(#291). Comments on GitHub told Betty they would "take effect in the next release". The Farallon
+ingest had not been rendered since 2026-11-05, so a staging run of v2026.12.07 carried neither, and
+nothing failed: the release assembles whatever shards are staged. Re-rendering then hit a second
+trap. The committed `manifest.json` came from a render in another checkout, so
+`write_parquet_outputs()` judged `sample` and `obs` unchanged and kept the stale Oct 13 files
+(64,421 transects where the manifest says 64,147). Check (1) catches that one; check (2) the first.
+The fix for stale bytes is to move the stage files aside and render again.
+
 ## Staging runs and promotion
 
 There is no test suite or linter in this repo; correctness is enforced by the
