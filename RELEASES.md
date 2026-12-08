@@ -64,6 +64,12 @@ answer 404, so `calcofi_bottle`'s `link_data_source` and `calcofi_dic`'s `link_c
 their Internet Archive copies (2025-10-24 and 2026-11-26). The site's other data pages answer
 "Permission Denied" for now; they are reported, not blocking, and stay as they are.
 
+## The BOEM Pacific oil and gas leases layer is the gazetteer's v1.1.10
+
+`ingest_spatial` was re-rendered to apply its pending notebook change, and it picked up the gazetteer's
+newer pin of `boem_pacific_og_leases` (v1.1.5 to v1.1.10, still 30 features); every other layer is
+unchanged.
+
 # v2026.11.26
 
 ## A row's id now changes only when its own dataset changes
