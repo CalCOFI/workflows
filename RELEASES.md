@@ -13,6 +13,8 @@ empty). Conventions: `CLAUDE.md` § "Release rules" and the `release-run` skill.
 
 # Unreleased
 
+# v2026.12.08
+
 ## Farallon transect bins shorter than 1 km are dropped
 
 Farallon Institute bird and mammal transect bins under 1 km, and their observations, are no longer
