@@ -104,6 +104,20 @@ Rscript scripts/build_workflows_index.R
 - Notebook chunks use `cat()` not `message()`, one `datatable()` call per
   preview, and `----`-suffixed section headings in long chunks.
 
+## Leave no leftovers — `scripts/leftovers.sh`
+
+- **Start and end every session by listing leftovers on both machines**:
+  `bash scripts/leftovers.sh` here and `ssh laptop 'bash -s' < scripts/leftovers.sh` (or
+  `ssh macmini …`) there. It lists uncommitted edits, worktrees, local branches not in
+  `origin/main`, unpushed commits and tmux sessions; it removes nothing.
+- **Before finishing, clean up what this session made**: remove its worktrees once their PR is
+  merged or closed (`git worktree remove`, after saving any diff), delete merged branches, and close
+  the tmux windows its jobs ran in. A finished job leaves only its log and its `.done` marker.
+- **Never remove what another session or person owns**: a worktree a live tmux session sits in,
+  unpushed commits, uncommitted edits. Report them to Ben with what they hold, instead.
+- Name a worktree for its branch, beside the repo (`../workflows-<branch>`), never under `.claude/`
+  or a `_big` scratch folder, so `git worktree list` shows them all.
+
 ## Release rules — `release-run` skill
 
 - **A release-content change is applied, not prepared.** It is done when a promoted release carries
@@ -112,7 +126,9 @@ Rscript scripts/build_workflows_index.R
   day. One version per Pacific date: a change that misses today's goes out in tomorrow's, named by
   its date. `# Unreleased` in `RELEASES.md` is the list of what is merged but not yet released, and
   every entry in it must already be in the staged bytes. Never tell anyone a change "takes effect in
-  the next release" without naming that version and having queued it.
+  the next release" without naming that version and having queued it. A change that must wait (a
+  provider's answer, a promise made to someone) does not sit merged: revert it out of `main` and
+  re-apply it (revert the revert) when it can go out.
 - **A staging run is a staging run everywhere.** Set
   `CALCOFI_RELEASE_PREFIX=ducklake-staging/releases` **and**
   `CALCOFI_TABLES_PREFIX=ducklake-staging/tables`; before it,
