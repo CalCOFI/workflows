@@ -19,7 +19,15 @@ for r in */; do
   unmerged=$(git -C "$r" branch --no-merged origin/main --format='%(refname:short)' 2>/dev/null | wc -l | tr -d ' ')
   wts=$(git -C "$r" worktree list | tail -n +2)
   [ "$mod" = 0 ] && [ "$cur" = main ] && [ "$unmerged" = 0 ] && [ -z "$wts" ] && continue
-  echo "-- $r (on ${cur:-detached}; $mod uncommitted tracked edits; $unmerged local branches not in origin/main)"
+  # a branch whose PR merged, with nothing committed after the PR's head, belongs back on main
+  pr=""
+  if [ -n "$cur" ] && [ "$cur" != main ] && command -v gh >/dev/null; then
+    slug=$(git -C "$r" remote get-url origin 2>/dev/null | sed -E 's#.*github.com[:/]##; s#\.git$##')
+    read -r prn prs proid <<<"$(gh pr list -R "$slug" --head "$cur" --state all --json number,state,headRefOid \
+      --jq '.[0] | "\(.number) \(.state) \(.headRefOid)"' 2>/dev/null)"
+    [ "$prs" = MERGED ] && pr="; PR #$prn MERGED, $(git -C "$r" rev-list --count "$proid"..HEAD 2>/dev/null || echo '?') commits since: back to main"
+  fi
+  echo "-- $r (on ${cur:-detached}; $mod uncommitted tracked edits; $unmerged local branches not in origin/main$pr)"
   echo "$wts" | while read -r p h b; do
     [ -n "$p" ] || continue
     br=${b#[}; br=${br%]}

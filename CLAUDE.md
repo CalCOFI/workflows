@@ -113,6 +113,10 @@ Rscript scripts/build_workflows_index.R
 - **Before finishing, clean up what this session made**: remove its worktrees once their PR is
   merged or closed (`git worktree remove`, after saving any diff), delete merged branches, and close
   the tmux windows its jobs ran in. A finished job leaves only its log and its `.done` marker.
+- **A checkout whose PR has merged goes back to `main`**, in every repo on both machines, whoever
+  opened it: when the tree is clean and the branch has nothing beyond the merged PR, `git checkout
+  main && git pull` and delete the branch (`leftovers.sh` marks these `PR MERGED`). A preview or build
+  worktree holds a detached HEAD, never `main`, so the main checkout can always take it.
 - **Never remove what another session or person owns**: a worktree a live tmux session sits in,
   unpushed commits, uncommitted edits. Report them to Ben with what they hold, instead.
 - Name a worktree for its branch, beside the repo (`../workflows-<branch>`), never under `.claude/`
