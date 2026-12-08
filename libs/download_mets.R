@@ -164,6 +164,8 @@ download_mets <- function(
     }, error = function(e) list(ok = FALSE, err = conditionMessage(e)),
        warning = function(w) list(ok = FALSE, err = conditionMessage(w)))
 
+    # a failed or interrupted download leaves an empty file behind; it is not data
+    if (!isTRUE(res$ok) && file.exists(dest) && file.size(dest) == 0) unlink(dest)
     # a server that answers 200 with an HTML error body would otherwise be
     # stored as if it were data
     if (isTRUE(res$ok) && file.exists(dest)) {

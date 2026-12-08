@@ -267,7 +267,9 @@ d_files <- tibble(
   path = list.files(dir_dl, pattern = "\\.(xlsx|csv|txt)$",
                     recursive = TRUE, full.names = TRUE)) |>
   filter(!str_detect(basename(path), regex("notes|explantation|_mets_urls",
-                                           ignore_case = TRUE))) |>
+                                           ignore_case = TRUE)),
+         # an empty file is an interrupted download, not data
+         file.size(path) > 0) |>
   mutate(
     file_name  = basename(path),
     # the download layout is {dir_dl}/{CRUISE}/..., so the cruise is the first
