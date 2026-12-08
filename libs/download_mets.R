@@ -22,7 +22,9 @@
 # Sourced + invoked from ingest_calcofi_mets.qmd (guarded so it only hits the
 # website when files are missing or overwrite = TRUE).
 
-METS_URL <- "https://calcofi.org/data/oceanographic-data/underway/"
+# calcofi.org was rebuilt in Dec 2026 and this page is gone; set CALCOFI_METS_URL to the new
+# location once the CalCOFI web team names one (until then the ingest builds from the files on disk)
+METS_URL <- Sys.getenv("CALCOFI_METS_URL", "https://calcofi.org/data/oceanographic-data/underway/")
 
 # plots (png/pdf) are the bulk of the page and carry no data; *_Notes.txt /
 # NewHorizon_notes.txt are per-cruise READMEs — kept as documentation but
@@ -74,18 +76,24 @@ scrape_mets_urls <- function(cache_csv, url = METS_URL) {
 
   out <- tryCatch({
     d <- parse_links(rvest::read_html(url))
+    # a page that answers but lists no data file (calcofi.org's Dec 2026 rebuild serves
+    # "Permission Denied" there) is an outage too: never overwrite the inventory with it
+    if (!any(d$is_data)) stop("no data-file links on the page")
     dir.create(dirname(cache_csv), showWarnings = FALSE, recursive = TRUE)
     readr::write_csv(d, cache_csv)
     cat(glue::glue(
       "Scraped {nrow(d)} underway links ",
       "({sum(d$is_data)} data files) from {url}"), "\n")
+    attr(d, "live") <- TRUE
     d
   }, error = function(e) {
     if (file.exists(cache_csv)) {
       cat(glue::glue(
         "Underway page unavailable ({conditionMessage(e)}) — ",
-        "using cached inventory {basename(cache_csv)}"), "\n")
-      readr::read_csv(cache_csv, show_col_types = FALSE)
+        "using cached inventory {basename(cache_csv)} and the files already downloaded"), "\n")
+      d <- readr::read_csv(cache_csv, show_col_types = FALSE)
+      attr(d, "live") <- FALSE
+      d
     } else {
       stop(e)
     }
@@ -118,6 +126,9 @@ download_mets <- function(
     cache_csv <- file.path(out_dir, "_mets_urls.csv")
 
   d <- scrape_mets_urls(cache_csv)
+  # the page is down: build from what is on disk, and try no download (each would wait out
+  # the timeout against a site that no longer serves the files)
+  live <- isTRUE(attr(d, "live"))
   if (data_only) d <- dplyr::filter(d, is_data)
 
   # a file with no resolvable cruise anywhere in its URL would be silently
@@ -139,6 +150,11 @@ download_mets <- function(
     dest <- d$path[i]
     if (!overwrite && file.exists(dest) && file.size(dest) > 0) {
       d$available[i] <- TRUE
+      next
+    }
+    if (!live) {
+      d$available[i] <- FALSE
+      d$error[i]     <- "not on disk, and the underway page is unavailable"
       next
     }
     dir.create(dirname(dest), showWarnings = FALSE, recursive = TRUE)
