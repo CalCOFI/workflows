@@ -56,6 +56,14 @@ The unit of `phytoplankton_abundance` (CalCOFI Phytoplankton, Venrick) was label
 provisional. It is cells/100 ml, confirmed, and question Q02 is closed. Only the label changes; no
 value changes.
 
+
+## Two calcofi.org links point at archived copies
+
+calcofi.org was rebuilt in December 2026. The bottle database's download zip and the DIC page now
+answer 404, so `calcofi_bottle`'s `link_data_source` and `calcofi_dic`'s `link_calcofi_org` point at
+their Internet Archive copies (2025-10-24 and 2026-11-26). The site's other data pages answer
+"Permission Denied" for now; they are reported, not blocking, and stay as they are.
+
 # v2026.11.26
 
 ## A row's id now changes only when its own dataset changes
