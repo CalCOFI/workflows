@@ -954,9 +954,12 @@ d_meas_type <- d_meas_type |>
                                  "calcofi_mets", sep = ";")), "^;", ""),
     `_source_datasets`))
 
+# sorted as calcofi4db's registry helpers sort it (base order(), not dplyr's C-locale
+# arrange()): two writers that disagree on the order flip the file on every run, and every
+# ingest that hashes it then rebuilds (hplc_chl_c_sio / hplc_chl_c1_sio, 2026-12-08)
 d_meas_type <- d_meas_type |>
-  bind_rows(mets_types |> filter(!measurement_type %in% shared)) |>
-  arrange(measurement_type)
+  bind_rows(mets_types |> filter(!measurement_type %in% shared))
+d_meas_type <- d_meas_type[order(d_meas_type$measurement_type), , drop = FALSE]
 
 # CARRY CURATED COLUMNS ACROSS THE DROP-AND-RE-ADD.
 #
@@ -995,6 +998,21 @@ lost <- prior_curated |>
 stopifnot(
   "a METS measurement_type row lost a curated value in the rebuild" =
     nrow(lost) == 0)
+
+# a METS description is authored in flds_redefine.csv and rebuilt from it on every run, so an
+# edit made only in measurement_type.csv is reverted silently (tsg1/tsg2_temp_c, reworded
+# 2026-11-24 in the registry alone, reverted by the 2026-12-08 render): stop instead
+desc_drift <- prior_curated |>
+  select(measurement_type, before = description) |>
+  inner_join(
+    d_meas_type |> select(measurement_type, after = description),
+    by = "measurement_type") |>
+  filter(!is.na(before), before != after)
+if (nrow(desc_drift))
+  stop("METS description(s) in metadata/measurement_type.csv differ from ",
+       "metadata/calcofi/mets/flds_redefine.csv, which this render rebuilds them from; ",
+       "make the edit in flds_redefine.csv: ",
+       paste(desc_drift$measurement_type, collapse = ", "))
 # na = "" is load-bearing: write_csv's default writes the literal string "NA"
 # into every empty _qual_column/_prec_column, rewriting all ~198 rows on every
 # run. read_csv maps "NA" back to NA so it is functionally benign, but it buries
