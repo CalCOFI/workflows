@@ -154,9 +154,26 @@ Following the pattern from `publish_ichthyo_to_obis.qmd`:
 `publish_to-zip.qmd` (generic over `dataset_key`, no template) writes one zip per dataset per
 format (CSV always, Excel wherever every table fits an Excel sheet, `BUNDLE_XLSX_MAX_ROWS` = 1,048,575 data rows, Parquet always) to
 `cc_stage_path("publish", "zip")`, uploading to `gs://calcofi-db/publish/zip/` only under
-`CALCOFI_PUBLISH_ZIP=true`. Every rule is a tested `calcofi4db` function (`bundle_plan()`,
+`CALCOFI_PUBLISH_ZIP=true`. Each zip unzips to one folder holding `README.md`, `CITATION.md`,
+`CITATION.bib`, `LICENSE.txt`, `datapackage.json`, the tables (`.csv`, one `.xlsx`, or `.parquet`)
+and `columns.csv`. Every rule is a tested `calcofi4db` function (`bundle_plan()`,
 `bundle_build_tables()`, `bundle_format_decision()`, `bundle_license()`, `bundle_citation()`,
-`write_bundle()`, `bundle_manifest_entry()`); change the rule there, not in the notebook. Its
+`bundle_datapackage()`, `bundle_field_type()`, `bundle_key_checks()`, `write_bundle()`,
+`bundle_manifest_entry()`); change the rule there, not in the notebook.
+
+**`datapackage.json` is a Frictionless Data Package v2** (calcofi4db >= 4.45.0, `CC_PUBLISH_FORMAT`
+zip 2), built from the same column dictionary, licence and citation as the other documents, so it
+and `columns.csv` cannot disagree. Units are the custom field property `unit`. The release's
+`relationships.json` reaches it only through `bundle_key_checks()`: a key is written only where it
+holds on the bundle's rows (a cut of the release drops a taxon's parent, a station's source
+sample). Three choices were forced by the readers, measured on 2026-12-08 with frictionless-py 5.21
+and frictionless (R) 2.0.1: a CSV timestamp declares the strptime format DuckDB writes (a
+sub-second or zoned one is written in a fixed format, UTC); `bytes`/`hash` are declared for CSV
+only (frictionless-py counts no bytes of a Parquet or workbook); a workbook resource carries both
+`dialect.sheetName` and frictionless-py's `dialect.excel.sheet` (it reads no `sheetName`); a
+Parquet UUID is `any` and a Parquet integer column with a NULL is `number` (pyarrow → pandas).
+The R `frictionless` package reads CSV resources only (it misreads Parquet and xlsx silently).
+Check a change with `frictionless validate datapackage.json` on an unzipped bundle. Its
 fingerprint's data part is `bundle_table_signatures()` over the exact rows written, not the
 release objects, and the zips are byte-reproducible (`bundle_zip()`), so a reused bundle keeps
 its name, version and sha256. `publish/zip/manifest.json` is the website's contract and

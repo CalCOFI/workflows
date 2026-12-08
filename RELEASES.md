@@ -213,6 +213,17 @@ and 2026-12-10; the others answer Betty Huang's download audit of 2026-12-16.
 To get the source's own values, read `obs_bottle_full`. New `measurement_type` keys:
 `chl_integrated_bottle` and `c14_integrated`. `obs_attribute` gains `calcofi_bottle` rows.
 
+## Every download zip is a Frictionless Data Package
+
+Each dataset's download zips (CSV, Excel, Parquet) now carry `datapackage.json`, a Frictionless
+Data Package (v2) describing every table: each column's type, its units and its meaning, the keys
+that join the tables (only those that hold on the zip's own rows), and the licence and citation.
+`frictionless::read_package()` in R and `frictionless.Package()` in Python open the CSV tables with
+their types in one call; the README says how. No table changes. The zips' format version
+(`CC_PUBLISH_FORMAT` zip, calcofi4db 4.45.0) moves to 2, so the next publisher run rebuilds and
+uploads every dataset's zips once, under new content-addressed paths; `datasets.json` marks them
+`conforms_to` the Data Package profile.
+
 # v2026.12.09
 
 ## Bottle values: only observations feed anything derived, and every record is back with its record indicator

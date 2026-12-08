@@ -52,6 +52,7 @@ published). Each unzips to one folder of the same name holding:
 | `CITATION.md`, `CITATION.bib` | the provider's citation where there is one (said plainly where there is not), always the release's with its DOI |
 | `LICENSE.txt` | the legal code for a recognised licence id; the provider's terms URL for `custom`; a plain "no licence has been established" and whom to ask otherwise |
 | `columns.csv` | every column: table, type, units, meaning, from the release's own `metadata.json` |
+| `datapackage.json` | the same, machine-readable: a [Frictionless Data Package](https://datapackage.org) v2 descriptor (`calcofi4db::bundle_datapackage()`), so R's and Python's `frictionless` read the tables with their types, units and descriptions in one call |
 | the tables | `.csv`, one `.xlsx` workbook (a README sheet first), or `.parquet` |
 
 **Which tables, cut how** (`calcofi4db::bundle_plan()`, one rule each, tested): the record's own
@@ -68,6 +69,15 @@ station the provider recorded (`site_key`) and its CalCOFI `line` and `station`,
 scientist asked for; beside `taxon_key` the `scientific_name` and `common_name`; beside
 `measurement_type` its `units`. Geometry and H3 cell-id columns are left out (`latitude` and
 `longitude` stay; a 64-bit cell id does not survive a spreadsheet).
+
+**A Frictionless Data Package** (`calcofi4db::bundle_datapackage()`, calcofi4db 4.45.0): each
+zip's `datapackage.json` is built from the same column dictionary, licence and citation as the
+other documents; a field's type comes from `bundle_field_type()` (a CSV timestamp declares the
+exact format the writer emits), its units are the custom property `unit`. The release's declared
+keys (its `relationships.json`) become `primaryKey` / `foreignKeys` only where
+`bundle_key_checks()` finds them true on the bundle's own rows: a bundle is a cut of the release,
+so a taxon's parent or a station's source sample may not be in it. What was kept and dropped is
+shown below the build.
 
 **Excel only where it fits** (`calcofi4db::bundle_format_decision()`): a workbook is made when
 every table fits an Excel sheet: at most 1,048,575 rows of data below the header row
@@ -110,14 +120,14 @@ netCDF manifests do).
 #| message: false
 #| warning: false
 
-librarian::shelf(DBI, duckdb, dplyr, glue, jsonlite, digest, readr, tibble, knitr, here, quiet = TRUE)
+librarian::shelf(DBI, duckdb, dplyr, glue, jsonlite, digest, readr, tibble, knitr, here, DT, quiet = TRUE)
 here <- here::here
 options(readr.show_col_types = FALSE)
 # the engine package from its sibling checkout, as every publisher loads it; CALCOFI4DB_DIR points a
 # worktree's render at that worktree's calcofi4db
 PKG_DIR <- Sys.getenv("CALCOFI4DB_DIR", here("../calcofi4db"))
 devtools::load_all(PKG_DIR)
-stopifnot("calcofi4db >= 4.40.0 (bundle_plan) is required" = exists("bundle_plan"))
+stopifnot("calcofi4db >= 4.45.0 (bundle_datapackage) is required" = exists("bundle_datapackage"))
 
 # the promoted release by default; a STAGING run (CALCOFI_RELEASE_PREFIX=ducklake-staging/releases)
 # reads the staging release, writes under data/zip-staging/ and uploads nothing
@@ -183,6 +193,7 @@ if (PREVIEW) stopifnot("a preview run's zips stay in the preview bucket" =
 # the code the bundles are a function of: a change here rebuilds them
 LIC_DIR    <- file.path(PKG_DIR, "inst", "licenses")
 CODE_FILES <- c(here("publish_to-zip.qmd"), file.path(PKG_DIR, "R", "bundle.R"),
+                file.path(PKG_DIR, "R", "bundle_datapackage.R"),
                 sort(list.files(LIC_DIR, full.names = TRUE)))
 
 cat(glue("release prefix : {RELEASE_BUCKET}/{RELEASE_PREFIX}{if (STAGING) ' (STAGING)' else if (PREVIEW) ' (PREVIEW: a held dataset, never public)' else ''}"), "\n")
@@ -202,6 +213,10 @@ read_j   <- function(u) jsonlite::fromJSON(if (PREVIEW) get_text(u) else u, simp
 catalog  <- if (PREVIEW) read_j(rel_url("catalog.json")) else calcofi4r::cc_catalog(RELEASE_VERSION)
 ds_json  <- read_j(rel_url("datasets.json"))
 meta     <- read_j(rel_url("metadata.json"))
+# the release's declared keys (the ingests' relationships.json merged with
+# metadata/relationships_cross.csv by release_database.qmd's relationship_integrity chunk), which
+# each datapackage.json carries where they hold on the bundle's rows
+rels     <- read_j(rel_url("relationships.json"))
 release  <- list(version = RELEASE_VERSION, release_date = catalog$release_date %||% NA,
                  citation = catalog$citation %||% NA, doi = catalog$doi %||% NA,
                  concept_doi = catalog$concept_doi %||% NA)
@@ -303,7 +318,11 @@ prior_all  <- read_prior()
 code_parts <- publish_code_parts(CODE_FILES)
 cols_meta  <- meta$columns %||% list()
 tbls_meta  <- meta$tables %||% list()
-entries <- list(); runs <- list()
+entries <- list(); runs <- list(); key_checks <- list()
+# the release's keys that can touch a bundle of these tables: part of what its datapackage.json says
+rels_for <- function(tbs) list(
+  primary_keys = rels$primary_keys[intersect(names(rels$primary_keys), tbs)],
+  foreign_keys = Filter(function(fk) fk$table %in% tbs, rels$foreign_keys %||% list()))
 
 for (k in keys) {
   t0   <- Sys.time()
@@ -320,7 +339,8 @@ for (k in keys) {
       columns = cols_meta[sub("\\..*$", "", names(cols_meta)) %in% built$table],
       tables  = tbls_meta[intersect(built$table, names(tbls_meta))],
       plan    = plan[, c("table", "included", "rule", "link", "reason")],
-      built   = built[, c("table", "dropped", "added")]),
+      built   = built[, c("table", "dropped", "added")],
+      keys    = rels_for(built$table)),
     code     = code_parts,
     format   = CC_PUBLISH_FORMAT[["zip"]])
   prior <- prior_all[[k]]
@@ -335,7 +355,9 @@ for (k in keys) {
   } else {
     obj_dir <- file.path(STAGE_DIR, k, substr(fp$content_hash, 1, 24))   # publish/zip/{key}/{hash24}/
     w <- write_bundle(con, rec, release, built, plan, obj_dir,
-                      meta_columns = cols_meta, meta_tables = tbls_meta, licenses_dir = LIC_DIR)
+                      meta_columns = cols_meta, meta_tables = tbls_meta, licenses_dir = LIC_DIR,
+                      relationships = rels)
+    key_checks[[k]] <- attr(w, "key_checks") |> mutate(dataset_key = k, .before = 1)
     lic <- bundle_license(rec, LIC_DIR); cit <- bundle_citation(rec, release)
     e <- bundle_manifest_entry(rec, RELEASE_VERSION, release$release_date, RELEASE_VERSION, fp, built, plan, w,
                                license_kind = lic$kind, has_provider_citation = cit$has_provider_citation,
@@ -353,6 +375,26 @@ for (k in keys) {
                       changed = if (same) "" else paste(changed_inputs(fp, list(parts = as.list(unlist(prior$input_fingerprint$parts)))), collapse = ","),
                       secs = round(as.numeric(difftime(Sys.time(), t0, units = "secs"))))
 }
+```
+
+## The keys each datapackage.json declares
+
+For every bundle built in this run, each key the release declares that touches its tables:
+written into `datapackage.json` when it holds on the bundle's own rows (a primary key unique and
+never NULL, a foreign key with zero orphans), otherwise left out with why
+(`calcofi4db::bundle_key_checks()`). frictionless-py re-checks the written ones when a user runs
+`frictionless validate`.
+
+```{r}
+#| label: datapackage-keys
+kc <- bind_rows(key_checks)
+if (nrow(kc)) {
+  write_csv(kc, file.path(OUT_DIR, "datapackage_keys.csv"), na = "")
+  cat(glue("{sum(kc$written)} key(s) written, {sum(!kc$written)} left out, over {n_distinct(kc$dataset_key)} dataset(s)"), "\n")
+  datatable(kc |> select(dataset_key, kind, table, fields, ref_table, ref_fields, n_bad, written, reason),
+            caption = "release keys per bundle: written into datapackage.json, or left out and why",
+            filter = "top", rownames = FALSE, options = list(pageLength = 15))
+} else cat("no bundle was built in this run (every dataset reused)\n")
 ```
 
 ## The manifest: what the website reads
@@ -416,8 +458,9 @@ if (nrow(sk)) kable(sk |> select(dataset_key, format, reason), caption = "format
 
 ## Check the zips
 
-For every bundle built in this run: each zip opens, holds one folder named like it with the five
-documents and one data file per table, and the observations it carries are the count the
+For every bundle built in this run: each zip opens, holds one folder named like it with the six
+documents (`datapackage.json` among them, listing one resource per table) and one data file per
+table, and the observations it carries are the count the
 release's own record measured for the dataset (`coverage.n_obs`), an independent tally.
 
 ```{r}
@@ -429,21 +472,27 @@ chk <- bind_rows(lapply(entries, function(e) {
   bind_rows(lapply(Filter(function(b) isTRUE(b$written), e$bundles), function(b) {
     zl <- zip::zip_list(file.path(STAGE_DIR, sub("^publish/zip/", "", b$path)))
     stem <- sub("\\.zip$", "", b$file)
-    docs <- paste0(stem, "/", c("README.md", "CITATION.md", "CITATION.bib", "LICENSE.txt", "columns.csv"))
+    docs <- paste0(stem, "/", c("README.md", "CITATION.md", "CITATION.bib", "LICENSE.txt", "datapackage.json",
+                                "columns.csv"))
+    dp_con <- unz(file.path(STAGE_DIR, sub("^publish/zip/", "", b$path)), paste0(stem, "/datapackage.json"))
+    dp <- jsonlite::fromJSON(paste(readLines(dp_con, warn = FALSE), collapse = "\n"), simplifyVector = FALSE)
+    close(dp_con)
     data_files <- if (b$format == "xlsx") paste0(stem, "/", stem, ".xlsx") else
       paste0(stem, "/", vapply(e$tables, `[[`, "", "table"), ".", b$format)
     obs_rows <- b$rows$obs %||% 0
     tibble(dataset_key = k, format = b$format, members = nrow(zl),
            docs_ok = all(docs %in% zl$filename), data_ok = all(data_files %in% zl$filename),
            one_folder = all(startsWith(zl$filename, paste0(stem, "/"))),
+           datapackage_ok = identical(dp[["$schema"]], CC_DATAPACKAGE_PROFILE) &&
+             setequal(vapply(dp$resources, `[[`, "", "name"), vapply(e$tables, `[[`, "", "table")),
            obs_rows = obs_rows, record_n_obs = n_obs,
            obs_ok = is.na(n_obs) || identical(as.numeric(obs_rows), as.numeric(n_obs)))
   }))
 }))
 if (nrow(chk)) {
   kable(chk, caption = "structure of every zip built in this run")
-  bad <- chk |> filter(!docs_ok | !data_ok | !one_folder | !obs_ok)
-  stopifnot("every bundle must hold its documents, its tables and the release's observation count" = nrow(bad) == 0)
+  bad <- chk |> filter(!docs_ok | !data_ok | !one_folder | !datapackage_ok | !obs_ok)
+  stopifnot("every bundle must hold its documents, a datapackage.json for its tables, its tables and the release's observation count" = nrow(bad) == 0)
 } else cat("no bundle was built in this run (every dataset reused)\n")
 ```
 
