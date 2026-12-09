@@ -41,15 +41,22 @@ of them at the standard depths (0, 10, 20, 30, 50, 75, 100 m …) where the inte
 A count, a mean or a climatology cell over bottle data changes; nothing changes for another dataset.
 The values that left are in `obs_bottle_full`.
 
-## Underway records with no date or time are no longer released
+## Two days of underway data return: 13 January and 13 April 2013
 
-Two shipboard underway (METS) records carried no date or time: one on cruise 2013-01-3322 and one
-on 2013-04-3322, seven values each, in `obs_mets_full` only. A record without a time cannot be placed
-on the ship's track or in a series, and it has no place in an order by time, so the ingest now drops
-such records before it de-duplicates and keys the rest, and stops if a cruise file loses more than a
-stray record that way (that would be a timestamp that failed to parse, not one that is missing).
-`obs_mets_full` goes from 19,926,523 to 19,926,509 rows; `sample` and the thinned `obs` series never
-held them.
+The provider's underway (METS) files for cruises 2013-01-3322 and 2013-04-3322 write one whole day
+as `01/2013/2013` and `04/2013/2013`, where 13 January and 13 April 2013 belong. Those dates did
+not parse, and since METS entered the release (v2026.08.14) each day's records shared one key and
+collapsed into a single record in `obs_mets_full`, with values taken arbitrarily from the day and
+no date or time. The ingest now reads such a date as the day it replaces, and only on evidence: the
+file has no well-formed row on that day and has rows on the day before and the day after. Both
+files meet it (each block runs from 0:00 to 23:59 between the 12th and the 14th). 2,836 records
+return on the January cruise and 2,311 on the April one, and the two dateless records leave.
+Asked of the provider as `mets_35`.
+
+A row that still has no date or time is not released: without a time it cannot be placed on the
+ship's track or in a series. Seventy such rows, with no position or value either, are dropped from
+two 2018 spreadsheet files (2018-04-3322, 2018-06-33P4); the ingest stops if a cruise file holds
+more than a stray positioned record without a time, since that is a timestamp that failed to parse.
 
 # v2026.12.08
 
