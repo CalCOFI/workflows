@@ -497,6 +497,42 @@ fmt <- function(x) format(x, "%Y-%m-%d %H:%M:%S")
 
 # final_csv_utc: a real DATE_TIME_UTC column, MM/DD/YYYY HH:MM:SS, already UTC
 i <- sv == "mets_final_csv_utc" & !is.na(dt)
+
+# two provider files write one whole day as MM/YYYY/YYYY: 1301SH_UnderwayFinaldt.csv has
+# '01/2013/2013' where 13 January 2013 belongs and 1304SH_UnderwayFinaldt.csv '04/2013/2013'
+# for 13 April (the day "13" became "2013"). mdy_hms() returns NA for them, and until
+# 2026-12 each day's ~2,500 records then shared one key and collapsed into one record of
+# arbitrary values. The day is the year's last two digits; it is taken only on the
+# evidence that makes it certain (mets_35; Ben, 2026-12-09): the file has no well-formed
+# row on that day, and has rows on the day before and the day after.
+m <- str_match(dt, "^(\\d{1,2})/(\\d{2})(\\d{2})/(\\d{4})( .*)$")
+j <- i & !is.na(m[, 1]) & paste0(m[, 3], m[, 4]) == m[, 5]
+if (any(j)) {
+  src  <- mets_wide[["_source_file"]]
+  k    <- i & !j & src %in% unique(src[j])
+  d_ok <- as.Date(mdy_hms(dt[k], tz = "UTC", quiet = TRUE))
+  d_day_repair <- tibble(
+    file = src[j],
+    day  = as.Date(sprintf("%s-%s-%s", m[j, 5], m[j, 2], m[j, 4]))) |>
+    count(file, day, name = "n_repaired") |>
+    rowwise() |>
+    mutate(
+      n_wellformed_same_day = sum(src[k] == file & d_ok == day, na.rm = TRUE),
+      has_day_before        = any(src[k] == file & d_ok == day - 1, na.rm = TRUE),
+      has_day_after         = any(src[k] == file & d_ok == day + 1, na.rm = TRUE)) |>
+    ungroup()
+  d_day_repair |> dt(caption = "Dates written MM/YYYY/YYYY, read as the day they replace",
+                     fname = "mets_day_repaired")
+  stopifnot(
+    "a MM/YYYY/YYYY date must resolve to a real day" = all(!is.na(d_day_repair$day)),
+    "a repaired day must not also exist well-formed in the same file" =
+      all(d_day_repair$n_wellformed_same_day == 0),
+    "a repaired day must sit between the day before and the day after in its file" =
+      all(d_day_repair$has_day_before & d_day_repair$has_day_after))
+  cat(glue("MM/YYYY/YYYY dates repaired: {sum(j)} records in {nrow(d_day_repair)} file(s): ",
+           "{paste(d_day_repair$file, d_day_repair$day, collapse = '; ')}"), "\n")
+  dt[j] <- paste0(m[j, 2], "/", m[j, 4], "/", m[j, 5], m[j, 6])
+}
 if (any(i)) dt[i] <- fmt(mdy_hms(dt[i], tz = "UTC"))
 
 # xlsx variants (single/dual TSG): mets_02 is RESOLVED as a team decision, not a
@@ -703,19 +739,23 @@ SCIMS against SCS.
 
 # a record with no date/time is unusable: it cannot be placed on a track, matched to a
 # cast or put in a series, and it has no place in an order by time (Ben, 2026-12-09). It
-# leaves here, before the de-dup and the keys, both of which are built on the timestamp.
-# A variant losing more than a stray record is a parsing failure, not a missing stamp.
+# leaves here, before the de-dup and the keys, both of which are built on the timestamp:
+# records sharing a NULL timestamp share one key and collapse into one record of arbitrary
+# values. Two kinds: a row with no position either is not a record at all (the notes rows
+# of an .xlsx); a row WITH a position is a record whose time is missing or failed to parse,
+# and more than a stray one of those in a cruise file is a parsing failure to fix, not to drop.
 d_untimed <- dbGetQuery(con, "
   SELECT cruise_key, schema_variant, COUNT(*) AS n_rows,
-         COUNT(*) FILTER (WHERE datetime_start_utc IS NULL) AS n_untimed
+         COUNT(*) FILTER (WHERE datetime_start_utc IS NULL)                          AS n_untimed,
+         COUNT(*) FILTER (WHERE datetime_start_utc IS NULL AND latitude IS NOT NULL) AS n_untimed_positioned
   FROM mets_wide GROUP BY 1, 2 HAVING COUNT(*) FILTER (WHERE datetime_start_utc IS NULL) > 0
   ORDER BY 1, 2")
-d_untimed |> dt(caption = "METS records with no date/time, dropped", fname = "mets_untimed_dropped")
+d_untimed |> dt(caption = "METS rows with no date/time, dropped", fname = "mets_untimed_dropped")
 stopifnot(
-  "a cruise file losing more than 0.1% of its records to a missing date/time is a parsing failure" =
-    all(d_untimed$n_untimed <= pmax(1, 0.001 * d_untimed$n_rows)))
-cat(glue("records with no date/time dropped: {sum(d_untimed$n_untimed)} in ",
-         "{nrow(d_untimed)} cruise file group(s): ",
+  "a cruise file with more than a stray positioned record lacking a date/time has a timestamp that failed to parse" =
+    all(d_untimed$n_untimed_positioned <= pmax(1, 0.001 * d_untimed$n_rows)))
+cat(glue("rows with no date/time dropped: {sum(d_untimed$n_untimed)} ",
+         "({sum(d_untimed$n_untimed_positioned)} with a position) in {nrow(d_untimed)} cruise file group(s): ",
          "{paste(unique(d_untimed$cruise_key), collapse = ', ')}"), "\n")
 dbExecute(con, "DELETE FROM mets_wide WHERE datetime_start_utc IS NULL")
 
