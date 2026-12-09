@@ -13,6 +13,34 @@ empty). Conventions: `CLAUDE.md` § "Release rules" and the `release-run` skill.
 
 # Unreleased
 
+## Bottle values: only observations feed anything derived, and every record is back with its record indicator
+
+The bottle database mixes observations with records that are not observations, and its record
+indicator (RecInd) is the only thing that tells them apart. The release carried RecInd as
+`bottle.rec_ind` until v2026.06.26 and lost it at v2026.07.15, when `obs` replaced the raw-shaped
+tables; from then through v2026.12.08 every record was published alike, unlabelled. The codes, from
+the hydrographic database's own field description and the provider (Rasmus Swalethorp, 2026-12-04
+and 2026-12-08): 3 is an observed bottle; 5 is a value from the CTD (or the STD before it) in place
+of the bottle's, a measurement; 6 is an extra bottle, usually at a duplicate depth; 7 is a value
+interpolated to a standard depth, mostly for nutrients; 4 is not to be used. A record with no code
+is an observation; the current file has none. Of the 895,371 records, 474,987 are RecInd 3,
+81,177 are 5, 4,202 are 6, 335,003 are 7 and two (2005) are 4.
+
+- `obs`, and so `obs_env`, now carries only RecInd 3 and 5 for `calcofi_bottle`: 556,164 of the
+  895,371 records. For temperature that is 549,381 of 884,383 values (38 % leave). Everything built
+  from `obs` follows: the bottle `climatology` and anomalies, the bottle-derived sigma-theta,
+  spiciness and nitracline, the Explorer, the transect apps and the station portal.
+- A new supplemental table, `obs_bottle_full`, holds every bottle record in the shape of `obs` plus
+  `rec_ind`, so a reader can choose the codes themselves: `cc_get_db(tables = "obs_bottle_full")`,
+  then `WHERE rec_ind IN (3, 5)` or any other set.
+- No cruise is left without observations. Ten cruises of 1969-1983 hold no RecInd 3 record at all;
+  their RecInd 5 values are what keeps them in `obs`.
+
+**Consumers:** a `calcofi_bottle` series read from `obs` / `obs_env` has about 38 % fewer values, most
+of them at the standard depths (0, 10, 20, 30, 50, 75, 100 m …) where the interpolated records sat.
+A count, a mean or a climatology cell over bottle data changes; nothing changes for another dataset.
+The values that left are in `obs_bottle_full`.
+
 # v2026.12.08
 
 ## Farallon transect bins shorter than 1 km are dropped
