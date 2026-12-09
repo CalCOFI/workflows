@@ -36,6 +36,13 @@ is an observation; the current file has none. Of the 895,371 records, 474,987 ar
 - No cruise is left without observations. Ten cruises of 1969-1983 hold no RecInd 3 record at all;
   their RecInd 5 values are what keeps them in `obs`.
 
+RecInd 6 is still out of `obs` in this release. On 2026-12-09 the provider asked that these extra
+bottles be kept, averaged with the primary bottle they duplicate unless the two differ substantially.
+All 4,202 were taken in 1995-2021; 4,045 sit within 1 m of a primary bottle on the same cast, and
+where both carry a temperature the two are identical in two of three pairs and within 0.04 °C in nine
+of ten. The rule waits on two definitions from the provider (how close is a duplicate, how different
+is substantial); until it is applied, every RecInd 6 record is in `obs_bottle_full`.
+
 **Consumers:** a `calcofi_bottle` series read from `obs` / `obs_env` has about 38 % fewer values, most
 of them at the standard depths (0, 10, 20, 30, 50, 75, 100 m …) where the interpolated records sat.
 A count, a mean or a climatology cell over bottle data changes; nothing changes for another dataset.
