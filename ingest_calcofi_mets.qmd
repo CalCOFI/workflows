@@ -701,6 +701,24 @@ SCIMS against SCS.
 ```{r}
 #| label: dedup_mets_sample
 
+# a record with no date/time is unusable: it cannot be placed on a track, matched to a
+# cast or put in a series, and it has no place in an order by time (Ben, 2026-12-09). It
+# leaves here, before the de-dup and the keys, both of which are built on the timestamp.
+# A variant losing more than a stray record is a parsing failure, not a missing stamp.
+d_untimed <- dbGetQuery(con, "
+  SELECT cruise_key, schema_variant, COUNT(*) AS n_rows,
+         COUNT(*) FILTER (WHERE datetime_start_utc IS NULL) AS n_untimed
+  FROM mets_wide GROUP BY 1, 2 HAVING COUNT(*) FILTER (WHERE datetime_start_utc IS NULL) > 0
+  ORDER BY 1, 2")
+d_untimed |> dt(caption = "METS records with no date/time, dropped", fname = "mets_untimed_dropped")
+stopifnot(
+  "a cruise file losing more than 0.1% of its records to a missing date/time is a parsing failure" =
+    all(d_untimed$n_untimed <= pmax(1, 0.001 * d_untimed$n_rows)))
+cat(glue("records with no date/time dropped: {sum(d_untimed$n_untimed)} in ",
+         "{nrow(d_untimed)} cruise file group(s): ",
+         "{paste(unique(d_untimed$cruise_key), collapse = ', ')}"), "\n")
+dbExecute(con, "DELETE FROM mets_wide WHERE datetime_start_utc IS NULL")
+
 n_before <- dbGetQuery(con, "SELECT COUNT(*) AS n FROM mets_wide")$n
 dbExecute(con, "
   CREATE OR REPLACE TABLE mets_sample AS
@@ -728,6 +746,8 @@ cat(glue(
 assign_deterministic_uuids_md5(
   con = con, table_name = "mets_sample", id_col = "mets_sample_uuid",
   key_cols = c("cruise_key", "schema_variant", "datetime_start_utc"))
+stopifnot("every mets_sample record carries a date/time" =
+  dbGetQuery(con, "SELECT COUNT(*) FROM mets_sample WHERE datetime_start_utc IS NULL")[[1]] == 0)
 
 dbExecute(con, "DROP TABLE IF EXISTS mets_wide")
 dbExecute(con, "DROP TABLE IF EXISTS mets_raw")

@@ -41,6 +41,16 @@ of them at the standard depths (0, 10, 20, 30, 50, 75, 100 m …) where the inte
 A count, a mean or a climatology cell over bottle data changes; nothing changes for another dataset.
 The values that left are in `obs_bottle_full`.
 
+## Underway records with no date or time are no longer released
+
+Two shipboard underway (METS) records carried no date or time: one on cruise 2013-01-3322 and one
+on 2013-04-3322, seven values each, in `obs_mets_full` only. A record without a time cannot be placed
+on the ship's track or in a series, and it has no place in an order by time, so the ingest now drops
+such records before it de-duplicates and keys the rest, and stops if a cruise file loses more than a
+stray record that way (that would be a timestamp that failed to parse, not one that is missing).
+`obs_mets_full` goes from 19,926,523 to 19,926,509 rows; `sample` and the thinned `obs` series never
+held them.
+
 # v2026.12.08
 
 ## Farallon transect bins shorter than 1 km are dropped
