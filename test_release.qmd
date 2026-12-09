@@ -478,6 +478,15 @@ pair_rows <- tibble::tribble(
     "SELECT abs((SELECT count(*) FROM {rp('obs')} WHERE realm='bio') - (SELECT count(*) FROM {rp('obs_bio')}))
           + abs((SELECT count(*) FROM {rp('obs')} WHERE realm='env') - (SELECT count(*) FROM {rp('obs_env')}))
           + abs((SELECT count(*) FROM {rp('obs')}) - (SELECT count(*) FROM {rpv('obs')})) AS n"),
+  # the bottle record indicator was published as bottle.rec_ind until v2026.06.26 and lost, unnoticed,
+  # at v2026.07.15; nothing asserted it. Three terms: a code outside the provider's 3-7, a table whose
+  # rec_ind is all NULL (the column went missing upstream), and obs_env's bottle rows differing from
+  # the table's observations (RecInd 3, 5 or no code; Rasmus Swalethorp, 2026-12-08)
+  "contract: obs_bottle_full carries rec_ind and obs_env's bottle values are its observations (RecInd 3, 5, blank)", "zero", glue(
+    "SELECT (SELECT count(*) FROM {rp('obs_bottle_full')} WHERE rec_ind NOT IN (3, 4, 5, 6, 7))
+          + (SELECT CASE WHEN count(rec_ind) = 0 THEN 1 ELSE 0 END FROM {rp('obs_bottle_full')})
+          + abs((SELECT count(*) FROM {rp('obs_env')} WHERE dataset_key = 'calcofi_bottle')
+              - (SELECT count(*) FROM {rp('obs_bottle_full')} WHERE rec_ind IS NULL OR rec_ind IN (3, 5))) AS n"),
   # against the single-file twin, which carries the TABLE's column order; a read over the hive
   # partition list appends the partition column (dataset_key) last, which is a reader artefact
   "integrity: the obs view has obs's 18 columns in order", "zero", glue(
