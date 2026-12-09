@@ -50,7 +50,8 @@ collapsed into a single record in `obs_mets_full`, with values taken arbitrarily
 no date or time. The ingest now reads such a date as the day it replaces, and only on evidence: the
 file has no well-formed row on that day and has rows on the day before and the day after. Both
 files meet it (each block runs from 0:00 to 23:59 between the 12th and the 14th). 2,836 records
-return on the January cruise and 2,311 on the April one, and the two dateless records leave.
+return on the January cruise and 2,250 on the April one (its file has 2,311 rows for the day, 61 of
+them repeating a time already present), 35,602 values in all, and the two dateless records leave.
 Asked of the provider as `mets_35`.
 
 A row that still has no date or time is not released: without a time it cannot be placed on the
