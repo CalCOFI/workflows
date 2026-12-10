@@ -94,11 +94,11 @@ more than a stray positioned record without a time, since that is a timestamp th
 
 **Validation:** 203 pass / 0 fail / 4 skip (consumer-contract suite, 2026-12-10T00:41:54Z).
 
-**Software:** calcofi4db 4.44.1, calcofi4r 1.34.0.
+**Software:** calcofi4db 4.44.2, calcofi4r 1.34.0.
 
 ## How to cite
 
-> CalCOFI (2026). CalCOFI Integrated Database, release v2026.12.09 [Data set]. Scripps Institution of Oceanography, NOAA Fisheries, and California Department of Fish and Wildlife. https://calcofi.io/db-schema/?v=v2026.12.09
+> CalCOFI (2026). CalCOFI Integrated Database, release v2026.12.09 [Data set]. Scripps Institution of Oceanography, NOAA Fisheries, and California Department of Fish and Wildlife. https://doi.org/10.5281/zenodo.25029690
 
 Cite the source datasets you use alongside the release:
 
