@@ -1,0 +1,897 @@
+{
+  "schema_version": "1.2",
+  "release": {
+    "version": "v2026.12.09",
+    "release_date": "2026-12-09",
+    "doi": null,
+    "concept_doi": "10.5281/zenodo.22281994",
+    "citation": "CalCOFI (2026). CalCOFI Integrated Database, release v2026.12.09 [Data set]. Scripps Institution of Oceanography, NOAA Fisheries, and California Department of Fish and Wildlife. https://calcofi.io/db-schema/?v=v2026.12.09",
+    "n_tables": 28,
+    "total_rows": 387683172,
+    "total_size": 2951614613,
+    "url": "https://storage.googleapis.com/calcofi-db/ducklake/releases/v2026.12.09/",
+    "catalog_url": "https://storage.googleapis.com/calcofi-db/ducklake/releases/v2026.12.09/catalog.json",
+    "schema_url": "https://calcofi.io/db-schema/?v=v2026.12.09"
+  },
+  "dataset": {
+    "dataset_key": "calcofi_bottle",
+    "provider": {
+      "key": "calcofi",
+      "short": "CalCOFI",
+      "name": "California Cooperative Oceanic Fisheries Investigations",
+      "url": "https://calcofi.org",
+      "registered": true
+    },
+    "dataset": "bottle",
+    "dataset_name": "CalCOFI Bottle Database",
+    "dataset_name_short": "Hydrographic Bottle",
+    "category": {
+      "name": "Physical Oceanography",
+      "realm": "env",
+      "icon": "cat-physical",
+      "order": 1,
+      "description": "Temperature, salinity, density, oxygen, pressure and dynamic height from bottles and CTD casts",
+      "registered": true
+    },
+    "color": "#718fdd",
+    "visibility": "public",
+    "description_md": "Hydrographic bottle data including temperature, salinity, oxygen, nutrients, pigments, and C14 from CalCOFI cruises. The provider publishes it as two linked files: Cast, one row per hydrographic cast (the rosette the bottles came up on: date, position, weather, bottom depth), and Bottle, one row per bottle depth. That cast is not the CTD Cast Files dataset (calcofi_ctd-cast), although both come from the same station visit.\n",
+    "keywords": ["EARTH SCIENCE > OCEANS > OCEAN TEMPERATURE > WATER TEMPERATURE", "EARTH SCIENCE > OCEANS > SALINITY/DENSITY > OCEAN SALINITY", "EARTH SCIENCE > OCEANS > OCEAN CHEMISTRY > OXYGEN", "EARTH SCIENCE > OCEANS > OCEAN CHEMISTRY > NUTRIENTS", "EARTH SCIENCE > OCEANS > OCEAN CHEMISTRY > CHLOROPHYLL", "CalCOFI Network", "Temperature", "Salinity", "Dissolved Oxygen", "Dissolved Nutrients", "Ocean Acidification and Hypoxia", "Phytoplankton Biomass and Diversity"],
+    "display": {
+      "name_plain": "Water Samples: Temperature, Salinity, Oxygen, Nutrients",
+      "description_short": "Water-sample measurements from CalCOFI cruises since 1949 — temperature, salinity, oxygen, chlorophyll, nutrients and 14C primary productivity, each with a quality code.",
+      "description_lede": null,
+      "notes_md": "The provider publishes two linked files: casts (one row per hydrographic cast: date, position, weather and bottom depth) and bottles (one row per bottle depth). These casts are not the CTD Cast Files dataset, although both come from the same station visit.",
+      "collection": "10-liter Niskin bottles on a 24-place CTD-Rosette",
+      "analysis": "Laboratory analyses of water samples",
+      "analysis_org": "CalCOFI",
+      "collection_method": {
+        "key": "bottle",
+        "label": "Water samples"
+      },
+      "collection_status": "ongoing",
+      "browse_group": "ctd-bottle",
+      "spatial_note": null,
+      "references": [],
+      "column_notes": {
+        "cruise_key": "CalCOFI cruise, as year-month-ship code (YYYY-MM-NODC). Cruise_ID in the original cast file.",
+        "depth_max_m": "Depth of the bottle, in metres (Depthm in the original bottle file).",
+        "depth_min_m": "Depth of the bottle, in metres (Depthm in the original bottle file).",
+        "line": "CalCOFI line number: the first number of site_key, for example 090.0.",
+        "measurement_type": "Which bottle quantity the row is, for example btl_temperature, salinity_btl or btl_nitrate. Each is described, with its units, in measurement_type.csv.",
+        "sample_type": "What one row of sample.csv is. In this dataset, a bottle.",
+        "site_key": "CalCOFI line and station of the cast the bottle was tripped on, for example 090.0 060.0 (Sta_ID in the original bottle file).",
+        "station": "CalCOFI station number along the line: the second number of site_key, for example 060.0."
+      }
+    },
+    "attribution": {
+      "citation_main": "Scripps Institution of Oceanography, UC San Diego, 2026. CalCOFI Hydrographic CTD Bottle Data. https://calcofi.org/data/oceanographic-data/bottle-database/",
+      "citation_others": [],
+      "doi": null,
+      "license": "CC-BY-4.0",
+      "license_name": "Creative Commons Attribution 4.0 International",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "acknowledgement": null,
+      "contact": "rswalethorp@ucsd.edu",
+      "pi_names": [],
+      "creators": [
+        {
+          "name": "Rasmus Swalethorp",
+          "organization": "UCSD SIO",
+          "orcid": null,
+          "email": "rswalethorp@ucsd.edu",
+          "role": null
+        }
+      ],
+      "associated_parties": [],
+      "funding": null,
+      "source_accessed": "2026-12-09"
+    },
+    "links": {
+      "calcofi_org": "https://calcofi.org/data/oceanographic-data/bottle-database/",
+      "data_source": "https://web.archive.org/web/20251024132845/https://calcofi.org/downloads/database/CalCOFI_Database_194903-202105_csv_16October2023.zip",
+      "workflow": "https://calcofi.io/workflows/ingest_calcofi_bottle.html",
+      "page": "https://calcofi.io/datasets/calcofi_bottle/"
+    },
+    "coverage": {
+      "realm": "env",
+      "temporal": "1949-02 to 2021-05",
+      "year_min": 1949,
+      "year_max": 2021,
+      "years": [
+        {
+          "year": 1949,
+          "n_obs": 127990,
+          "n_roots": 911
+        },
+        {
+          "year": 1950,
+          "n_obs": 201143,
+          "n_roots": 1304
+        },
+        {
+          "year": 1951,
+          "n_obs": 102387,
+          "n_roots": 1455
+        },
+        {
+          "year": 1952,
+          "n_obs": 161201,
+          "n_roots": 1482
+        },
+        {
+          "year": 1953,
+          "n_obs": 153329,
+          "n_roots": 1370
+        },
+        {
+          "year": 1954,
+          "n_obs": 78744,
+          "n_roots": 717
+        },
+        {
+          "year": 1955,
+          "n_obs": 133299,
+          "n_roots": 815
+        },
+        {
+          "year": 1956,
+          "n_obs": 83773,
+          "n_roots": 528
+        },
+        {
+          "year": 1957,
+          "n_obs": 114761,
+          "n_roots": 757
+        },
+        {
+          "year": 1958,
+          "n_obs": 147861,
+          "n_roots": 957
+        },
+        {
+          "year": 1959,
+          "n_obs": 210672,
+          "n_roots": 1250
+        },
+        {
+          "year": 1960,
+          "n_obs": 171056,
+          "n_roots": 941
+        },
+        {
+          "year": 1961,
+          "n_obs": 93359,
+          "n_roots": 477
+        },
+        {
+          "year": 1962,
+          "n_obs": 88151,
+          "n_roots": 447
+        },
+        {
+          "year": 1963,
+          "n_obs": 77764,
+          "n_roots": 367
+        },
+        {
+          "year": 1964,
+          "n_obs": 75330,
+          "n_roots": 385
+        },
+        {
+          "year": 1965,
+          "n_obs": 63686,
+          "n_roots": 484
+        },
+        {
+          "year": 1966,
+          "n_obs": 83098,
+          "n_roots": 446
+        },
+        {
+          "year": 1967,
+          "n_obs": 27696,
+          "n_roots": 222
+        },
+        {
+          "year": 1968,
+          "n_obs": 40588,
+          "n_roots": 315
+        },
+        {
+          "year": 1969,
+          "n_obs": 187314,
+          "n_roots": 1730
+        },
+        {
+          "year": 1970,
+          "n_obs": 7292,
+          "n_roots": 43
+        },
+        {
+          "year": 1971,
+          "n_obs": 6336,
+          "n_roots": 40
+        },
+        {
+          "year": 1972,
+          "n_obs": 201440,
+          "n_roots": 1388
+        },
+        {
+          "year": 1973,
+          "n_obs": 14663,
+          "n_roots": 213
+        },
+        {
+          "year": 1974,
+          "n_obs": 61676,
+          "n_roots": 375
+        },
+        {
+          "year": 1975,
+          "n_obs": 162767,
+          "n_roots": 1259
+        },
+        {
+          "year": 1976,
+          "n_obs": 27111,
+          "n_roots": 172
+        },
+        {
+          "year": 1977,
+          "n_obs": 14925,
+          "n_roots": 60
+        },
+        {
+          "year": 1978,
+          "n_obs": 228135,
+          "n_roots": 870
+        },
+        {
+          "year": 1980,
+          "n_obs": 7034,
+          "n_roots": 63
+        },
+        {
+          "year": 1981,
+          "n_obs": 64069,
+          "n_roots": 465
+        },
+        {
+          "year": 1982,
+          "n_obs": 6676,
+          "n_roots": 50
+        },
+        {
+          "year": 1983,
+          "n_obs": 36681,
+          "n_roots": 163
+        },
+        {
+          "year": 1984,
+          "n_obs": 311030,
+          "n_roots": 1448
+        },
+        {
+          "year": 1985,
+          "n_obs": 74548,
+          "n_roots": 352
+        },
+        {
+          "year": 1986,
+          "n_obs": 91267,
+          "n_roots": 348
+        },
+        {
+          "year": 1987,
+          "n_obs": 144563,
+          "n_roots": 616
+        },
+        {
+          "year": 1988,
+          "n_obs": 134666,
+          "n_roots": 746
+        },
+        {
+          "year": 1989,
+          "n_obs": 92268,
+          "n_roots": 340
+        },
+        {
+          "year": 1990,
+          "n_obs": 78423,
+          "n_roots": 292
+        },
+        {
+          "year": 1991,
+          "n_obs": 82762,
+          "n_roots": 314
+        },
+        {
+          "year": 1992,
+          "n_obs": 85957,
+          "n_roots": 314
+        },
+        {
+          "year": 1993,
+          "n_obs": 84160,
+          "n_roots": 292
+        },
+        {
+          "year": 1994,
+          "n_obs": 81857,
+          "n_roots": 264
+        },
+        {
+          "year": 1995,
+          "n_obs": 80542,
+          "n_roots": 259
+        },
+        {
+          "year": 1996,
+          "n_obs": 92881,
+          "n_roots": 283
+        },
+        {
+          "year": 1997,
+          "n_obs": 85952,
+          "n_roots": 274
+        },
+        {
+          "year": 1998,
+          "n_obs": 116736,
+          "n_roots": 411
+        },
+        {
+          "year": 1999,
+          "n_obs": 82310,
+          "n_roots": 263
+        },
+        {
+          "year": 2000,
+          "n_obs": 82768,
+          "n_roots": 264
+        },
+        {
+          "year": 2001,
+          "n_obs": 82777,
+          "n_roots": 264
+        },
+        {
+          "year": 2002,
+          "n_obs": 82795,
+          "n_roots": 265
+        },
+        {
+          "year": 2003,
+          "n_obs": 90867,
+          "n_roots": 310
+        },
+        {
+          "year": 2004,
+          "n_obs": 83970,
+          "n_roots": 281
+        },
+        {
+          "year": 2005,
+          "n_obs": 86022,
+          "n_roots": 297
+        },
+        {
+          "year": 2006,
+          "n_obs": 86923,
+          "n_roots": 297
+        },
+        {
+          "year": 2007,
+          "n_obs": 88829,
+          "n_roots": 303
+        },
+        {
+          "year": 2008,
+          "n_obs": 98226,
+          "n_roots": 298
+        },
+        {
+          "year": 2009,
+          "n_obs": 102163,
+          "n_roots": 321
+        },
+        {
+          "year": 2010,
+          "n_obs": 93552,
+          "n_roots": 321
+        },
+        {
+          "year": 2011,
+          "n_obs": 103622,
+          "n_roots": 321
+        },
+        {
+          "year": 2012,
+          "n_obs": 91071,
+          "n_roots": 282
+        },
+        {
+          "year": 2013,
+          "n_obs": 100481,
+          "n_roots": 326
+        },
+        {
+          "year": 2014,
+          "n_obs": 82221,
+          "n_roots": 257
+        },
+        {
+          "year": 2015,
+          "n_obs": 96614,
+          "n_roots": 310
+        },
+        {
+          "year": 2016,
+          "n_obs": 101930,
+          "n_roots": 348
+        },
+        {
+          "year": 2017,
+          "n_obs": 99192,
+          "n_roots": 326
+        },
+        {
+          "year": 2018,
+          "n_obs": 89405,
+          "n_roots": 294
+        },
+        {
+          "year": 2019,
+          "n_obs": 76343,
+          "n_roots": 241
+        },
+        {
+          "year": 2020,
+          "n_obs": 63004,
+          "n_roots": 249
+        },
+        {
+          "year": 2021,
+          "n_obs": 22261,
+          "n_roots": 122
+        }
+      ],
+      "spatial": "18.4–47.9°N, 164.1–106.0°W",
+      "bbox": {
+        "lat_min": 18.4167,
+        "lat_max": 47.9167,
+        "lon_min": -164.0833,
+        "lon_max": -105.9667
+      },
+      "bbox_robust": {
+        "lat_min": 24.333333,
+        "lat_max": 38.116666,
+        "lon_min": -127.233333,
+        "lon_max": -113.05,
+        "n_positions": 6886965
+      },
+      "months": [943381, 581677, 397354, 1053372, 437333, 336068, 938427, 482677, 276326, 714452, 566689, 159209],
+      "n_obs": 6886965,
+      "n_roots": 35634,
+      "n_stations": 222,
+      "n_variables": 26,
+      "n_taxa": 0,
+      "depth_min_m": 0,
+      "depth_max_m": 5351,
+      "variables": [
+        {
+          "name": "alkalinity_rep1",
+          "units": "umol/kg",
+          "uri": "http://vocab.nerc.ac.uk/collection/P01/current/MDMAP014/",
+          "category": "Carbonate System"
+        },
+        {
+          "name": "ammonia",
+          "units": "umol/L",
+          "uri": "http://vocab.nerc.ac.uk/collection/P01/current/AMONZZXX/",
+          "category": "Nutrients & Chemistry"
+        },
+        {
+          "name": "c14_dark",
+          "units": "mgC/m3/hld",
+          "uri": null,
+          "category": "Productivity & Pigments"
+        },
+        {
+          "name": "c14_mean",
+          "units": "mgC/m3/hld",
+          "uri": null,
+          "category": "Productivity & Pigments"
+        },
+        {
+          "name": "c14_rep1",
+          "units": "mgC/m3/hld",
+          "uri": null,
+          "category": "Productivity & Pigments"
+        },
+        {
+          "name": "c14_rep2",
+          "units": "mgC/m3/hld",
+          "uri": null,
+          "category": "Productivity & Pigments"
+        },
+        {
+          "name": "chlorophyll_a",
+          "units": "ug/L",
+          "uri": "http://vocab.nerc.ac.uk/collection/P01/current/CPHLZZXX/",
+          "category": "Productivity & Pigments"
+        },
+        {
+          "name": "dic_rep1",
+          "units": "umol/kg",
+          "uri": "http://vocab.nerc.ac.uk/collection/P01/current/TCO2MSXX/",
+          "category": "Carbonate System"
+        },
+        {
+          "name": "light_pct",
+          "units": "%",
+          "uri": null,
+          "category": "Productivity & Pigments"
+        },
+        {
+          "name": "nitrate",
+          "units": "umol/L",
+          "uri": "http://vocab.nerc.ac.uk/collection/P01/current/NTRAZZXX/",
+          "category": "Nutrients & Chemistry"
+        },
+        {
+          "name": "nitrite",
+          "units": "umol/L",
+          "uri": "http://vocab.nerc.ac.uk/collection/P01/current/NTRIZZXX/",
+          "category": "Nutrients & Chemistry"
+        },
+        {
+          "name": "oxygen_ml_l",
+          "units": "ml/L",
+          "uri": "http://vocab.nerc.ac.uk/collection/P01/current/DOXYZZXX/",
+          "category": "Physical Oceanography"
+        },
+        {
+          "name": "oxygen_saturation",
+          "units": "%",
+          "uri": "http://vocab.nerc.ac.uk/collection/P01/current/OXYSZZ01/",
+          "category": "Physical Oceanography"
+        },
+        {
+          "name": "oxygen_umol_kg",
+          "units": "umol/kg",
+          "uri": "http://vocab.nerc.ac.uk/collection/P01/current/DOXMZZXX/",
+          "category": "Physical Oceanography"
+        },
+        {
+          "name": "phaeopigment",
+          "units": "ug/L",
+          "uri": "http://vocab.nerc.ac.uk/collection/P01/current/PHAEZZXX/",
+          "category": "Productivity & Pigments"
+        },
+        {
+          "name": "phosphate",
+          "units": "umol/L",
+          "uri": "http://vocab.nerc.ac.uk/collection/P01/current/PHOSZZXX/",
+          "category": "Nutrients & Chemistry"
+        },
+        {
+          "name": "r_ammonium",
+          "units": "umol/L",
+          "uri": "http://vocab.nerc.ac.uk/collection/P01/current/AMONZZXX/",
+          "category": "Nutrients & Chemistry"
+        },
+        {
+          "name": "r_depth",
+          "units": "m",
+          "uri": "http://vocab.nerc.ac.uk/collection/P01/current/ADEPZZ01/",
+          "category": "Physical Oceanography"
+        },
+        {
+          "name": "r_dynamic_height",
+          "units": "dyn m",
+          "uri": null,
+          "category": "Physical Oceanography"
+        },
+        {
+          "name": "r_oxygen_umol_kg",
+          "units": "umol/kg",
+          "uri": "http://vocab.nerc.ac.uk/collection/P01/current/DOXMZZXX/",
+          "category": "Physical Oceanography"
+        },
+        {
+          "name": "r_salinity_sva",
+          "units": "10^-8 m3/kg",
+          "uri": null,
+          "category": "Physical Oceanography"
+        },
+        {
+          "name": "r_temperature",
+          "units": "degC",
+          "uri": null,
+          "category": "Physical Oceanography"
+        },
+        {
+          "name": "salinity",
+          "units": "PSS-78",
+          "uri": "http://vocab.nerc.ac.uk/collection/P01/current/PSLTZZ01/",
+          "category": "Physical Oceanography"
+        },
+        {
+          "name": "sigma_theta",
+          "units": "kg/m3",
+          "uri": "http://vocab.nerc.ac.uk/collection/P01/current/SIGTEQ01/",
+          "category": "Physical Oceanography"
+        },
+        {
+          "name": "silicate",
+          "units": "umol/L",
+          "uri": "http://vocab.nerc.ac.uk/collection/P01/current/SLCAZZXX/",
+          "category": "Nutrients & Chemistry"
+        },
+        {
+          "name": "temperature",
+          "units": "degC",
+          "uri": "http://vocab.nerc.ac.uk/collection/P01/current/TEMPPR01/",
+          "category": "Physical Oceanography"
+        }
+      ],
+      "taxa": [],
+      "life_stages": [],
+      "contributes_to": [
+        {
+          "category": "Carbonate System",
+          "variables": ["alkalinity_rep1", "dic_rep1"]
+        },
+        {
+          "category": "Nutrients & Chemistry",
+          "variables": ["ammonia", "nitrate", "nitrite", "phosphate", "r_ammonium", "silicate"]
+        },
+        {
+          "category": "Productivity & Pigments",
+          "variables": ["c14_dark", "c14_mean", "c14_rep1", "c14_rep2", "chlorophyll_a", "light_pct", "phaeopigment"]
+        }
+      ]
+    },
+    "tables": ["sample", "obs", "sample_measurement", "obs_bottle_full", "measurement_type"],
+    "objects": [
+      {
+        "table": "obs",
+        "scope": "partition",
+        "shared": false,
+        "path": "ducklake/tables/obs/dataset_key=calcofi_bottle/ac14075be48d7aa98dfc4bba/data_0.parquet",
+        "url": "https://storage.googleapis.com/calcofi-db/ducklake/tables/obs/dataset_key=calcofi_bottle/ac14075be48d7aa98dfc4bba/data_0.parquet",
+        "table_description": "The occurrence-headline long table: one scalar measurement per row, environmental (`realm = 'env'`) and biological (`realm = 'bio'`) together.",
+        "bytes": 53753958,
+        "sha256": "843f60cb6d458353e2cb0d19afdc636967884a6a10e9db7140db55a446dc91a5",
+        "since": "v2026.12.09"
+      }
+    ],
+    "since_version": "v2026.05.19",
+    "distributions": [
+      {
+        "kind": "service",
+        "url": "https://storage.googleapis.com/calcofi-db/stac/collections/calcofi_bottle/collection.json",
+        "format": "stac",
+        "id": "calcofi_bottle",
+        "title": "STAC collection",
+        "status": "current"
+      },
+      {
+        "kind": "download",
+        "url": "https://storage.googleapis.com/calcofi-db/ducklake/tables/obs/dataset_key=calcofi_bottle/ac14075be48d7aa98dfc4bba/data_0.parquet",
+        "format": "parquet",
+        "table": "obs",
+        "scope": "partition",
+        "shared": false,
+        "title": "obs (this dataset's rows)",
+        "table_description": "The occurrence-headline long table: one scalar measurement per row, environmental (`realm = 'env'`) and biological (`realm = 'bio'`) together.",
+        "bytes": 53753958,
+        "sha256": "843f60cb6d458353e2cb0d19afdc636967884a6a10e9db7140db55a446dc91a5",
+        "since": "v2026.12.09",
+        "status": "current"
+      },
+      {
+        "kind": "download",
+        "url": "https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_bottle/4ae442303d6dda485a27fce1/calcofi_bottle.nc",
+        "format": "netcdf",
+        "id": "calcofi_bottle",
+        "title": "CF netCDF",
+        "bytes": 424034175,
+        "sha256": "efb82b7c37c3163222d8df0bc76cee203b9e39723515619e143da4e89aeba53f",
+        "cf_scope": "CF-1.10 where CF applies (coordinates, units, standard names, time). The cast -> bottle -> occurrence hierarchy uses netCDF-4 groups with explicit parent_index links; CF defines no feature type for this nesting.",
+        "release": "v2026.12.08",
+        "generated_utc": "2026-12-08T17:05:52Z",
+        "status": "current"
+      },
+      {
+        "kind": "bundle",
+        "url": "https://storage.googleapis.com/calcofi-db/publish/zip/calcofi_bottle/77d40d92916e953cc2ebbf0d/calcofi_bottle_v2026.12.08_csv.zip",
+        "format": "csv",
+        "id": "calcofi_bottle_v2026.12.08_csv",
+        "title": "CSV tables (zip)",
+        "media_type": "application/zip",
+        "bytes": 121457189,
+        "sha256": "003d090be03177c4a4c2befdf0eb74dd6970524614bbe7e722bc91ebf6d76d2e",
+        "release": "v2026.12.08",
+        "excel_openable": false,
+        "rows": {
+          "obs": 11135334,
+          "sample": 930997,
+          "sample_measurement": 268871,
+          "measurement_type": 41,
+          "cruise": 657
+        },
+        "note": "obs (11,135,334 rows) has more rows than a spreadsheet can open (Excel stops at 1,048,576): open it with R, Python, a database, or a text editor, or take a subset from the Explorer.",
+        "status": "current",
+        "skipped": [
+          {
+            "format": "xlsx",
+            "reason": "Not offered as an Excel workbook: its largest table, obs, has 11,135,334 rows, more than an Excel sheet holds (1,048,576 rows including the header row). Use the CSV download, or take a subset from the Explorer."
+          }
+        ]
+      },
+      {
+        "kind": "bundle",
+        "url": "https://storage.googleapis.com/calcofi-db/publish/zip/calcofi_bottle/77d40d92916e953cc2ebbf0d/calcofi_bottle_v2026.12.08_parquet.zip",
+        "format": "parquet",
+        "id": "calcofi_bottle_v2026.12.08_parquet",
+        "title": "Parquet tables (zip)",
+        "media_type": "application/zip",
+        "bytes": 46488955,
+        "sha256": "24bd85aff19d2b6c2984e4c53c1d0a416b24dd425121569110e49c9d1deb67ee",
+        "release": "v2026.12.08",
+        "excel_openable": false,
+        "rows": {
+          "obs": 11135334,
+          "sample": 930997,
+          "sample_measurement": 268871,
+          "measurement_type": 41,
+          "cruise": 657
+        },
+        "status": "current"
+      },
+      {
+        "kind": "service",
+        "url": "https://erddap.calcofi.io/erddap/tabledap/calcofi_bottle.html",
+        "format": "erddap",
+        "id": "calcofi_bottle",
+        "title": "CalCOFI Bottle Database - observations",
+        "grain": "observations",
+        "grain_description": "one row per measurement — value, units and quality flag — joined to the sampling event it was taken on",
+        "info_url": "https://erddap.calcofi.io/erddap/info/calcofi_bottle/index.html",
+        "status": "current"
+      },
+      {
+        "kind": "service",
+        "url": "https://erddap.calcofi.io/erddap/tabledap/calcofi_bottle_sample.html",
+        "format": "erddap",
+        "id": "calcofi_bottle_sample",
+        "title": "CalCOFI Bottle Database - sampling events",
+        "grain": "sampling events",
+        "grain_description": "one row per cast, tow or transect: when, where and how it was sampled, with the effort that scales it",
+        "info_url": "https://erddap.calcofi.io/erddap/info/calcofi_bottle_sample/index.html",
+        "status": "current"
+      },
+      {
+        "kind": "service",
+        "url": "https://erddap.calcofi.io/erddap/metadata/iso19115/xml/calcofi_bottle_iso19115.xml",
+        "format": "iso19115",
+        "id": "calcofi_bottle",
+        "title": "ISO 19115-3 metadata (ERDDAP)",
+        "status": "current"
+      },
+      {
+        "kind": "notebook",
+        "url": "https://calcofi.io/workflows/ingest_calcofi_bottle.html",
+        "format": "html",
+        "title": "ingest notebook",
+        "status": "current"
+      },
+      {
+        "kind": "page",
+        "url": "https://calcofi.org/data/oceanographic-data/bottle-database/",
+        "portal": "calcofi.org",
+        "title": "calcofi.org data page",
+        "status": "external"
+      },
+      {
+        "kind": "source",
+        "url": "https://web.archive.org/web/20251024132845/https://calcofi.org/downloads/database/CalCOFI_Database_194903-202105_csv_16October2023.zip",
+        "portal": "other",
+        "title": "source",
+        "status": "external"
+      },
+      {
+        "kind": "mirror",
+        "url": "https://coastwatch.pfeg.noaa.gov/erddap/tabledap/siocalcofiHydroCast.html",
+        "portal": "erddap-noaa",
+        "id": "siocalcofiHydroCast",
+        "title": "CalCOFI SIO Hydrographic Cast Data",
+        "status": "external",
+        "observed_utc": "2026-09-05T00:00:00Z",
+        "notes": "NOAA CoastWatch mirror of the bottle database's cast table (CalOOS module source)"
+      },
+      {
+        "kind": "mirror",
+        "url": "https://coastwatch.pfeg.noaa.gov/erddap/tabledap/siocalcofiHydroBottle.html",
+        "portal": "erddap-noaa",
+        "id": "siocalcofiHydroBottle",
+        "title": "CalCOFI SIO Hydrographic Bottle Data",
+        "status": "external",
+        "observed_utc": "2026-09-05T00:00:00Z",
+        "notes": "NOAA CoastWatch mirror of the bottle database's bottle table"
+      },
+      {
+        "kind": "service",
+        "url": "https://erddap.calcofi.io/erddap/tabledap/calcofi_casts.html",
+        "portal": "erddap",
+        "id": "calcofi_casts",
+        "title": "CalCOFI Casts (legacy id)",
+        "status": "superseded",
+        "superseded_by": "calcofi_bottle",
+        "observed_utc": "2026-09-05T00:00:00Z",
+        "notes": "legacy pre-core id still served; sunset scheduled by WS-M2 (plan D-6)",
+        "legacy": true,
+        "live": true
+      }
+    ],
+    "registrations": [
+      {
+        "portal": "erddap",
+        "status": "published",
+        "url": "https://erddap.calcofi.io/erddap/info/calcofi_bottle/index.html",
+        "id": "calcofi_bottle",
+        "issues": []
+      },
+      {
+        "portal": "obis",
+        "status": "n/a",
+        "issues": []
+      },
+      {
+        "portal": "edi",
+        "status": "planned",
+        "issues": []
+      },
+      {
+        "portal": "ncei",
+        "status": "planned",
+        "issues": []
+      },
+      {
+        "portal": "caloos",
+        "status": "planned",
+        "issues": []
+      },
+      {
+        "portal": "zenodo",
+        "status": "published",
+        "url": "https://doi.org/10.5281/zenodo.22281994",
+        "id": "10.5281/zenodo.22281994",
+        "title": "CalCOFI Integrated Database (the release deposit)",
+        "note": "as part of the integrated database release"
+      }
+    ],
+    "status": {
+      "stage": "ingested",
+      "priority": "must-complete",
+      "gh_issue": null,
+      "blockers": null,
+      "publish_policy": "Archive of record: none yet — a CalCOFI program dataset with no DOI-bearing deposit. EDI is the planned archive (the package is built from each release and staged for review; the deposit waits on the EDI account); NCEI planned through the SWFSC data manager. OBIS does not apply (no occurrences). Mirrored on NOAA CoastWatch ERDDAP.",
+      "updated": "2026-09-07",
+      "questions_open": 6,
+      "questions_dataset": [
+        {
+          "label": "Q11",
+          "field": "pi_names",
+          "status": "proposed"
+        }
+      ]
+    }
+  }
+}
