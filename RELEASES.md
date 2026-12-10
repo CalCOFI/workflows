@@ -13,6 +13,8 @@ empty). Conventions: `CLAUDE.md` § "Release rules" and the `release-run` skill.
 
 # Unreleased
 
+# v2026.12.09
+
 ## Bottle values: only observations feed anything derived, and every record is back with its record indicator
 
 The bottle database mixes observations with records that are not observations, and its record

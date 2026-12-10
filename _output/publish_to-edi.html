@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="CalCOFI">
-<meta name="dcterms.date" content="2026-12-08">
+<meta name="dcterms.date" content="2026-12-10">
 
 <title>Publish every program dataset to EDI</title>
 <style>
@@ -180,7 +180,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-08</p>
+      <p class="date">2026-12-10</p>
     </div>
   </div>
   
@@ -298,7 +298,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">glue</span>(<span class="st">"release version  : {RELEASE_VERSION}</span><span class="sc">\n</span><span class="st">"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>release version  : v2026.12.08</code></pre>
+<pre><code>release version  : v2026.12.09</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
@@ -387,7 +387,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </details>
 <div class="cell-output-display">
 <table class="caption-top table table-sm table-striped small">
-<caption>EDI entity plan for v2026.12.08 — 3 dataset(s)</caption>
+<caption>EDI entity plan for v2026.12.09 — 3 dataset(s)</caption>
 <colgroup>
 <col style="width: 8%">
 <col style="width: 9%">
@@ -423,53 +423,59 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td style="text-align: left;">calcofi_bottle</td>
+<td style="text-align: left;">obs_bottle_full</td>
+<td style="text-align: left;">excluded_supplemental</td>
+<td style="text-align: left;">obs_bottle_full is a supplemental full-resolution table (11,135,334 rows, 62.7 MB); not partitioned by dataset_key, too large for one EDI entity</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">calcofi_bottle</td>
 <td style="text-align: left;">measurement_type</td>
 <td style="text-align: left;">other_ref</td>
 <td style="text-align: left;">measurement_type is a shared vocabulary/reference table (no dataset_key column); named as otherEntity rather than duplicated per dataset</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">calcofi_ctd-cast</td>
 <td style="text-align: left;">sample</td>
 <td style="text-align: left;">csv</td>
 <td style="text-align: left;">sample carries dataset_key: filtered to this dataset’s rows</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">calcofi_ctd-cast</td>
 <td style="text-align: left;">obs</td>
 <td style="text-align: left;">csv</td>
 <td style="text-align: left;">obs carries dataset_key: filtered to this dataset’s rows</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">calcofi_ctd-cast</td>
 <td style="text-align: left;">obs_ctd_full</td>
 <td style="text-align: left;">excluded_supplemental</td>
 <td style="text-align: left;">obs_ctd_full is a supplemental full-resolution table (286,046,006 rows, 1.43 GB); not partitioned by dataset_key, too large for one EDI entity</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">calcofi_ctd-cast</td>
 <td style="text-align: left;">measurement_type</td>
 <td style="text-align: left;">other_ref</td>
 <td style="text-align: left;">measurement_type is a shared vocabulary/reference table (no dataset_key column); named as otherEntity rather than duplicated per dataset</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">calcofi_mets</td>
 <td style="text-align: left;">sample</td>
 <td style="text-align: left;">csv</td>
 <td style="text-align: left;">sample carries dataset_key: filtered to this dataset’s rows</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">calcofi_mets</td>
 <td style="text-align: left;">obs</td>
 <td style="text-align: left;">csv</td>
 <td style="text-align: left;">obs carries dataset_key: filtered to this dataset’s rows</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">calcofi_mets</td>
 <td style="text-align: left;">obs_mets_full</td>
 <td style="text-align: left;">excluded_supplemental</td>
-<td style="text-align: left;">obs_mets_full is a supplemental full-resolution table (19,926,523 rows, 240.4 MB); not partitioned by dataset_key, too large for one EDI entity</td>
+<td style="text-align: left;">obs_mets_full is a supplemental full-resolution table (19,962,111 rows, 241.2 MB); not partitioned by dataset_key, too large for one EDI entity</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">calcofi_mets</td>
 <td style="text-align: left;">measurement_type</td>
 <td style="text-align: left;">other_ref</td>
@@ -552,7 +558,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </details>
 <div class="cell-output-display">
 <table class="caption-top table table-sm table-striped small">
-<caption>reuse or rebuild, against v2026.12.08</caption>
+<caption>reuse or rebuild, against v2026.12.09</caption>
 <thead>
 <tr class="header">
 <th style="text-align: left;">dataset_key</th>
@@ -564,7 +570,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">calcofi_bottle</td>
-<td style="text-align: left;">v2026.12.08</td>
+<td style="text-align: left;">v2026.12.09</td>
 <td style="text-align: left;">reuse</td>
 <td style="text-align: left;">no input changed</td>
 </tr>
@@ -576,7 +582,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td style="text-align: left;">calcofi_mets</td>
-<td style="text-align: left;">v2026.12.08</td>
+<td style="text-align: left;">v2026.12.09</td>
 <td style="text-align: left;">reuse</td>
 <td style="text-align: left;">no input changed</td>
 </tr>
@@ -723,7 +729,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb18-132"><a href="#cb18-132" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <ul>
-<li><code>calcofi_bottle</code>: unchanged since v2026.12.08 — package reused (3 CSV, 2.12 GB, content_hash 171c6918c3cc)- <code>calcofi_ctd-cast</code>: unchanged since v2026.12.08 — package reused (2 CSV, 3.39 GB, content_hash 91d1b9cf92a3)- <code>calcofi_mets</code>: unchanged since v2026.12.08 — package reused (2 CSV, 125.8 MB, content_hash 8d94b41feb63)</li>
+<li><code>calcofi_bottle</code>: unchanged since v2026.12.09 — package reused (3 CSV, 1.41 GB, content_hash aa84c8b0f171)- <code>calcofi_ctd-cast</code>: unchanged since v2026.12.08 — package reused (2 CSV, 3.39 GB, content_hash 91d1b9cf92a3)- <code>calcofi_mets</code>: unchanged since v2026.12.09 — package reused (2 CSV, 126.0 MB, content_hash 4f2eaa51dc60)</li>
 </ul>
 <div class="cell">
 <details class="code-fold">
@@ -764,17 +770,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">calcofi_bottle</td>
-<td style="text-align: left;">v2026.12.08</td>
-<td style="text-align: left;">v2026.12.08</td>
+<td style="text-align: left;">v2026.12.09</td>
+<td style="text-align: left;">v2026.12.09</td>
 <td style="text-align: left;">reuse</td>
-<td style="text-align: left;">171c6918c3cc48f0a08d1d6003d3cc78</td>
+<td style="text-align: left;">aa84c8b0f171a824eba76bfeae523146</td>
 <td style="text-align: left;"></td>
 <td style="text-align: left;">never uploaded</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">calcofi_ctd-cast</td>
 <td style="text-align: left;">v2026.12.08</td>
-<td style="text-align: left;">v2026.12.08</td>
+<td style="text-align: left;">v2026.12.09</td>
 <td style="text-align: left;">reuse</td>
 <td style="text-align: left;">91d1b9cf92a351b7089795a5ba17ecd1</td>
 <td style="text-align: left;"></td>
@@ -782,10 +788,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td style="text-align: left;">calcofi_mets</td>
-<td style="text-align: left;">v2026.12.08</td>
-<td style="text-align: left;">v2026.12.08</td>
+<td style="text-align: left;">v2026.12.09</td>
+<td style="text-align: left;">v2026.12.09</td>
 <td style="text-align: left;">reuse</td>
-<td style="text-align: left;">8d94b41feb6382ab458773a76c4857be</td>
+<td style="text-align: left;">4f2eaa51dc60e231bcfbef328a5e419e</td>
 <td style="text-align: left;"></td>
 <td style="text-align: left;">never uploaded</td>
 </tr>
@@ -816,13 +822,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>                <span class="st">"the packages are local under {OUT_DIR}"</span>), <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>staged calcofi_bottle: 5 file(s) at https://storage.googleapis.com/calcofi-db/publish/edi/calcofi_bottle/171c6918c3cc48f0a08d1d60/ </code></pre>
+<pre><code>staged calcofi_bottle: 5 file(s) at https://storage.googleapis.com/calcofi-db/publish/edi/calcofi_bottle/aa84c8b0f171a824eba76bfe/ </code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>staged calcofi_ctd-cast: 4 file(s) at https://storage.googleapis.com/calcofi-db/publish/edi/calcofi_ctd-cast/91d1b9cf92a351b7089795a5/ </code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>staged calcofi_mets: 4 file(s) at https://storage.googleapis.com/calcofi-db/publish/edi/calcofi_mets/8d94b41feb6382ab458773a7/ </code></pre>
+<pre><code>staged calcofi_mets: 4 file(s) at https://storage.googleapis.com/calcofi-db/publish/edi/calcofi_mets/4f2eaa51dc60e231bcfbef32/ </code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>gs://calcofi-db/publish/edi/manifest.csv</code></pre>
@@ -1007,17 +1013,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">calcofi_bottle</td>
-<td style="text-align: left;">v2026.12.08</td>
-<td style="text-align: left;">v2026.12.08</td>
+<td style="text-align: left;">v2026.12.09</td>
+<td style="text-align: left;">v2026.12.09</td>
 <td style="text-align: left;">never uploaded</td>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;"></td>
-<td style="text-align: left;">https://storage.googleapis.com/calcofi-db/publish/edi/calcofi_bottle/171c6918c3cc48f0a08d1d60/</td>
+<td style="text-align: left;">https://storage.googleapis.com/calcofi-db/publish/edi/calcofi_bottle/aa84c8b0f171a824eba76bfe/</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">calcofi_ctd-cast</td>
 <td style="text-align: left;">v2026.12.08</td>
-<td style="text-align: left;">v2026.12.08</td>
+<td style="text-align: left;">v2026.12.09</td>
 <td style="text-align: left;">never uploaded</td>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;"></td>
@@ -1025,12 +1031,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td style="text-align: left;">calcofi_mets</td>
-<td style="text-align: left;">v2026.12.08</td>
-<td style="text-align: left;">v2026.12.08</td>
+<td style="text-align: left;">v2026.12.09</td>
+<td style="text-align: left;">v2026.12.09</td>
 <td style="text-align: left;">never uploaded</td>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;"></td>
-<td style="text-align: left;">https://storage.googleapis.com/calcofi-db/publish/edi/calcofi_mets/8d94b41feb6382ab458773a7/</td>
+<td style="text-align: left;">https://storage.googleapis.com/calcofi-db/publish/edi/calcofi_mets/4f2eaa51dc60e231bcfbef32/</td>
 </tr>
 </tbody>
 </table>
