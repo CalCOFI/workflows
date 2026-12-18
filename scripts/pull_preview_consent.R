@@ -38,6 +38,11 @@
 # team's machine, `source ~/.config/calcofi/env.sh` makes it the calcofi-admin service
 # account). Deps beyond calcofi4db, all CRAN, via librarian::shelf(): readr, jsonlite, here.
 # Schedule it with scripts/launchd/io.calcofi.preview-consent.plist (preview/README.md).
+# launchd starts this with no LANG, so R runs in the C locale, where readLines() stops at the
+# first non-ASCII byte of a dataset_meta.yml and read_ingest_yaml() then fails on the truncated
+# YAML: every timer run from 2026-12-08 to 2026-12-18 died there, before reading a decision
+if (!l10n_info()[["UTF-8"]]) invisible(Sys.setlocale("LC_CTYPE", "en_US.UTF-8"))
+stopifnot("pull_preview_consent.R needs a UTF-8 locale (set LANG=en_US.UTF-8)" = l10n_info()[["UTF-8"]])
 suppressMessages(librarian::shelf(readr, jsonlite, here, calcofi4db, quiet = TRUE))
 
 PC_BUCKET_DEFAULT <- "calcofi-preview"
