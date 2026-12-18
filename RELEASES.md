@@ -37,10 +37,11 @@ dataset is `in_release: true` from this release.
   (start, middle and end in position and time, its length) and one sight line per placed sighting.
   Line-transect density needs the effort beside the sightings, and this table is the effort.
 - **Farallon Institute's marine-mammal records are cut on the cruises this survey covers**, so a
-  group logged by both observer teams is not counted twice: 2,281 `farallon_bird-mammal`
-  observations on 36 cruises leave `obs`. Its seabirds, fish and turtles, its transects, and its
-  mammals on the cruises the lab's survey did not sail are unchanged (the rule is in the docs,
-  "Two surveys of the same animals").
+  group logged by both observer teams is not counted twice: 2,281 of Farallon's marine-mammal
+  observations on 36 cruises are dropped (`obs` goes from 69,572 to 67,514 rows for
+  `farallon_bird-mammal`, `obs_attribute` from 87,708 to 85,427). Its seabirds, fish and turtles,
+  its transects, and its 3,383 mammal observations on the cruises before the lab's survey began or
+  that it did not sail are unchanged (the rule is in the docs, "Two surveys of the same animals").
 - **Still open.** 80 effort segments on two surveys (CC2023-03, CC2024-07) have no `cruise_key`,
   because the cruise reference cannot yet name those cruises (Q14).
 
