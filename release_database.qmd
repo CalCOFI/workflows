@@ -1120,7 +1120,8 @@ d_over_nominal <- attr(d_over, "nominal")
 # a question for the provider (named per entry) until the dataset is un-held, when its
 # samples join the public count and the ingest must have fixed or held them out
 DEPTH_SEAFLOOR_OVER_HELD <- c(
-  "sio_cetacean-sightings" = 0L,
+  # sio_cetacean-sightings (0 while held) left this list when it was released,
+  # 2026-12-18: its samples carry no depth, so it adds nothing to the public count
   # measured 2026-11-04 on the first staged shard (workflows #153): bottles 1 and 2 of
   # 2017-01-06-C-33RL cast 37 at 725 and 720 m over a 657 m (701 m max 3x3) GEBCO floor,
   # up to 24 m over; position or depth is the provider's call (cce-lter/toc Q06)
@@ -1770,8 +1771,9 @@ d_cki <- check_cruise_key_integrity(
       "farallon_bird-mammal"          = 1228L,
       # cufes: 5,053 until v2026.10.01; the export links every sample to its cruise by CruiseId
       swfsc_cufes                     = 0L,
-      # sightings (held, in_release: false; reaches a release only through
-      # CALCOFI_RELEASE_INCLUDE in the private preview): 66 effort segments, measured at
+      # sightings (released 2026-12-18; held, in_release: false, from 2026-10-08, when it
+      # reached a release only through CALCOFI_RELEASE_INCLUDE in the private preview):
+      # 66 effort segments, measured at
       # the 2026-11-02 preview run — the two cruise labels the ingest resolves to no
       # reference cruise, CC2023-03 (29 segments, Mar-Apr 2023) and CC2024-07 (36,
       # Jul-Aug 2024; sightings Q14), plus the one segment it held as misdated
