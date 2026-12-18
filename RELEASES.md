@@ -13,6 +13,41 @@ empty). Conventions: `CLAUDE.md` § "Release rules" and the `release-run` skill.
 
 # Unreleased
 
+## The cetacean sightings return, as the Scripps Whale Acoustics Lab's final 2004-2025 survey, with its consent
+
+`sio_cetacean-sightings` was withdrawn in v2026.10.08 because the copy first published was an
+exploratory one the lab had not reviewed. It has been held since then and re-ingested from the
+lab's own final product: the on-effort sightings and effort segments Michaela Alksne prepared,
+public on GitHub since 2026-12-05 and archived on Zenodo (release `CalCOFI_v1.1`,
+[10.5281/zenodo.25310974](https://doi.org/10.5281/zenodo.25310974), CC BY 4.0, seven authors).
+The lab reviewed five private previews, and Simone Baumann-Pickering agreed to publication on
+2026-12-17 (the dataset's consent question, Q15, which `check_dataset_consent()` reads). The
+dataset is `in_release: true` from this release.
+
+- **What enters.** 5,421 on-effort sightings on 3,431 effort segments, quarterly cruises 2004 to
+  2025: 8,852 `sample` rows (a `transect` per segment, a `sighting` per sighting), 5,419 `obs`
+  (`group_size`, the best estimate, per counted sighting), 47,043 `obs_attribute` rows (group-size
+  range, calves, perpendicular and radial distance, angle off the bow, Beaufort, behaviour by the
+  lab's codebook, and whether the segment was on transect) and `transect_length` for each
+  on-transect segment in `sample_measurement`.
+- **A sighting is placed at the animal.** 5,314 of the 5,421 sightings sit at the position worked
+  out from the ship's position, the angle off the bow and the reticle or recorded distance; the
+  other 107 stay at the ship's position (`position_method` says which).
+- **`sample_track` is in a public release for the first time**: 8,745 paths, one per effort segment
+  (start, middle and end in position and time, its length) and one sight line per placed sighting.
+  Line-transect density needs the effort beside the sightings, and this table is the effort.
+- **Farallon Institute's marine-mammal records are cut on the cruises this survey covers**, so a
+  group logged by both observer teams is not counted twice: 2,281 `farallon_bird-mammal`
+  observations on 36 cruises leave `obs`. Its seabirds, fish and turtles, its transects, and its
+  mammals on the cruises the lab's survey did not sail are unchanged (the rule is in the docs,
+  "Two surveys of the same animals").
+- **Still open.** 80 effort segments on two surveys (CC2023-03, CC2024-07) have no `cruise_key`,
+  because the cruise reference cannot yet name those cruises (Q14).
+
+**Consumers:** a new dataset key in `sample`, `obs_bio` and `obs_attribute`; a new table
+`sample_track`; fewer `farallon_bird-mammal` mammal rows after 2004. Cite the lab's Zenodo record
+when you use the sightings.
+
 # v2026.12.09
 
 ## Bottle values: only observations feed anything derived, and every record is back with its record indicator
