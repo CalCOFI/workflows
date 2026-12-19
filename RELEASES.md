@@ -49,6 +49,71 @@ dataset is `in_release: true` from this release.
 `sample_track`; fewer `farallon_bird-mammal` mammal rows after 2004. Cite the lab's Zenodo record
 when you use the sightings.
 
+## Farallon birds and mammals: every animal is named, at the rank the observer could name it, and behaviour labels match their codes
+
+Betty Huang's download audit (2026-12-16) found four Farallon naming errors of ours. No count,
+transect or position changes; only the names and labels attached to them do.
+
+- **An unidentified group is named for the group, never for one member.** The 21 "Unidentified …"
+  bird codes all keyed the class Aves, which the release then called "Unidentified Albatross"
+  (41,423 animals); the 9 mammal codes keyed Mammalia, called "Unidentified Balaenoptera". Each
+  code now keys the lowest rank its name covers: Unidentified Shearwater, Petrel and Procellarid
+  the family Procellariidae, Unidentified Gull and Tern the family Laridae, Unidentified Murrelet
+  and Auklet the family Alcidae, Unidentified Dolphin the family Delphinidae, Unidentified Whale
+  and Cetacean the infraorder Cetacea, and so on (37 codes onto 26 taxa). Aves keeps 184 animals
+  (Unidentified Bird and raptor) and is called "birds"; Mammalia keeps 210 and is called
+  "mammals". Rows naming one taxon twice on a transect fall from 592 pairs to 80.
+- **Common Dolphin (CODO) is the genus *Delphinus*,** as the provider's code list ("Delphinus sp.")
+  says, not the species *D. delphis*: 714 observations, 43,068 animals move from `worms:137094` to
+  `worms:137015`. Short-beaked Common Dolphin (SBCD) stays the species.
+- **Every species code the observations use is named.** 48 codes (land and shore birds, sharks,
+  turtles, *Velella*, unidentified fish) had no taxon, so 759 observations of 2,251 animals had a
+  NULL `taxon_key`. All are named now except CRAB, which records a crab pot (4 observations).
+- **Behaviour labels are read from the code, not the row number of the code list.** Code 3 is
+  Feeding (2,372 observations, 54,110 animals, unlabelled until now) and code 4 Following (3,726,
+  which read Feeding); codes 5, 6 and 7 are not in the provider's list and read "not defined by
+  provider (code N)" until the Farallon Institute says (Q15). `obs_attribute.bin_value` now carries
+  the code.
+- **Left out by the provider's rule, and now said so:** transect bins shorter than 1 km (274 bins,
+  607 animals), which the Farallon Institute leaves out of its analyses, as the dataset
+  description now states.
+
+**Consumers:** `taxon_key` changes for 37 unidentified codes and CODO; 48 codes gain a taxon;
+`obs_attribute.bin_label` and `bin_value` change for `behavior`.
+
+## Underway (METS) data: 23 cruises move back 8 hours to where the ship was, two cruises return, and the calibrated series reach `obs`
+
+Betty Huang's download audit (2026-12-16) found the underway times on the 2016-2022 cruises
+shifted by our ingest, two workbooks never read, and the provider's calibrated series left out.
+No measured value changes: of 937,959 records matched before and after (cruise, type and time), none differs.
+
+- **Times are UTC, as recorded.** The ingest added 8 hours to the 22 workbook cruises (2016-01 to
+  2022-11) and to 2009-03 (0903JD, whose columns say PST), so each record sat 8 hours from where
+  the ship was: a median 74 to 96 km from the same cruise's own net tows, bottle casts and CTD
+  casts. Read as UTC, the ship is a median 0.0 to 1.9 km from them, as on every other cruise. The
+  ingest now checks every cruise against its tows (40 cruises; the worst median is 1.7 km) and stops
+  if one drifts.
+- **2018-04 and 2018-06 return**: their workbooks open on a Notes sheet and were never read.
+  4,006 more `sample` rows and 1.49 million more `obs_mets_full` records.
+- **The calibrated series are in `obs`.** `pred_temp_c`, `pred_sal_psu` and `pred_chl` (TSG
+  temperature and salinity and fluorescence calibrated against CalCOFI's near-surface bottles, per
+  the provider's processing notes) were only in `obs_mets_full`; `obs` now carries 39,323, 40,175
+  and 40,639 of them on 23 to 29 cruises. `obs` goes from 511,943 to 684,416 rows.
+- **Fluorometer volts are no longer called chlorophyll.** In the 2016-2022 workbooks `ChlFluor` is
+  raw sensor output in volts, per the provider's notes: it is now `chl_fluor_v` (V; 472,113 records,
+  31,064 in `obs`). `chl_fluor` (µg/L) keeps the 2010-2015 files (16 cruises). For chlorophyll in
+  µg/L on the later cruises use `pred_chl`.
+- **Units the provider's notes give** are now stated: `par_surf` µE/m²/s, `oxygen` mL/L, and °C,
+  PSU and µg/L for the calibrated series.
+- **Two sentinels removed**: 24 `pred_temp_c` of 65,535 (2022-04) and one `pred_chl` of -34.8
+  (2015-04), outside the bounds now declared for those series.
+- **The description is corrected**: the calibrated values sit beside the raw readings, which are
+  kept; they never replaced them.
+
+**Consumers:** `datetime` moves 8 hours earlier on 23 cruises (positions and values do not change); new
+`measurement_type` `chl_fluor_v`; `chl_fluor` ends at 2015; `pred_temp_c`, `pred_sal_psu`,
+`pred_chl` appear in `obs`. Questions mets_02, 05, 06, 07, 08 and 19 carry the evidence for the
+provider to confirm.
 ## DIC, dissolved iron, picoplankton and 2022 eDNA: fixes from the download audit
 
 Betty Huang's audit of the download (2026-12-16) found places where these four datasets showed
