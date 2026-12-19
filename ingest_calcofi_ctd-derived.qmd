@@ -15,8 +15,9 @@ calcofi:
   # not released) are still proposed, so nothing here is a blocker
   in_release: true
   dataset_meta:
-    dataset_name: CalCOFI CTD Derived Hydrographic Products
-    dataset_name_short: CTD Derived Products
+    # follows calcofi_ctd-cast's name (2026-12-17 call)
+    dataset_name: "Oceanographic sensor dataset: derived products"
+    dataset_name_short: Oceanographic Sensor Derived
     # display (calcofi4db >= 4.42.0, datasets.json `display`): the plain name a person browsing
     # recognises, the collection-method picture (metadata/collection_method.csv) and the tile on
     # calcofi.io/datasets (metadata/browse_group.csv)
@@ -349,8 +350,17 @@ for (ck in cruises) {
   d$pr <- pr
 
   # per bin (full tier only) ----
+  # a sigma whose temperature or salinity has no value here (the provider blanked it, or the
+  # ctd-cast ingest removed it as the -99 sentinel or outside its bound) cannot be checked and
+  # counts as a 9, the sensor-pair rule's own reading of an absent sensor (combine_sensor_pairs in
+  # ctd-cast). 0304RR writes Salt2 -99 on every scan beside a SigThetaTS2; 0511NH cast 066d blanks
+  # Temp2 and Salt2 at 44-87 m and still writes SigThetaTS2 (Betty Huang's audit, item 17).
+  q_st1 <- ifelse(!is.na(d$sigma_theta_1) & (is.na(d$temperature_1) | is.na(d$salinity_1)),
+                  "9", d$q_sigma_theta_1)
+  q_st2 <- ifelse(!is.na(d$sigma_theta_2) & (is.na(d$temperature_2) | is.na(d$salinity_2)),
+                  "9", d$q_sigma_theta_2)
   d$sigma_theta_ave <- ifelse(full, ctd_sigma_theta_ave(
-    d$sigma_theta_1, d$sigma_theta_2, d$q_sigma_theta_1, d$q_sigma_theta_2), NA_real_)
+    d$sigma_theta_1, d$sigma_theta_2, q_st1, q_st2), NA_real_)
   d$spiciness0 <- NA_real_
   if (any(full))
     d$spiciness0[full] <- ctd_spice(
@@ -369,22 +379,28 @@ for (ck in cruises) {
   flag_audit[[ck]] <- tibble(
     cruise_key = ck,
     bins = nrow(d),
-    s1_flagged_s2_good = sum(full & is_flagged(d$q_sigma_theta_1) & !is_flagged(d$q_sigma_theta_2) &
+    s1_flagged_s2_good = sum(full & is_flagged(q_st1) & !is_flagged(q_st2) &
                                !is.na(d$sigma_theta_2)),
-    avg_equals_s2 = sum(full & is_flagged(d$q_sigma_theta_1) & !is_flagged(d$q_sigma_theta_2) &
+    avg_equals_s2 = sum(full & is_flagged(q_st1) & !is_flagged(q_st2) &
                           !is.na(d$sigma_theta_2) & abs(d$sigma_theta_ave - d$sigma_theta_2) < 1e-12,
                         na.rm = TRUE),
-    both_flagged_avg_present = sum(full & is_flagged(d$q_sigma_theta_1) & is_flagged(d$q_sigma_theta_2) &
+    both_flagged_avg_present = sum(full & is_flagged(q_st1) & is_flagged(q_st2) &
                                      !is.na(d$sigma_theta_ave)),
+    # the sigmas counted as a 9 because an input sensor has no value (audit item 17)
+    sigma_input_absent = sum(full & ((!is.na(d$sigma_theta_1) & !is_flagged(d$q_sigma_theta_1) & is_flagged(q_st1)) |
+                                     (!is.na(d$sigma_theta_2) & !is_flagged(d$q_sigma_theta_2) & is_flagged(q_st2)))),
     ts_flagged_spice_present = sum(full & (is_flagged(d$q_temperature_ave) | is_flagged(d$q_salinity_ave_corr)) &
                                      !is.na(d$spiciness0)),
     ts_flagged_n2_present = sum(full & (is_flagged(d$q_temperature_ave) | is_flagged(d$q_salinity_ave_corr)) &
                                   !is.na(d$buoyancy_n2)),
     # a sigma-theta sensor is bad when its own flag OR the temperature/salinity it is computed from is
-    # flagged 8/9 (ctd-cast inherits the latter onto the sigma flag; asserted here on what is averaged)
+    # flagged 8/9 (ctd-cast inherits the latter onto the sigma flag; asserted here on what is averaged),
+    # or has no value at all: a blanked or sentinel input cannot vouch for its sigma (audit item 17)
     sigma_avg_has_flagged_sensor = {
-      bad1 <- is_flagged(d$q_sigma_theta_1) | is_flagged(d$q_temperature_1) | is_flagged(d$q_salinity_1)
-      bad2 <- is_flagged(d$q_sigma_theta_2) | is_flagged(d$q_temperature_2) | is_flagged(d$q_salinity_2)
+      bad1 <- is_flagged(d$q_sigma_theta_1) | is_flagged(d$q_temperature_1) | is_flagged(d$q_salinity_1) |
+        is.na(d$temperature_1) | is.na(d$salinity_1)
+      bad2 <- is_flagged(d$q_sigma_theta_2) | is_flagged(d$q_temperature_2) | is_flagged(d$q_salinity_2) |
+        is.na(d$temperature_2) | is.na(d$salinity_2)
       a <- d$sigma_theta_ave
       sum(full & !is.na(a) & (
         (bad1 & bad2) |
@@ -495,6 +511,11 @@ where both are flagged there must be no average; where the temperature or salini
 average is flagged there must be no spice. A sigma-theta sensor counts as flagged when the
 temperature or salinity it is computed from is flagged (ctd-cast writes that onto the sigma flag; this
 checks the average itself, so a provider that leaves `SigThetaTSnQ` blank cannot slip a bad sensor in).
+A sigma whose temperature or salinity has no value at all (blanked by the provider, or removed by
+ctd-cast as the -99 marker or outside its bound) counts as flagged too, the sensor-pair rule's own
+reading of an absent sensor: 0511NH cast 066d blanks `Temp2` and `Salt2` at 44-87 m yet still
+writes `SigThetaTS2` (Betty Huang's download audit, 2026-12-16, item 17; 5,085 published values on
+124 casts in 20 cruises changed when this was added). `sigma_input_absent` counts them.
 
 ```{r}
 #| label: flag-audit

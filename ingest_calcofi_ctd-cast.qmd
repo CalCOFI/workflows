@@ -13,11 +13,12 @@ calcofi:
   workflow_url: https://calcofi.io/workflows/ingest_calcofi_ctd-cast.html
   questions_file: metadata/calcofi/ctd-cast/questions.csv
   dataset_meta:
-    dataset_name: CalCOFI CTD Cast Files
+    # renamed on the 2026-12-17 call (Erin Satterthwaite, Rasmus Swalethorp; CalCOFI.github.io #68-#70)
+    dataset_name: "Oceanographic sensor dataset (1m averaged bins)"
     # display trio, read by the release `dataset` table and the
     # consumer apps (calcofi4db >= 3.15.0) — see NEWS for why these
     # left the apps' own hardcoded maps
-    dataset_name_short: CTD Cast Files
+    dataset_name_short: Oceanographic Sensor
     # display (calcofi4db >= 4.42.0, datasets.json `display`): the plain name a person browsing
     # recognises, the collection-method picture (metadata/collection_method.csv) and the tile on
     # calcofi.io/datasets (metadata/browse_group.csv)
@@ -429,6 +430,30 @@ if (any(d_zips_local$zip_by_content))
 
 d_zips <- bind_rows(d_zips_web, d_zips_local) |>
   arrange(desc(year), desc(month), file_zip)
+
+# --- an in-cruise drop is superseded by the cruise's packaged archive ---------------
+# The in-cruise drop `20-2611_CTDCast.zip` (cruise key "2611", no ship suffix) was read as a
+# preliminary by its contents. On 2026-12-18 Kelsey Vogel re-packaged the fall cruises: 2611 is now
+# `20-2611SR_CTDPrelim.zip` (bottle nutrients and the estimated nitrate added) and the drop left the
+# Shared Drive, but a plain folder primed by `rclone copy` keeps a file the source deleted. The two
+# keys differ ("2611" vs "2611SR") and the per-cruise stage filter in [d_csv] groups by that key, so
+# both would be read and every 2611 cast would reach obs twice once the Study column makes both
+# "2611SR". A by-content drop whose key is the start of a named final/preliminary archive's key is
+# therefore not read (zip_type back to "raw", which is never unzipped).
+named_keys <- d_zips$cruise_key[d_zips$zip_type %in% c("final", "preliminary") &
+                                  !coalesce(d_zips$zip_by_content, FALSE)]
+d_zips <- d_zips |>
+  mutate(
+    zip_superseded = coalesce(zip_by_content, FALSE) &
+      map_lgl(cruise_key, \(k) any(startsWith(named_keys, k))),
+    zip_type = if_else(zip_superseded, "raw", zip_type))
+if (any(d_zips$zip_superseded))
+  say(glue("In-cruise drop(s) superseded by the cruise's packaged archive, not read: ",
+           "{paste(d_zips$file_zip[d_zips$zip_superseded], collapse = ', ')}"))
+stopifnot(
+  "an in-cruise drop and a packaged archive of the same cruise would both be read" =
+    !any(d_zips$zip_type == "preliminary" & coalesce(d_zips$zip_by_content, FALSE) &
+           map_lgl(d_zips$cruise_key, \(k) any(startsWith(named_keys, k)))))
 
 stopifnot(!any(d_zips$zip_type == "unknown"))
 
@@ -3482,6 +3507,10 @@ mixed-layer depths. Each sigma series therefore takes the 8 or 9 of its own sens
 salinity (9 over 8; the provider's own 8/9 on the sigma is kept) after the provider's flags, the
 accepted ledger and the overrides, and before anything is averaged. The rule is
 `inherit_sensor_flags()` in `libs/ctd_flags.R`, tested in `tests/testthat/test-ctd_flags.R`.
+The sensor flags are read from the source columns as well as from `ctd_measurement`, because a
+sensor the provider blanked and flagged has no value row to carry its flag (0511NH cast 066d,
+44-87 m: `Temp2`, `Salt2` NaN with flag 9, `SigThetaTS2` written unflagged; Betty Huang's download
+audit, item 17).
 
 ```{r}
 #| label: inherit_sigma_flags
@@ -3490,12 +3519,41 @@ sigma_inherit <- tibble::tribble(
   ~derived,        ~from,
   "sigma_theta_1", c("temperature_1", "salinity_1"),
   "sigma_theta_2", c("temperature_2", "salinity_2"))
+# the provider's flags straight off the source columns, whatever the value: a sensor the provider
+# blanked AND flagged (NaN with Temp2Q / Salt2Q 9) has no row in ctd_measurement to carry the flag,
+# yet the file still writes its sigma unflagged (0511NH cast 066d, 44-87 m; Betty Huang's download
+# audit, 2026-12-16, item 17). Read before the long table could lose them.
+sensor_from <- unique(unlist(sigma_inherit$from))
+sensor_qcol <- setNames(d_meas_ctd$`_qual_column`, d_meas_ctd$measurement_type)[sensor_from]
+stopifnot("every sigma-theta input sensor has a source flag column" =
+            all(!is.na(sensor_qcol) & sensor_qcol != "" & sensor_qcol %in% dbListFields(con, "ctd_raw")))
+sql_flags_raw <- paste(glue(
+  "SELECT ctd_cast_uuid, depth_m, '{sensor_from}' AS measurement_type,
+          CAST({sensor_qcol} AS VARCHAR) AS measurement_qual
+   FROM ctd_raw WHERE ctd_cast_uuid IS NOT NULL AND {sensor_qcol} IS NOT NULL"),
+  collapse = "\nUNION ALL\n")
+dbExecute(con, paste("CREATE OR REPLACE TEMP TABLE _sensor_flags_raw AS", sql_flags_raw))
 n_sigma_inherited <- purrr::pmap_int(sigma_inherit, \(derived, from)
-  inherit_sensor_flags(con, derived, from))
+  inherit_sensor_flags(con, derived, from, raw_flags = "_sensor_flags_raw"))
+n_sigma_blanked <- purrr::pmap_int(sigma_inherit, \(derived, from) as.integer(dbGetQuery(con, glue("
+  SELECT count(*) AS n FROM ctd_measurement m
+  WHERE m.measurement_type = '{derived}'
+    AND EXISTS (SELECT 1 FROM _sensor_flags_raw f
+                WHERE f.ctd_cast_uuid = m.ctd_cast_uuid AND f.depth_m = m.depth_m
+                  AND f.measurement_type IN ({paste0(\"'\", from, \"'\", collapse = ', ')})
+                  AND regexp_replace(f.measurement_qual, '\\.0+$', '') IN ('8', '9'))
+    AND NOT EXISTS (SELECT 1 FROM ctd_measurement s
+                    WHERE s.ctd_cast_uuid = m.ctd_cast_uuid AND s.depth_m = m.depth_m
+                      AND s.measurement_type IN ({paste0(\"'\", from, \"'\", collapse = ', ')})
+                      AND regexp_replace(CAST(s.measurement_qual AS VARCHAR), '\\.0+$', '') IN ('8', '9'))"))$n))
 say(glue("sigma-theta flags inherited from the sensor: ",
-         "{paste0(sigma_inherit$derived, ' ', format(n_sigma_inherited, big.mark = ','), collapse = ', ')} value(s)"))
+         "{paste0(sigma_inherit$derived, ' ', format(n_sigma_inherited, big.mark = ','), collapse = ', ')} value(s); ",
+         "of them from a sensor the provider blanked and flagged (no value row): ",
+         "{paste0(sigma_inherit$derived, ' ', format(n_sigma_blanked, big.mark = ','), collapse = ', ')}"))
 stopifnot("a sigma-theta value computed from a sensor flagged 8/9 is not flagged" =
-  all(purrr::pmap_int(sigma_inherit, \(derived, from) count_uninherited_flags(con, derived, from)) == 0L))
+  all(purrr::pmap_int(sigma_inherit, \(derived, from)
+    count_uninherited_flags(con, derived, from, raw_flags = "_sensor_flags_raw")) == 0L))
+dbExecute(con, "DROP TABLE IF EXISTS _sensor_flags_raw")
 ```
 
 ## Withhold Series That Do Not Vary With Depth {#depth-constant}
