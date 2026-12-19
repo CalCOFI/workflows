@@ -66,12 +66,14 @@ true when written and is not rewritten.
   equivalent-spherical-diameter classes (`ifcb_size_class`, `bin_label` the class, `count` the images);
   and 671 `sample_measurement` rows, `ifcb_volume_analyzed` (ml), the denominator of the abundance.
   Detections only: a taxon absent from a bin has no row, and no zero is written (Q09).
-- **License, DOI and citation are the CalOOS sheet's, not yet the provider's word.** The dataset
-  records CC0-1.0 and DOI 10.6075/J05Q4WFB from the CalOOS dataset sheet; the DOI's DataCite record
-  says CC BY 4.0 and cites Allen (2025), so the two disagree, and the citation text
-  ("CalCOFI - Scripps Institution of Oceanography") carries no year. Q01 (license and DOI cover the
-  summary table?) and Q02 (authors, citation, funders) are asked and unanswered; `check_dataset_citation()`
-  reports the drift as a warning and exempts the missing year while Q02 is open.
+- **License is CC BY 4.0, the DOI's registered one; the provider has not yet confirmed it for the
+  summary table.** The CalOOS dataset sheet says CC0 and the DOI 10.6075/J05Q4WFB's DataCite record
+  says CC BY 4.0 (and cites Allen, 2025); the dataset is published under the stricter, registered CC BY
+  4.0, which requires attribution, until the provider says otherwise. Q01 (do the DOI and that license
+  cover the summary table?) and Q02 (authors, citation, funders) are asked and unanswered. The citation
+  text ("CalCOFI - Scripps Institution of Oceanography") carries no year;
+  `check_dataset_citation()` exempts that while Q02 is open and reports the citation differing from
+  DataCite's as a warning.
 - **Still open.** Q03: "unidentified cells" (four classifier classes with no taxon) are 197,900 of
   530,927 images (37%) and a dataset-local class in 668 of 671 bins (1,336 `obs` rows), kept as the
   provider has it. Q04: 120 cells of the kingdom Animalia (zooplankton and nauplii classes) in 101 bins
@@ -85,8 +87,8 @@ true when written and is not rewritten.
 `obs_attribute`; four new measurement types (`ifcb_abundance`, `ifcb_biovolume`, `ifcb_size_class`,
 `ifcb_volume_analyzed`); `taxon` and `dataset_taxon` rows for the 103 taxa, one of them
 (`sccoos_ifcb-ctd:unidentified_cells`) a dataset-local key with no `worms_id`. Abundance counts
-images, so for chain-forming diatoms it is not cells per ml (Q11). Cite the provider's DOI
-10.6075/J05Q4WFB with the license caveat above until Q01 is answered.
+images, so for chain-forming diatoms it is not cells per ml (Q11). The license is CC BY 4.0: cite the provider's DOI
+10.6075/J05Q4WFB (Q01 asks whether the DOI and license cover this summary table).
 
 # v2026.12.09
 
