@@ -1061,8 +1061,19 @@ DEPTH_SEAFLOOR_OVER_MAX <- 694L  # ratchet: measured at v2026.08.25 (695 at v202
 # with their own ratchet, so DEPTH_SEAFLOOR_OVER_MAX keeps meaning "a depth that
 # cannot be right". The stations over are sent to SWFSC to screen
 # (data/flagged/netdepth_below_seafloor.csv, written by the ichthyo ingest).
-DEPTH_NOMINAL_DATASETS        <- c("swfsc_ichthyo")
-DEPTH_SEAFLOOR_NOMINAL_OVER_MAX <- 210L  # ratchet: measured on the 2026-09-26 ichthyo export (2026-10-04; NetDepth unchanged in the 2026-10-14 export); only ever DOWN
+# One ratchet per nominal dataset, so one dataset's count can never spend another's
+# allowance; each only ever goes DOWN.
+DEPTH_SEAFLOOR_NOMINAL_OVER_MAX <- c(
+  # measured on the 2026-09-26 ichthyo export (2026-10-04; NetDepth unchanged in the
+  # 2026-10-14 export)
+  "swfsc_ichthyo"        = 210L,
+  # the krill tow's MaxDepth, a wire-out estimate of the nominal 210 m oblique tow
+  # ("depth permitting"), published from v2026.12.19 by the data manager's decision of
+  # 2026-12-19 (cce-lter/euphausiids Q18): 46 of 7,482 tows read below the floor,
+  # measured on the staged shard; the exceedances per cruise are under review in
+  # workflows#332
+  "cce-lter_euphausiids" = 46L)
+DEPTH_NOMINAL_DATASETS <- names(DEPTH_SEAFLOOR_NOMINAL_OVER_MAX)
 
 gebco_tif <- path.expand(Sys.getenv(
   "CALCOFI_GEBCO_TIF",
@@ -1157,23 +1168,28 @@ d_over |>
 d_over_nominal |>
   head(200) |>
   datatable(caption = paste(
-    "Worst 200 by a NOMINAL maximum depth (swfsc_ichthyo Net.NetDepth): the net could",
-    "not reach below the sea floor; reported, never clipped (swfsc_ichthyo_19)"))
+    "Worst 200 by a NOMINAL maximum depth (swfsc_ichthyo Net.NetDepth, cce-lter_euphausiids",
+    "MaxDepth): the net could not reach below the sea floor; reported, never clipped",
+    "(swfsc_ichthyo_19, cce-lter_euphausiids Q18)"))
+nominal_over <- tibble(dataset_key = DEPTH_NOMINAL_DATASETS,
+                       allowance   = unname(DEPTH_SEAFLOOR_NOMINAL_OVER_MAX)) |>
+  left_join(count(d_over_nominal, dataset_key, name = "n"), by = "dataset_key") |>
+  mutate(n = coalesce(n, 0L))
 cat(glue("seafloor: {nrow(d_over)} root samples over by a measured depth (ratchet ",
-         "{DEPTH_SEAFLOOR_OVER_MAX}); {nrow(d_over_nominal)} by a nominal maximum depth of ",
-         "{paste(DEPTH_NOMINAL_DATASETS, collapse = ', ')} (ratchet {DEPTH_SEAFLOOR_NOMINAL_OVER_MAX})\n"))
+         "{DEPTH_SEAFLOOR_OVER_MAX}); by a nominal maximum depth: ",
+         "{paste(glue('{nominal_over$dataset_key} {nominal_over$n} (ratchet {nominal_over$allowance})'), collapse = ', ')}\n"))
 
 stopifnot(
   "a depth coordinate is NaN, negative or beyond CC_DEPTH_MAX_M — fix at the ingest" =
     all(d_depth$status == "ok"),
   "more samples below the seafloor than the ratchet allows — fix at the ingest, never raise it" =
     nrow(d_over) <= DEPTH_SEAFLOOR_OVER_MAX,
-  "more stations whose nominal net depth is below the seafloor than the ratchet allows — never raise it" =
-    nrow(d_over_nominal) <= DEPTH_SEAFLOOR_NOMINAL_OVER_MAX)
+  "a nominal dataset has more samples whose estimated depth is below the seafloor than its ratchet allows — never raise it" =
+    all(nominal_over$n <= nominal_over$allowance))
 if (nrow(d_over) < DEPTH_SEAFLOOR_OVER_MAX)
   cat(glue("\nDEPTH_SEAFLOOR_OVER_MAX can be tightened to {nrow(d_over)}.\n"))
-if (nrow(d_over_nominal) < DEPTH_SEAFLOOR_NOMINAL_OVER_MAX)
-  cat(glue("\nDEPTH_SEAFLOOR_NOMINAL_OVER_MAX can be tightened to {nrow(d_over_nominal)}.\n"))
+for (i in which(nominal_over$n < nominal_over$allowance))
+  cat(glue("\nDEPTH_SEAFLOOR_NOMINAL_OVER_MAX[['{nominal_over$dataset_key[i]}']] can be tightened to {nominal_over$n[i]}.\n"))
 ```
 
 ### CTD accepted QC flags pending
