@@ -63,7 +63,7 @@ re-process from scratch.
   | `mets_final_csv_utc` | 18 | `{cruise}_UnderwayFinaldt.csv`, UTC by column name |
   | `mets_scims_10min` | 8 | header-less 9-column ~10-min CSV, 2004-2005 |
   | `mets_raw_2012` | 2 | 1207OS zip, TSG only, no position |
-  | `mets_final_txt_pst` | 1 | 0903JD zip, tab-separated, explicit PST |
+  | `mets_final_txt_pst` | 1 | 0903JD zip, tab-separated, columns labelled PST but UTC (`mets_19`) |
 
   The remaining 22 links (`{cruise}_SCIMS.txt`, `{cruise}_SCS.txt`, 2006-2008)
   return **403 Forbidden** on every request, so those two families have never
@@ -330,7 +330,12 @@ read_mets_file <- function(path, family) {
     mets_raw_2012 = read_csv(
       path, col_names = paste0("col_", 1:5), show_col_types = FALSE,
       col_types = cols(.default = "c"), skip_empty_rows = TRUE),
-    mets_xlsx_tsg = readxl::read_excel(path, sheet = 1, col_types = "text"),
+    # CC1804UW and CC1806UW put the provider's processing notes in sheet 1 and the
+    # records in a sheet named "Data"; reading sheet 1 published neither cruise
+    # (2018-04, 2018-06) until 2026-12-19
+    mets_xlsx_tsg = readxl::read_excel(
+      path, col_types = "text",
+      sheet = if ("Data" %in% readxl::excel_sheets(path)) "Data" else 1),
     mets_final_txt_pst = read_tsv(
       path, show_col_types = FALSE, col_types = cols(.default = "c")),
     mets_final_csv_utc = read_final_csv(path),
@@ -345,6 +350,14 @@ d_files <- d_files |>
       read_mets_file(p, fam)
     }),
     nrows = map_int(data, nrow))
+
+# regression (2026-12-19): a workbook read from its notes sheet yields a few dozen
+# rows and no DateTime column, and the cruise vanished without an error
+xlsx_bad <- d_files |>
+  filter(schema_variant == "mets_xlsx_tsg") |>
+  filter(map_lgl(data, \(x) !"DateTime" %in% names(x)) | nrows < 1000)
+stopifnot("every workbook must be read from its data sheet (DateTime column, >= 1,000 rows)" =
+            nrow(xlsx_bad) == 0)
 
 d_files |>
   select(cruise_code, file_name, schema_variant, nrows) |>
@@ -535,13 +548,13 @@ if (any(j)) {
 }
 if (any(i)) dt[i] <- fmt(mdy_hms(dt[i], tz = "UTC"))
 
-# xlsx variants (single/dual TSG): mets_02 is RESOLVED as a team decision, not a
-# provider confirmation -- the DateTime column is treated as local Pacific
-# Standard Time at a fixed -8:00 (not DST-aware), matching the one schema whose
-# timezone IS confirmed by column name (final_txt_pst). The previous version
-# silently let these fall through as already-UTC, which applied no offset at
-# all; that is what mets_02 records as "almost certainly wrong". Low confidence
-# -- revisit if CalCOFI staff can confirm the true source timezone.
+# xlsx variants (single/dual TSG): the DateTime column is UTC, taken as it is.
+# From 2026-08 to 2026-12-19 it was read as Pacific Standard Time and shifted +8 h
+# (mets_02, a team assumption, never a provider answer). The data settle it: with the
+# shift the ship sat a median 74-96 km from its own ichthyoplankton tows, bottle casts
+# and CTD casts on all 22 workbook cruises, and 0.0-1.9 km without it (Betty Huang's
+# download audit, 2026-12-16; measured per cruise against v2026.12.09). The
+# time_check_tows chunk below stops the render if it returns.
 i <- sv %in% "mets_xlsx_tsg" & !is.na(dt)
 if (any(i)) {
   x <- dt[i]
@@ -562,7 +575,7 @@ if (any(i)) {
     stop("xlsx TSG variants: could not parse the DateTime column")
   cat(glue("xlsx DateTime: {sum(is_serial)} Excel-serial + ",
            "{sum(!is_serial)} text values parsed"), "\n")
-  dt[i] <- fmt(pac + hours(8))   # assumed PST -> UTC (mets_02)
+  dt[i] <- fmt(pac)   # already UTC (mets_02; no +8 h, see above)
 }
 
 # raw_2012 (1207OS): header-less date + time; UTC-vs-local unconfirmed, left as
@@ -572,9 +585,10 @@ if (any(i)) dt[i] <- fmt(mdy_hms(
   paste(chr_col(mets_wide, "date_mdy")[i], chr_col(mets_wide, "time_hms_ms")[i]),
   tz = "UTC"))
 
-# final_txt_pst (0903JD): explicit Pacific in the column name. The cruise runs
-# 7-24 Mar 2009, entirely in standard time, so fixed -8:00 is right here; the
-# general convention is still unconfirmed (mets_19). Date order is ambiguous
+# final_txt_pst (0903JD): the columns are named DATE_PST / TIME_PST, but the times
+# are UTC. Shifted +8 h on that label until 2026-12-19, the ship sat a median 75 km
+# from its bottle casts and ichthyoplankton tows; unshifted, 0.1-0.7 km (mets_19, and
+# the provider is asked why the label says PST). Date order is ambiguous
 # from the format alone, so parse permissively and assert it resolved.
 i <- sv == "mets_final_txt_pst" & !is.na(chr_col(mets_wide, "date_pst"))
 if (any(i)) {
@@ -583,7 +597,7 @@ if (any(i)) {
     pst_chr, orders = c("dbY HMS", "dby HMS", "mdY HMS", "Ymd HMS"), tz = "UTC"))
   if (all(is.na(pst)))
     stop("final_txt_pst: could not parse DATE_PST/TIME_PST under any tried order")
-  dt[i] <- fmt(pst + hours(8))   # PST -> UTC
+  dt[i] <- fmt(pst)   # labelled PST, measured UTC (mets_19)
 }
 
 # SCIMS: header-less numeric date (YYYYMMDD) + time (HHMMSS), column identity
@@ -861,6 +875,19 @@ stopifnot(
   "every schema variant must contribute at least one measurement" =
     all(var_cover$n_meas > 0))
 
+# regression (download audit 2026-12-16, finding 1): the workbooks' ChlFluor is raw
+# volts and must never publish as chl_fluor, whose unit is ug/L
+chl_by_var <- dbGetQuery(con, "
+  SELECT s.schema_variant, m.measurement_type, COUNT(*) AS n
+  FROM mets_measurement m JOIN mets_sample s USING (mets_sample_uuid)
+  WHERE m.measurement_type IN ('chl_fluor', 'chl_fluor_v')
+  GROUP BY 1, 2 ORDER BY 1, 2")
+stopifnot(
+  "chl_fluor (ug/L) must not come from the workbooks (raw volts)" =
+    !any(chl_by_var$schema_variant == "mets_xlsx_tsg" & chl_by_var$measurement_type == "chl_fluor"),
+  "chl_fluor_v (V) comes from the workbooks only" =
+    all(chl_by_var$schema_variant[chl_by_var$measurement_type == "chl_fluor_v"] == "mets_xlsx_tsg"))
+
 # --- enforce the registry's declared bounds ----------------------------------
 # SENTINEL_99 above is deliberately narrow, and rightly so: -99 is a real reading
 # for long_wave_rad and air temperature, so a blanket sentinel rule would delete
@@ -883,12 +910,24 @@ stopifnot(
 # declared here so the registry says what this ingest enforces.
 # declare_measurement_bounds() is idempotent: an equal bound is "unchanged", a
 # different one errors unless overwrite = TRUE.
+#
+# 2026-12-19 (download audit): the series that now reach `obs` declare the bounds the
+# registry already uses for the same quantity -- chl_fluor's -1 floor for the raw volts
+# and the bottle-calibrated chlorophyll, tsg1_temp_c's -2..40 for the corrected
+# temperatures, and par / spar's -100..5000 for surface PAR. Against v2026.12.09 they
+# remove 24 pred_temp_c values of exactly 65535 (an unsigned-integer fill, 2022-04)
+# and one pred_chl of -34.8 ug/L (2015-04); nothing else.
 mets_bounds <- tibble::tribble(
   ~measurement_type,   ~valid_min, ~valid_max,
   "sst_c",                     -2,         40,
   "tsg1_salinity_psu",          0,         45,
   "bottom_depth_m",             0,      11000,
-  "uws_flow",                   0,         NA)
+  "uws_flow",                   0,         NA,
+  "chl_fluor_v",               -1,         NA,
+  "pred_chl",                  -1,         NA,
+  "pred_temp_c",               -2,         40,
+  "pred_sst_c",                -2,         40,
+  "par_surf",                -100,       5000)
 d_meas_type <- declare_measurement_bounds(
   mets_bounds, here("metadata/measurement_type.csv"))
 
@@ -966,12 +1005,18 @@ mets_types <- d_flds_rd |>
     # (*_calibrated, *_corrected, conductivity/density/sound_velocity),
     # model-predicted columns (pred_*), instrument state (dic_*, *_valve),
     # navigation, and the positionally-unconfirmed SCIMS unknowns.
+    # The provider's bottle-calibrated series (Pred_Temp / Pred_Sal / Pred_Chl and
+    # Est_CHLA) are headline too from 2026-12-19: they are what the provider's notes
+    # call the corrected values, and the download audit (2026-12-16) found them only
+    # in the opt-in obs_mets_full. chl_fluor_v is the workbooks' raw fluorometer volts,
+    # split from chl_fluor (ug/L) so the two never share a unit.
     is_canonical       = measurement_type %in% c(
       "tsg1_temp_c", "tsg1_salinity_psu", "sst_c", "sss_psu",
       "air_temp_c", "rel_humidity_pct", "wind_speed_ms", "wind_dir_deg",
-      "atm_pressure_mb", "chl_fluor", "par_surf",
+      "atm_pressure_mb", "chl_fluor", "chl_fluor_v", "par_surf",
       "short_wave_rad", "long_wave_rad", "oxygen", "sw_ph",
-      "bottom_depth_m", "uws_flow"),
+      "bottom_depth_m", "uws_flow",
+      "pred_temp_c", "pred_sal_psu", "pred_chl"),
     `_source_column`   = measurement_type,
     `_source_table`    = "mets_measurement",
     `_source_datasets` = "calcofi_mets",
@@ -1362,6 +1407,66 @@ stopifnot(
     dbGetQuery(con, "
       SELECT COUNT(*) AS n FROM mets_sample
       WHERE longitude > 0 AND NOT isnan(longitude)")[[1]] == 0)
+```
+
+### The ship is where the net tows say it was — the time check
+
+Until 2026-12-19 this notebook added 8 hours to every workbook (`mets_xlsx_tsg`,
+2016–2022) and to `0903JD` (`mets_final_txt_pst`), on the assumption that their
+clocks read Pacific Standard Time (`mets_02`, `mets_19`). They read UTC. Betty
+Huang's download audit (2026-12-16) found the ship a median 74–106 km from its own
+CTD casts; measured against release v2026.12.09 per cruise and against three
+independent clocks (ichthyoplankton tows, bottle casts, CTD casts), each of those
+23 cruises sits on its stations with the 8 hours removed (median 0.00–1.85 km) and
+74–96 km off with them kept, while every other cruise sits on its stations as
+published. The provider's own processing notes in `CC1804UW_1MinData.xlsx` and
+`CC1806UW_1MinData.xlsx` give no time zone; `0903JD` labels its columns PST but is
+UTC by the same test (`mets_19`).
+
+This chunk keeps that from returning: every cruise with at least 10 ichthyoplankton
+tows (`swfsc_ichthyo`, a declared dependency, its own clock) must have the METS
+record nearest each tow's start within 5 minutes sitting a median of under 5 km from
+the tow. An 8-hour error puts the ship 70 km or more away.
+
+```{r}
+#| label: time_check_tows
+
+f_tow <- cc_stage_path("parquet", "swfsc_ichthyo", "sample.parquet")
+stopifnot("the swfsc_ichthyo sample shard must be staged (a declared dependency)" = file_exists(f_tow))
+d_time_chk <- dbGetQuery(con, glue("
+  WITH t AS (
+    SELECT cruise_key, sample_key, datetime, latitude lat, longitude lon
+    FROM read_parquet('{f_tow}')
+    WHERE sample_type = 'tow' AND datetime IS NOT NULL AND latitude IS NOT NULL
+      AND NOT isnan(latitude) AND NOT isnan(longitude)),
+  m AS (
+    SELECT cruise_key, datetime_start_utc dt, latitude lat, longitude lon
+    FROM mets_sample
+    WHERE datetime_start_utc IS NOT NULL AND latitude IS NOT NULL
+      AND NOT isnan(latitude) AND NOT isnan(longitude)),
+  j AS (
+    SELECT t.cruise_key, t.sample_key,
+           arg_min(2 * 6371 * asin(sqrt(pow(sin(radians(m.lat - t.lat) / 2), 2) +
+             cos(radians(t.lat)) * cos(radians(m.lat)) * pow(sin(radians(m.lon - t.lon) / 2), 2))),
+             abs(epoch(m.dt) - epoch(CAST(t.datetime AS TIMESTAMP)))) AS km
+    FROM t JOIN m ON m.cruise_key = t.cruise_key
+     AND m.dt BETWEEN CAST(t.datetime AS TIMESTAMP) - INTERVAL 5 MINUTE
+                  AND CAST(t.datetime AS TIMESTAMP) + INTERVAL 5 MINUTE
+    GROUP BY 1, 2)
+  SELECT cruise_key, COUNT(*) AS n_tow, ROUND(median(km), 2) AS median_km
+  FROM j GROUP BY 1 ORDER BY 1"))
+d_time_chk |>
+  dt(caption = "Median distance from each ichthyoplankton tow to the ship's METS position at the tow's start",
+     fname = "mets_time_check_tows")
+d_time_bad <- d_time_chk |> filter(n_tow >= 10, median_km >= 5)
+stopifnot(
+  "the tow check must reach the workbook era (2016-2022) and the 2004-2015 files" =
+    any(d_time_chk$cruise_key >= "2016") && any(d_time_chk$cruise_key < "2016"),
+  "METS times disagree with the ichthyoplankton tows (an 8-hour clock error?)" =
+    nrow(d_time_bad) == 0)
+cat(glue("time check: {nrow(d_time_chk)} cruises with tows, ",
+         "{sum(d_time_chk$n_tow >= 10)} with >= 10; worst median ",
+         "{max(d_time_chk$median_km[d_time_chk$n_tow >= 10])} km"), "\n")
 ```
 
 ```{r}
