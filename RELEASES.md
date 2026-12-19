@@ -278,6 +278,31 @@ and 2026-12-10; the others answer Betty Huang's download audit of 2026-12-16.
 To get the source's own values, read `obs_bottle_full`. New `measurement_type` keys:
 `chl_integrated_bottle` and `c14_integrated`. `obs_attribute` gains `calcofi_bottle` rows.
 
+## Every download zip is a Frictionless Data Package, with the dataset's methods
+
+Each dataset's download zips (CSV, Excel, Parquet) now carry `datapackage.json`, a Frictionless
+Data Package (v2) describing every table: each column's type, its units and its meaning, the keys
+that join the tables (only those that hold on the zip's own rows), and the licence and citation.
+`frictionless::read_package()` in R and `frictionless.Package()` in Python open the CSV tables with
+their types in one call; the README says how. No table changes. The zips' format version
+(`CC_PUBLISH_FORMAT` zip, calcofi4db 4.46.0) moves to 2, so the next publisher run rebuilds and
+uploads every dataset's zips once, under new content-addressed paths; `datasets.json` marks them
+`conforms_to` the Data Package profile.
+
+- **`METHODS.md` in every zip** (decision of the 2026-12-17 call): how the data were collected and
+  processed, quality control and flags, what the download leaves out, changes over time, who to ask
+  and references. Each of the 30 datasets with an ingest notebook has one at
+  `metadata/{provider}/{dataset}/METHODS.md`, filled only from what its record already states (each
+  paragraph names its source) and otherwise marked *To be written by the data provider*; providers
+  edit it through a Google Doc (`scripts/sync_methods_drive.R`). `datapackage.json` lists `README.md`
+  and `METHODS.md` as resources, and a dataset's `datasets.json` record links its methods
+  (`links.methods`). The publisher stops if a dataset has none.
+- **Column descriptions corrected** (`metadata/release_columns.csv`): `cruise.cruise_uuid` was
+  described as a species identifier and `cruise.cruise_key` as the retired `YYMMKK`; both now say
+  what they are, and the cruise, `measurement_type` and `sample` columns that showed only their own
+  title (`Date Min`, `Units`) are described. They reach `metadata.json`, `columns.csv` and
+  `datapackage.json` from the first release built with calcofi4db 4.46.0.
+
 # v2026.12.09
 
 ## Bottle values: only observations feed anything derived, and every record is back with its record indicator
