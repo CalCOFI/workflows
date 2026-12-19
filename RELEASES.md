@@ -49,6 +49,43 @@ dataset is `in_release: true` from this release.
 `sample_track`; fewer `farallon_bird-mammal` mammal rows after 2004. Cite the lab's Zenodo record
 when you use the sightings.
 
+## Fish eggs and larvae from SWFSC's export of 2026-12-19: three recent cruises added, unsorted port nets gone
+
+`swfsc_ichthyo` is read from the processed schema (`dbo`) of the export SWFSC's Ed Weber made on
+2026-12-19, in place of the 2026-10-14 export. SWFSC now sends its processed and its unprocessed
+(`stg`) tables separately; only processed nets are counted, and the cruise list is the union of
+both, so every cruise other datasets were keyed to is still there.
+
+- **Three cruises gain their fish eggs and larvae:** 115 starboard bongo nets on 2024-01 (RL, 36),
+  2024-04 (SH, 58) and 2025-01 (RL, 21). `obs` gains 1,478 larva and 258 egg abundance rows
+  (larvae counted 4,902,554 → 4,937,426, eggs 14,592,475 → 14,641,891). No count before 2024
+  changes.
+- **1,226 bongo port nets leave**: the port nets of 1977-12 to 1978-08 (David Starr Jordan and
+  Velero IV) and 1983-02 (TC), no port net of which was ever sorted. SWFSC removed them. They had no
+  counts, and they no longer stand in the denominator of a mean. Counting all bongo nets, the 1970s
+  mean of anchovy larvae per net is now 317.7, as it is over starboard nets alone, against 175.0
+  when the unsorted port nets were counted as zeros.
+- **`sample`**: net 77,888 → 76,777, tow 74,385 → 74,495, site 59,976 → 57,124. The 2,967 sites
+  that leave are stations without a sorted tow, which SWFSC now holds as unprocessed.
+  `sample_measurement` loses the effort rows of the 1,226 nets and gains those of the 115.
+- **Larval stage, five fishery species**: SWFSC no longer records a stage for northern anchovy,
+  Pacific sardine, Pacific hake, jack mackerel and Pacific mackerel larvae (Ed Weber, 2026-11-06:
+  those stage assignments were not reliable). Their lengths stay. The larva `stage` rows in
+  `obs_attribute` go from 107,521 to 104,497, with the anchovy stage count going from 42,882 larvae
+  to 116.
+- **Inverts: tuna crab leaves.** SWFSC moved all 99 *Grimothea planipes* rows (644 crabs) out of
+  the small-volume sample. With 128 new invertebrate rows on the new nets, the invert count is
+  9,628 → 9,657 rows.
+- **Cruise reference**: 739 → 744 cruises, none removed or re-keyed. Five new SWFSC cruise rows,
+  2025-11 to 2026-11, take over cruises other datasets were already keyed to.
+- **Not included**: SWFSC's unprocessed stations and tows, and Linsey Sala's 67 nets of 2024-08,
+  for which SWFSC has no net rows yet.
+
+**Consumers:** `swfsc_ichthyo` row counts change in `sample`, `obs_bio`, `obs_attribute`,
+`sample_measurement`, `fish` and `ichthyo_net`. Means per net over the 1970s rise wherever unsorted
+port nets were counted as zeros. 58 of the 72 SWFSC net ids the SIO Pelagic Invertebrate Collection
+records for 2024-04 now resolve to a released `ichthyo_net` row.
+
 # v2026.12.09
 
 ## Bottle values: only observations feed anything derived, and every record is back with its record indicator
