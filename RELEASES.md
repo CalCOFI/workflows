@@ -49,6 +49,40 @@ dataset is `in_release: true` from this release.
 `sample_track`; fewer `farallon_bird-mammal` mammal rows after 2004. Cite the lab's Zenodo record
 when you use the sightings.
 
+## The six fall CTD cruises 2021-2026 are re-processed, with bottle nutrients and estimated nitrate
+
+Kelsey Vogel (SIO-CalCOFI) re-processed the November cruises 2111SR, 2211SR, 2311SR, 2411SR, 2511SR
+and 2611SR and posted them on 2026-12-18, each as one `20-{cruise}_CTDPrelim.zip` holding the
+downcast and upcast 1 m-binned files. They replace the archives this database read before. All six
+are preliminary with bottle corrections (`sample.data_stage = 'preliminary_with_bottle'`), and all
+now carry the provider's quality code on every corrected and averaged series. Counted in the
+downcast files, which feed `obs`:
+
+- **2511SR moves up a tier**, from sensor-only to bottle-corrected: its 47 casts gain
+  bottle-corrected salinity (17,945 bins) and oxygen (17,948), the station-corrected nitrate
+  estimate (16,342) and its first bottle values (492 bottle depths, 460 with nitrate).
+- **Bottle nutrients arrive** for 2211SR (1,061 bottles with nitrate), 2411SR (430) and 2611SR
+  (859), and grow for 2311SR (734 to 1,120). Nitrite, phosphate, silicate and ammonium come with
+  them.
+- **The station-corrected nitrate estimate arrives** for 2311SR (13,879 bins), 2411SR (17,784) and
+  2611SR (17,119). 2211SR has none in the new files either.
+- **More casts:** 2311SR goes from 71 to 75 casts and 2411SR from 47 to 48. 2111SR (75), 2211SR
+  (73), 2511SR (47) and 2611SR (53) keep their counts, with re-processed values throughout.
+- **2611SR is read once.** The in-cruise drop `20-2611_CTDCast.zip` that v2026.11.18 read is
+  superseded by the packaged archive and is no longer read.
+
+## A density average no longer includes a sensor the provider blanked
+
+`sigma_theta_ave` (calcofi_ctd-derived) averaged in a sensor whose temperature or salinity the
+provider had blanked and flagged bad, or that the ingest removed as the -99 missing marker, because
+the file still wrote that sensor's own density unflagged (Betty Huang's audit, item 17: cast
+0511_066d, 85 m, 26.223 is now sensor 1's 25.738). Such a sensor now counts as bad, as it already
+did for temperature, salinity and oxygen. Measured against the staged data: 5,085 published
+`sigma_theta_ave` values change on 124 casts in 20 cruises (4,890 on 2003-04-33RR, whose second
+salinity sensor is -99 on every scan), the largest by 5.61 kg/m³, and 8 are removed where neither
+sensor is usable. The mixed-layer depths computed from this density follow. In
+`obs_ctd_full`, `sigma_theta_1` / `sigma_theta_2` now carry the provider's 8 or 9 from a blanked
+sensor.
 ## IFCB phytoplankton from the CalCOFI CTD (2022-2026) joins the release, with the provider's consent
 
 `sccoos_ifcb-ctd` has been staged but held since 2026-10-23 (`in_release: false`) while its provider
