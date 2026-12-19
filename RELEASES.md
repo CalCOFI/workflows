@@ -49,6 +49,71 @@ dataset is `in_release: true` from this release.
 `sample_track`; fewer `farallon_bird-mammal` mammal rows after 2004. Cite the lab's Zenodo record
 when you use the sightings.
 
+## DIC, dissolved iron, picoplankton and 2022 eDNA: fixes from the download audit
+
+Betty Huang's audit of the download (2026-12-16) found places where these four datasets showed
+something other than what their providers gave. No measured value changes.
+
+- **Dissolved iron times are no longer shifted by 8 hours.** The source column is labelled PST
+  but holds UTC: read as UTC, all 52 iron samples taken at a bottle-cast station fall on the cast's
+  own time. Through v2026.12.09 we added 8 hours. All 170 `cce-lter_iron` samples and
+  observations now show the provider's time, 8 hours earlier than before (question Q02).
+- **7,216 picoplankton and bacteria samples on 34 cruises now carry a `cruise_key`.** Their cruise
+  ids use five ship codes the cruise reference does not use (325S, 33SR, 33RL, 31OS, 32BH for
+  Shimada, Sally Ride, Reuben Lasker, Ocean Starr and BH). These are now translated through
+  `metadata/ship_renames.csv`, and the provider's own `Cruise` month names the cruise. All 16,017
+  samples are now keyed (27,782 more observations), and no key that was set before changes.
+- **DIC samples are linked to their bottle cast by cruise and station.** 3,895 of the 4,391 DIC
+  rows are dated the 1st or the 20th of the month, which stands in for the cruise, so the
+  date match found a cast for only 1,086. A row with no date match is now matched to the bottle
+  cast of its cruise at its station: 3,169 more rows find a cast and 3,149 a Niskin. The CTD
+  temperature in the DIC file agrees with that Niskin's temperature within 0.05 °C on 99.3% of
+  them. Their values now sit on the shared bottle sample, so 3,130 DIC-only `sample` rows
+  go (3,263 → 133), and 15,841 of the 16,391 DIC observations share a bottle sample (up from
+  3,659). The date shown stays the provider's.
+- **DIC times are the provider's `Time_UTC`** where it gives one: 574 observations on 144
+  source rows from 1984 to 2001, which were all shown at 00:00 before. A `0:00:00` in the source
+  means no time was recorded, and such a row still shows 00:00.
+- **DIC keeps the samples the source gives no depth.** 3 samples' 6 alkalinity and DIC values are
+  published with an empty depth; 2 of them were left out before.
+- **DIC quality flags have meanings.** `metadata/measurement_qual.csv` now carries the WOCE
+  bottle codes for DIC (2 acceptable, 3 questionable, 4 bad, 9 not sampled), which the NCEI
+  record names (question Q05, proposed).
+- **2022 eDNA filters carry their station and more of their water.** All 47 filters now have the
+  `site_key` the provider names (`locationID`, e.g. `082.7 046.1`). Each also gets 4 new
+  `sample_measurement` rows (188 in all): `temperature`, `salinity`, and the new types
+  `edna_volume_collected` and `edna_volume_extracted` (ml).
+- **Left out, on purpose.** The 22 "Chla response to Fe+" values in the iron source stay out
+  until the provider says what the number is (iron Q01). The dataset's description now says so.
+
+**Consumers:** `cce-lter_iron` times move 8 h earlier. DIC values move from `calcofi_dic:bottle:…`
+keys onto `calcofi_bottle:bottle:…` keys, so a query by DIC `sample_key` finds fewer rows; query by
+`dataset_key`. There are two new measurement types.
+## ZooScan: each tow's time and day or night, and the 2025-2026 cruises
+
+Things the ZooScan zooplankton (`cce-lter_zooscan`) download lacked, found in Betty Huang's audit
+of the download against the provider's file (2026-12-16). No abundance, biomass or size value
+changes.
+
+- **Tow times.** Through v2026.12.09 all 1,483 tows were published at 00:00 on their date: the
+  provider's `local_time_pst` was read as a clock type that the time parser then failed on. Each
+  tow now carries its time, converted to UTC (+8 h, because the provider's time is Pacific Standard
+  Time all year: the nearest CTD cast at the same station precedes the tow by a median 7.27 h in
+  winter and 7.20 h in summer, where a daylight-saving clock would differ by an hour). 499 tows
+  move to the next UTC day; none changes year. Every `obs` row of the dataset (126,692) carries the
+  new time.
+- **Day or night.** The provider's call for each tow is a new per-sample measurement, `day_night`
+  in `sample_measurement` (1 = day, 0 = night): 796 day and 687 night tows.
+- **46 tows gain a `cruise_key`.** The tows of the provider's cruises 202511SR, 202601RL and
+  202604SH had none, because the ingest accepted only cruises in SWFSC's cruise list, which ends
+  in 2025-07. They now take the provider's own designation: `2025-11-33P4` (20 tows),
+  `2026-01-33UD` (20) and `2026-04-3322` (6), cruises the release already lists. The newer 2026
+  tows on the ZooScan portal are not in this release (the source file is the 2026-06-26 scrape).
+
+**Consumers:** `sample.datetime` and `obs_bio.datetime` change for every ZooScan row (time of day;
+499 dates); a new `measurement_type` `day_night`; `cruise_key` filled on 46 tows (1,058 `obs`
+rows of abundance and biomass, 977 of size and individual carbon).
+
 ## Fish eggs and larvae from SWFSC's export of 2026-12-19: three recent cruises added, unsorted port nets gone
 
 `swfsc_ichthyo` is read from the processed schema (`dbo`) of the export SWFSC's Ed Weber made on

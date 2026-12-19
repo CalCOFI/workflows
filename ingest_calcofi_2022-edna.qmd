@@ -260,6 +260,14 @@ d_sample <- d_occ |>
     depth_max_m = as.numeric(maximumDepthInMeters),
     datetime_start_utc = readr::parse_datetime(eventDate, format = "%Y-%m-%dT%H:%M%z"),
     location_id = locationID,
+    # the CalCOFI line and station the provider names (locationID, the same as its
+    # eMoF "CalCOFI-specific station" on every filter), in the site_key form every
+    # other dataset uses: "82.7 46.1" -> "082.7 046.1". Published as NULL through
+    # v2026.12.09 (download audit 2026-12-16, finding 30).
+    site_key = {
+      ls <- str_match(locationID, "^\\s*(\\d+(?:\\.\\d+)?)\\s+(\\d+(?:\\.\\d+)?)\\s*$")
+      if_else(is.na(ls[, 1]), NA_character_,
+              sprintf("%05.1f %05.1f", as.numeric(ls[, 2]), as.numeric(ls[, 3])))},
     locality = locality,
     # Q01: every filter is from the Reuben Lasker (ship_key 'RL', NODC 33UD).
     # Set here, before add_point_geom(): never UPDATE a table holding a geom.
@@ -271,7 +279,20 @@ d_sample <- d_occ |>
 stopifnot(
   "every eventDate must parse to a UTC datetime" = !anyNA(d_sample$datetime_start_utc),
   "one edna_sample row per parentEventID" =
-    nrow(d_sample) == n_parent && !anyDuplicated(d_sample$parent_event_id))
+    nrow(d_sample) == n_parent && !anyDuplicated(d_sample$parent_event_id),
+  # regression (finding 30): every filter carries the station its provider names
+  "every filter must carry a site_key parsed from its locationID" = !anyNA(d_sample$site_key),
+  "locationID '82.7 46.1' must key site '082.7 046.1'" =
+    all(d_sample$site_key[d_sample$location_id == "82.7 46.1"] == "082.7 046.1"))
+# the station named twice in the source must agree: locationID and the eMoF
+# "CalCOFI-specific station"
+d_emof_stn <- d_emof |>
+  filter(measurementType == "User-defined field; CalCOFI-specific station where CTD was cast") |>
+  inner_join(d_occ |> select(occurrenceID, parentEventID, locationID), by = "occurrenceID") |>
+  distinct(parentEventID, locationID, measurementValue)
+stopifnot("locationID must equal the eMoF CalCOFI-specific station on every filter" =
+            nrow(d_emof_stn) == n_parent &&
+            all(str_squish(d_emof_stn$locationID) == str_squish(d_emof_stn$measurementValue)))
 
 dbWriteTable(con, "edna_sample", as.data.frame(d_sample), overwrite = TRUE)
 cat(glue("edna_sample: {nrow(d_sample)} filters"), "\n")
@@ -451,7 +472,10 @@ kept, at two grains (both asserted below, not assumed):
   canonical types with the same unit (`ammonia`, `nitrate`, `nitrite`,
   `phosphate`, `silicate`) and `chl_fluor`; oxygen is reported in mg/L, which no
   existing oxygen type uses, so it is `oxygen_mg_l` rather than a converted value
-  (Q03).
+  (Q03). Since 2026-12-19 (download audit finding 30) also the CTD `temperature`
+  (°C) and `salinity` (practical salinity) at the filter's depth, both canonical
+  types, and the water volumes `edna_volume_collected` (the sample collected) and
+  `edna_volume_extracted` (the part filtered for DNA extraction), in ml.
 - **per library** -- the raw and the filtered read totals: one value per
   `eventID`. Summed over the filter's libraries of each assay into
   `edna_reads_raw_<assay>` and `edna_reads_filtered_<assay>`; the filtered total
@@ -478,6 +502,19 @@ src_filt <- paste(
 src_otu  <- paste(
   "Total number of OTUs or ASVs assigned to taxa based on the study-specific",
   "thresholds for each sample")
+# the CTD temperature and salinity at the filter's depth and the water volumes
+# (download audit 2026-12-16, finding 30: published as of 2026-12-19). The source
+# spells these as long FAIRe/MIxS definitions, matched here by their start, each
+# to exactly one measurementType.
+src_type_start <- function(start) {
+  m <- unique(d_emof$measurementType[startsWith(d_emof$measurementType, start)])
+  stopifnot("an eMoF type prefix must match exactly one measurementType" = length(m) == 1)
+  m
+}
+src_temp     <- "Temperature of the sample at the time of sampling in degree Celsius"
+src_sal      <- src_type_start("The total concentration of all dissolved salts in a liquid or solid sample.")
+src_vol_coll <- src_type_start("Amount or size of original sample (volume, mass or area) that was collected")
+src_vol_ext  <- src_type_start("Volume or mass of sample or subsamples that was processed for DNA extraction.")
 
 # source_unit is asserted against measurementUnit, so a mapped type cannot
 # silently change unit under us; level is the grain the value repeats at
@@ -491,6 +528,10 @@ emof_type_map <- tribble(
   "Chlorophyll fluorescence",                    "micrograms per litre",     "chl_fluor",           "filter",
   "Concentration of dissolved oxygen",           "mg/L",                     "oxygen_mg_l",         "filter",
   "Concentration of total DNA after extraction", "nanograms per microlitre", "dna_concentration",   "filter",
+  src_temp,                                      "degree Celsius",           "temperature",         "filter",
+  src_sal,                                       "practical salinity unit (psu)", "salinity",       "filter",
+  src_vol_coll,                                  "millilitres",              "edna_volume_collected", "filter",
+  src_vol_ext,                                   "millilitres",              "edna_volume_extracted", "filter",
   src_raw,                                       "reads",                    "edna_reads_raw",      "library",
   src_filt,                                      "reads",                    "edna_reads_filtered", "library")
 dbWriteTable(con, "emof_type_map", emof_type_map, overwrite = TRUE)
@@ -556,6 +597,20 @@ stopifnot("every occurrence must carry a DNA_sequence" = !anyNA(d_dna$DNA_sequen
 d_context <- bind_rows(d_ctx_filter, d_ctx_library, d_ctx_asv)
 stopifnot("edna_context must be unique per filter x measurement_type" =
             !anyDuplicated(d_context[, c("parentEventID", "measurement_type")]))
+# regression (finding 30): the filter's temperature, salinity and volumes are published
+ctx_val <- function(pe, mt)
+  d_context$measurement_value[d_context$parentEventID == pe & d_context$measurement_type == mt]
+stopifnot(
+  "every filter carries a temperature, a salinity and both volumes" =
+    all(table(factor(d_context$measurement_type[d_context$measurement_type %in% c(
+      "temperature", "salinity", "edna_volume_collected", "edna_volume_extracted")],
+      levels = c("temperature", "salinity", "edna_volume_collected", "edna_volume_extracted"))) == n_parent),
+  "001_Win_12_Chlamax_01 temperature must be 16.4056 degC" =
+    isTRUE(all.equal(ctx_val("001_Win_12_Chlamax_01", "temperature"), 16.4056)),
+  "a volume extracted never exceeds the volume collected" =
+    all(d_context |> filter(measurement_type %in% c("edna_volume_collected", "edna_volume_extracted")) |>
+          pivot_wider(names_from = measurement_type, values_from = measurement_value) |>
+          with(edna_volume_extracted <= edna_volume_collected)))
 dbWriteTable(con, "edna_context", as.data.frame(d_context), overwrite = TRUE)
 
 n_dropped_types <- dbGetQuery(con, "
@@ -697,7 +752,7 @@ append_sample(con, glue("
   SELECT {ns_key(ds_key, 'filter', 'parent_event_id')} AS sample_key,
          'filter' AS sample_type, NULL::VARCHAR AS parent_sample_key,
          {ns_key(ds_key, 'filter', 'parent_event_id')} AS root_sample_key,
-         '{ds_key}' AS dataset_key, grid_key, NULL::VARCHAR AS site_key, cruise_key,
+         '{ds_key}' AS dataset_key, grid_key, site_key, cruise_key,
          NULL::INTEGER AS order_occ,
          latitude, longitude, datetime_start_utc AS datetime,
          depth_min_m, depth_max_m, NULL::VARCHAR AS tow_type
@@ -874,7 +929,6 @@ results <- validate_for_release(con, checks = "all", strict = FALSE)
 nullable <- tribble(
   ~table,   ~column,             ~n,  ~reason,
   "sample", "parent_sample_key", 47L, "a filter is a root event: no link yet to the bottle/cast it came from (provider question Q05)",
-  "sample", "site_key",          47L, "no station match yet; locationID names the CalCOFI station but is not parsed (Q05)",
   "taxon",  "itis_id",           12L, "WoRMS links no ITIS TSN for these lineage nodes",
   "taxon",  "gbif_id",           79L, "nothing asks GBIF -- no GBIF crosswalk in the xref",
   "taxon",  "ncbi_id",           79L, "never populated by ANY dataset",
