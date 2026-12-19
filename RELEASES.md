@@ -13,6 +13,8 @@ empty). Conventions: `CLAUDE.md` § "Release rules" and the `release-run` skill.
 
 # Unreleased
 
+# v2026.12.19
+
 ## Six fall CTD cruises, IFCB phytoplankton, and the corrections from an audit of every download
 
 The sections below are in the order a user is likely to notice them.

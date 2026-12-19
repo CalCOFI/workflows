@@ -1,0 +1,334 @@
+{
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": ["https://stac-extensions.github.io/table/v1.2.0/schema.json", "https://stac-extensions.github.io/scientific/v1.0.0/schema.json", "https://stac-extensions.github.io/file/v2.1.0/schema.json"],
+  "id": "v2026.12.19",
+  "collection": "swfsc_cufes",
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [-134.1163, 29.8331],
+        [-117.2157, 29.8331],
+        [-117.2157, 54.7431],
+        [-134.1163, 54.7431],
+        [-134.1163, 29.8331]
+      ]
+    ]
+  },
+  "bbox": [-134.1163, 29.8331, -117.2157, 54.7431],
+  "properties": {
+    "title": "CalCOFI Underway CUFES Fish Eggs — v2026.12.19",
+    "description": "Continuous Underway Fish Egg Sampler (CUFES) egg counts (sardine, anchovy, jack mackerel, hake, squid, other) and eggs per cubic metre pumped, from CalCOFI cruises since 1996. Sampling is ongoing; the processed record reaches April 2022 and SWFSC's processing lags its staffing (Ed Weber, 2026-10-14). Squid eggs are Abraliopsis felis, the only squid in the region with pelagic eggs. Source: SWFSC's CSV export of its CalCOFI database (Cufes.csv, linked to the cruise list by CruiseId); until release v2026.10.01 the same records were read from NOAA CoastWatch ERDDAP erdCalCOFIcufes. A sample's position is the midpoint of where the pump started and stopped; its start and stop temperature, salinity, wind, pump speed and position, minutes sampled and volume pumped are in sample_measurement (types cufes_*).\n",
+    "datetime": null,
+    "start_datetime": "1996-01-01T00:00:00Z",
+    "end_datetime": "2022-12-31T23:59:59Z",
+    "created": "2026-12-19T00:00:00Z",
+    "license": "CC0-1.0",
+    "sci:citation": "Southwest Fisheries Science Center, 2026: Continuous Underway Fish-Egg Sampler (CUFES) Database. NOAA National Centers for Environmental Information, https://www.fisheries.noaa.gov/inport/item/20692."
+  },
+  "assets": {
+    "obs_partition": {
+      "href": "https://storage.googleapis.com/calcofi-db/ducklake/tables/obs/dataset_key=swfsc_cufes/4b99916ed6472b75d86b519a/data_0.parquet",
+      "type": "application/x-parquet",
+      "title": "obs (parquet, this dataset's partition)",
+      "roles": ["data"],
+      "file:size": 3499511,
+      "file:checksum": "12204b4c64a95b5d01850dea541a077fb0ce14d44737060e283a0744ac42f1f8a1ae",
+      "table:columns": [
+        {
+          "name": "obs_id",
+          "description": "Surrogate key, numbered inside its dataset's block (`metadata/id_block.csv`) when the release concatenates the per-dataset shards: it changes only when its own dataset's rows change.",
+          "type": "BIGINT"
+        },
+        {
+          "name": "realm",
+          "description": "`env` for physical/chemical measurements, `bio` for organism observations.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "dataset_key",
+          "description": "Provenance stamp: `provider_dataset`.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "sample_key",
+          "description": "The sampling event this observation came from; joins `sample`.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "grid_key",
+          "description": "CalCOFI station grid cell, denormalized from `sample` so rollups need no join. NULL for region-pooled data.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "cruise_key",
+          "description": "Cruise, denormalized from `sample` so rollups need no join.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "latitude",
+          "description": "Observation latitude (WGS84).",
+          "type": "DOUBLE"
+        },
+        {
+          "name": "longitude",
+          "description": "Observation longitude (WGS84).",
+          "type": "DOUBLE"
+        },
+        {
+          "name": "datetime",
+          "description": "Observation time (UTC). NULL for region-pooled data with no event time.",
+          "type": "TIMESTAMP"
+        },
+        {
+          "name": "depth_min_m",
+          "description": "Shallowest depth this observation represents.",
+          "type": "DOUBLE"
+        },
+        {
+          "name": "depth_max_m",
+          "description": "Deepest depth this observation represents; equal to `depth_min_m` for point measurements (bottle, CTD scan).",
+          "type": "DOUBLE"
+        },
+        {
+          "name": "taxon_key",
+          "description": "Global taxon key, `worms:<AphiaID>` or `itis:<TSN>` for birds. NULL for `env` rows. Joins `taxon`.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "life_stage",
+          "description": "Life stage where the source resolves one (larva, adult, juvenile, egg, phyllosoma).",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "measurement_type",
+          "description": "Measured quantity; joins the `measurement_type` vocabulary.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "measurement_value",
+          "description": "The measured value, in the units `measurement_type` declares.",
+          "type": "DOUBLE"
+        },
+        {
+          "name": "measurement_qual",
+          "description": "Source quality flag, verbatim.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "measurement_prec",
+          "description": "Source-reported precision where available.",
+          "type": "DOUBLE"
+        },
+        {
+          "name": "hex_id",
+          "description": "H3 cell at resolution 10, stored as UBIGINT. Aggregate coarser at query time with `h3_cell_to_parent(hex_id, res)` — there is no per-resolution column ladder.",
+          "type": "UBIGINT"
+        }
+      ]
+    },
+    "measurement_type": {
+      "href": "https://storage.googleapis.com/calcofi-db/ducklake/tables/measurement_type/a0c3ede7fe56323d8b478272/measurement_type.parquet",
+      "type": "application/x-parquet",
+      "title": "measurement_type (parquet)",
+      "roles": ["data"],
+      "file:size": 23924,
+      "file:checksum": "122022411f92e7d74bcd718c506041f7dc1ebc9add7ac832822aac1e9ee10ec1c674",
+      "table:columns": [
+        {
+          "name": "measurement_type",
+          "description": "Key of the measurement type (e.g. `temperature`, `salinity`); `obs.measurement_type` points here.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "description",
+          "description": "What the measurement type is.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "units",
+          "description": "Units of the values of this type.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "valid_min",
+          "description": "Smallest physically possible value declared for this type; a released value below it fails the release (`check_measurement_bounds()`). Empty: no lower bound declared.",
+          "type": "DOUBLE"
+        },
+        {
+          "name": "valid_max",
+          "description": "Largest physically possible value declared for this type; a released value above it fails the release (`check_measurement_bounds()`). Empty: no upper bound declared.",
+          "type": "DOUBLE"
+        },
+        {
+          "name": "valid_depth_min_m",
+          "description": "Shallowest depth over which the type is defined. Empty: no limit.",
+          "type": "DOUBLE"
+        },
+        {
+          "name": "valid_depth_max_m",
+          "description": "Deepest depth over which the type is defined (a value is not computed below it, so none there is by construction). Empty: no limit.",
+          "type": "DOUBLE"
+        },
+        {
+          "name": "derivation",
+          "description": "How a derived type was produced, in words; empty for a quantity measured directly.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "is_canonical",
+          "description": "TRUE for the headline types of the vocabulary.",
+          "type": "BOOLEAN"
+        },
+        {
+          "name": "_source_column",
+          "description": "Provenance: the source column the type was read from.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "_source_table",
+          "description": "Provenance: the source table that column is in.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "_source_datasets",
+          "description": "Provenance: the dataset(s) the type was registered for, `;`-separated.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "_qual_column",
+          "description": "Provenance: the source column holding this type's quality code, where the source has one.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "_prec_column",
+          "description": "Provenance: the source column holding this type's precision, where the source has one.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "grain",
+          "description": "The release table the values of this type are in: `obs` (an observation), `sample` (`sample_measurement`, a measurement of the sampling event), `attribute` (`obs_attribute`) or `isopycnal`.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "denominator",
+          "description": "The effort a value is expressed per: `area`, `volume` or `none`. Empty where not declared.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "category",
+          "description": "The data category the type belongs to (`metadata/category.csv`).",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "variable",
+          "description": "The crosswalk key that unifies series of the same quantity across datasets (`metadata/variable.csv`); empty where none applies.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "nerc_p01",
+          "description": "NERC P01 concept URI that says exactly what this type is; empty where no concept says exactly this.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "units_nerc_p06",
+          "description": "NERC P06 concept URI of the units; empty where no concept matches exactly.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "provider",
+          "description": "Provider of the dataset that registered the type.",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "dataset",
+          "description": "Dataset that registered the type.",
+          "type": "VARCHAR"
+        }
+      ]
+    },
+    "swfsc_cufes": {
+      "href": "https://storage.googleapis.com/calcofi-db/stac/collections/swfsc_cufes/collection.json",
+      "type": "application/json",
+      "roles": ["overview"],
+      "title": "STAC collection"
+    },
+    "netcdf": {
+      "href": "https://storage.calcofi.io/calcofi-files-public/netcdf/swfsc_cufes/113a9f92435fa148dfaca0d5/swfsc_cufes.nc",
+      "type": "application/x-netcdf",
+      "roles": ["data"],
+      "title": "CF netCDF"
+    },
+    "calcofi_swfsc_cufes_v2026.12.09_csv": {
+      "href": "https://storage.googleapis.com/calcofi-db/publish/zip/swfsc_cufes/263256101138401e53e78380/calcofi_swfsc_cufes_v2026.12.09_csv.zip",
+      "type": "application/zip",
+      "roles": ["data"],
+      "title": "CSV tables (zip)"
+    },
+    "calcofi_swfsc_cufes_v2026.12.09_xlsx": {
+      "href": "https://storage.googleapis.com/calcofi-db/publish/zip/swfsc_cufes/263256101138401e53e78380/calcofi_swfsc_cufes_v2026.12.09_xlsx.zip",
+      "type": "application/zip",
+      "roles": ["data"],
+      "title": "Excel workbook (zip)"
+    },
+    "calcofi_swfsc_cufes_v2026.12.09_parquet": {
+      "href": "https://storage.googleapis.com/calcofi-db/publish/zip/swfsc_cufes/263256101138401e53e78380/calcofi_swfsc_cufes_v2026.12.09_parquet.zip",
+      "type": "application/zip",
+      "roles": ["data"],
+      "title": "Parquet tables (zip)"
+    },
+    "swfsc_cufes_2": {
+      "href": "https://erddap.calcofi.io/erddap/tabledap/swfsc_cufes.html",
+      "type": "text/html",
+      "roles": ["overview"],
+      "title": "CalCOFI Underway CUFES Fish Eggs - observations"
+    },
+    "swfsc_cufes_sample": {
+      "href": "https://erddap.calcofi.io/erddap/tabledap/swfsc_cufes_sample.html",
+      "type": "text/html",
+      "roles": ["overview"],
+      "title": "CalCOFI Underway CUFES Fish Eggs - sampling events"
+    },
+    "iso19115": {
+      "href": "https://erddap.calcofi.io/erddap/metadata/iso19115/xml/swfsc_cufes_iso19115.xml",
+      "type": "application/xml",
+      "roles": ["metadata"],
+      "title": "ISO 19115-3 metadata (ERDDAP)"
+    },
+    "notebook": {
+      "href": "https://calcofi.io/workflows/ingest_swfsc_cufes.html",
+      "type": "text/html",
+      "roles": ["overview"],
+      "title": "ingest notebook"
+    },
+    "source": {
+      "href": "https://coastwatch.pfeg.noaa.gov/erddap/tabledap/erdCalCOFIcufes.html",
+      "type": "text/html",
+      "roles": ["overview"],
+      "title": "source"
+    }
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "https://storage.googleapis.com/calcofi-db/stac/catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "parent",
+      "href": "https://storage.googleapis.com/calcofi-db/stac/collections/swfsc_cufes/collection.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "collection",
+      "href": "https://storage.googleapis.com/calcofi-db/stac/collections/swfsc_cufes/collection.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "self",
+      "href": "https://storage.googleapis.com/calcofi-db/stac/collections/swfsc_cufes/items/v2026.12.19.json",
+      "type": "application/json"
+    }
+  ]
+}
