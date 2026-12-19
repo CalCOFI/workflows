@@ -4,11 +4,16 @@
     Discrete profile dissolved inorganic carbon (DIC) and total alkalinity
     (TA) from CalCOFI Niskin bottle samples, quality-controlled using WOCE
     flagging. Values on a Niskin the bottle database also carries are
-    published once, on that bottle. Values on a sample that matches no
-    bottle cast are published too, wherever the source gives the sample a
-    depth, on the sample's own key: they are not linked to a bottle cast
-    (the source names none), and the date of most of them is month-precision
-    only (see questions calcofi_dic_01 and calcofi_dic_07).
+    published once, on that bottle. Most source dates are the 1st or the
+    20th of the month, standing in for the cruise, so a sample is linked to
+    the bottle cast of its cruise at its station where the date alone finds
+    none; the date shown stays the provider's. Values on a sample that
+    matches no bottle cast are published on the sample's own key (with no
+    depth where the source gives none) and are not linked to a bottle cast
+    (see questions calcofi_dic_01 and calcofi_dic_07). Times are the
+    provider's Time_UTC; where it is 0:00:00 (most rows) no time was
+    recorded and the row shows 00:00. Quality flags are WOCE bottle codes
+    (2 acceptable, 3 questionable, 4 bad, 9 not sampled).
   # source: caloos-sheet row 29, 2026-09-05. Full EML abstract (description
   # above stays the short card-level summary).
   abstract: >
@@ -25,7 +30,13 @@
     chemistry measurements. This dataset supports research on ocean
     acidification and changes in ocean carbonate chemistry, and is intended
     for researchers studying long-term carbon cycle trends in the California
-    Current.
+    Current. In the CalCOFI release, the quality flags are the WOCE bottle
+    codes (2 acceptable, 3 questionable, 4 bad, 9 sample not drawn). Times
+    are the provider's Time_UTC; where the source gives 0:00:00 (most rows)
+    no time was recorded and the release shows 00:00. Most dates are the 1st
+    or the 20th of the month, standing in for the cruise; such a sample is
+    linked to the bottle cast of its cruise at its station, and the date
+    shown stays the provider's.
   citation_main: "Keeling, C.D.; Lueker, T.J.; Emanuele, G.; Dickson, A.G.; Martz, T.R.; Wolfe, W.H.; Mau, A. (2025). Discrete profile dissolved inorganic carbon, total alkalinity, water temperature and salinity measurements for CalCOFI (NCEI Accession 0301029). NOAA NCEI. https://doi.org/10.25921/3w9f-jd72"
   # calcofi.org was rebuilt in Dec 2026 and this page is gone (404, 2026-12-08); the
   # Internet Archive copy of 2026-11-26 until the new site has a DIC page
