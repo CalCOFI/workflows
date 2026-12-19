@@ -383,16 +383,16 @@ transect or position changes; only the names and labels attached to them do.
   the family Procellariidae, Unidentified Gull and Tern the family Laridae, Unidentified Murrelet
   and Auklet the family Alcidae, Unidentified Dolphin the family Delphinidae, Unidentified Whale
   and Cetacean the infraorder Cetacea, and so on (37 codes onto 26 taxa). Aves keeps 184 animals
-  (Unidentified Bird and raptor) and is called "birds"; Mammalia keeps 210 and is called
+  (Unidentified Bird and raptor) and is called "birds"; Mammalia keeps 211 and is called
   "mammals". Rows naming one taxon twice on a transect fall from 592 pairs to 80.
 - **Common Dolphin (CODO) is the genus *Delphinus*,** as the provider's code list ("Delphinus sp.")
-  says, not the species *D. delphis*: 714 observations, 43,068 animals move from `worms:137094` to
+  says, not the species *D. delphis*: 929 observations, 65,180 animals move from `worms:137094` to
   `worms:137015`. Short-beaked Common Dolphin (SBCD) stays the species.
 - **Every species code the observations use is named.** 48 codes (land and shore birds, sharks,
   turtles, *Velella*, unidentified fish) had no taxon, so 759 observations of 2,251 animals had a
   NULL `taxon_key`. All are named now except CRAB, which records a crab pot (4 observations).
 - **Behaviour labels are read from the code, not the row number of the code list.** Code 3 is
-  Feeding (2,372 observations, 54,110 animals, unlabelled until now) and code 4 Following (3,726,
+  Feeding (2,524 observations, 64,172 animals, unlabelled until now) and code 4 Following (4,102,
   which read Feeding); codes 5, 6 and 7 are not in the provider's list and read "not defined by
   provider (code N)" until the Farallon Institute says (Q15). `obs_attribute.bin_value` now carries
   the code.
