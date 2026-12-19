@@ -48,6 +48,24 @@ test_that("local PST times convert to UTC (+8 h, no daylight saving)", {
   expect_false(pic_local_to_utc(as.Date("1998-07-24"), "2575")$time_known)
 })
 
+test_that("a start time that is not a time of day keeps the tow's date (audit finding 44)", {
+  # the two PIC CalCOFI tows whose START_TIME_pnt reads 3148 and 7015 lost their
+  # whole datetime, date included, through release v2026.12.09
+  x <- pic_local_to_utc(as.Date(c("2010-11-03", "1984-10-25")), c("3148", "7015"))
+  expect_equal(x$datetime_utc, utc(c("2010-11-03 08:00", "1984-10-25 08:00")))
+  expect_equal(x$time_known, c(FALSE, FALSE))
+  # a missing date is NA, even first in the vector (the full PIC table has some)
+  y <- pic_local_to_utc(as.Date(c(NA, "1998-01-10")), c("1530", "945"))
+  expect_equal(y$datetime_utc, utc(c(NA, "1998-01-10 17:45")))
+  expect_equal(y$time_known, c(FALSE, TRUE))
+})
+
+test_that("tow duration is end minus start, across midnight when the end reads earlier", {
+  expect_equal(pic_tow_duration_min(c("2206", "2341", "945", "0", NA,    "3148", ""),
+                                    c("2220", "0006", "1005", "15", "0100", "1358", "0100")),
+               c(14, 25, 20, 15, NA, NA, NA))
+})
+
 test_that("the preservative picks the net within a bongo tow", {
   m <- pic_match_nets(rbind(pic(), pic(pic_id = 2L, net_side = "P")), nets)
   expect_equal(m$net_key, c("n_bs", "n_bp"))

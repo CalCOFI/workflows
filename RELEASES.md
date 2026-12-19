@@ -49,6 +49,41 @@ dataset is `in_release: true` from this release.
 `sample_track`; fewer `farallon_bird-mammal` mammal rows after 2004. Cite the lab's Zenodo record
 when you use the sightings.
 
+## Fish eggs, CUFES and PIC net tows: what the ingest dropped is back, and PIC times are UTC
+
+Betty Huang's audit of the download zips (2026-12-16) found readings the providers give that the
+release left out, and one dataset whose local times were labelled UTC. Nothing already released
+changes value, except the PIC times.
+
+- **PIC zooplankton net tows (`sio_pic-zooplankton`): times are now UTC.** The collection records
+  Pacific Standard Time, and until now that local time was published as UTC. Every tow time moves
+  8 hours later (82,341 tows). Checked against the SWFSC tows of the same cruise and station:
+  49,284 of 53,685 PIC tows started 8 hours "before" them, in summer and winter alike, so the
+  clock is PST all year, never daylight time. Two tows whose start time is not a time of day
+  (3148, 7015) had lost their date as well; they, and the 85 tows with no start time, now keep
+  their date at local midnight (08:00 UTC). `sample.tow_type` now carries the net's SWFSC gear
+  code where the PIC net type names one (73,843 tows), and three new `sample_measurement` types
+  give each tow's `mesh_size` (81,255 tows), `wire_out` (14,990) and `tow_duration` (81,357).
+  Tows that matched another tow on every released column fall from 26,404 to 11,851; the rest
+  differ only by preservative, which is not released yet.
+- **CUFES fish eggs (`swfsc_cufes`): each sample's readings.** 720,522 new `sample_measurement`
+  rows, 16 types: start and stop sea-surface temperature, salinity, wind speed and direction, pump
+  speed, latitude and longitude, plus the minutes sampled and the volume pumped that eggs per m³
+  are computed from (`cufes_*`). The egg counts and eggs per m³ are unchanged.
+- **Fish eggs and larvae (`swfsc_ichthyo`): the station's own readings.** SWFSC's bottom depth
+  (`bottom_depth_station`, 29,346 stations) and bucket temperature (`bucket_temperature`, 26,704)
+  are new `sample_measurement` types on the site sample. They sit beside, not instead of, the
+  GEBCO `seafloor_depth_m` every sample carries; the two agree within 1 m at 1,000 of 29,267
+  stations (median difference 27 m). 231 bottom depths above 11,000 m, which read as line and
+  station numbers, are left out and asked about (Q35). Where several species codes share one
+  taxon (13 taxa), the new `obs_attribute` type `species_code` keeps each code's count on the
+  32,682 observations of those taxa (32,707 rows).
+
+**Consumers:** new `measurement_type`s in `sample_measurement` (`cufes_*`, `bottom_depth_station`,
+`bucket_temperature`, `mesh_size`, `wire_out`, `tow_duration`) and `obs_attribute`
+(`species_code`); a query that sums `obs_attribute.count` should filter on `measurement_type`.
+PIC `sample.datetime` is 8 hours later than in v2026.12.09.
+
 # v2026.12.09
 
 ## Bottle values: only observations feed anything derived, and every record is back with its record indicator

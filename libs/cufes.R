@@ -66,3 +66,61 @@ cufes_egg_concentration <- function(count, duration_min, pump_speed_mean, conc_o
   out[!(rep_len(conc_ok, length(out)) %in% TRUE)] <- NA_real_
   out
 }
+
+#' The per-sample readings of a CUFES sample, as sample_measurement types
+#'
+#' One row per type the ingest emits into `sample_measurement` (download audit
+#' 2026-12-16, finding 32): the start and stop temperature, salinity, wind, pump
+#' speed and position of each sample, verbatim from Cufes.csv, plus the minutes
+#' sampled and volume pumped that eggs per m3 is computed from. `source_column`
+#' names the column of the wrangled `cufes` table each comes from.
+#'
+#' @return a data.frame with `measurement_type`, `source_column`, `description`,
+#'   `units`, `valid_min`, `valid_max`
+cufes_sample_measurement_types <- function() {
+  per_end <- function(what, src, desc, units, vmin, vmax) {
+    data.frame(
+      measurement_type = paste0("cufes_", c("start", "stop"), "_", what),
+      source_column    = paste0(c("start", "stop"), "_", what),
+      description      = paste0(desc, " at the ", c("start", "stop"),
+                                " of the CUFES sample (Cufes.csv ", c("Start", "Stop"), src, ")"),
+      units = units, valid_min = vmin, valid_max = vmax, stringsAsFactors = FALSE)
+  }
+  rbind(
+    per_end("temperature",    "Temperature",   "Sea surface temperature of the pumped water", "degC",    -2,   40),
+    per_end("salinity",       "Salinity",      "Sea surface salinity of the pumped water",    "PSS-78",   0,   45),
+    per_end("wind_speed",     "WindSpeed",     "Wind speed",                                   "knots",    0,   NA),
+    per_end("wind_direction", "WindDirection", "Wind direction",                               "degrees",  0,  360),
+    per_end("pump_speed",     "PumpSpeed",     "CUFES pump speed",                             "m3/min",   0,   NA),
+    per_end("latitude",       "Latitude",      "Latitude (WGS84)",                             "decimal_degrees",  -90,  90),
+    per_end("longitude",      "Longitude",     "Longitude (WGS84)",                            "decimal_degrees", -180, 180),
+    data.frame(
+      measurement_type = c("cufes_minutes_sampled", "cufes_volume_pumped"),
+      source_column    = c("duration_min", "volume_pumped_m3"),
+      description      = c(
+        "Minutes the CUFES sample ran: Stop minus Start (Ed Weber, swfsc_cufes Q01)",
+        "Water pumped through the CUFES sample: minutes sampled times the mean of the start and stop pump speeds (Ed Weber, swfsc_cufes Q01/Q02)"),
+      units = c("min", "m3"), valid_min = c(0, 0), valid_max = c(NA, NA),
+      stringsAsFactors = FALSE))
+}
+
+#' The per-sample readings of CUFES samples, long, one row per present value
+#'
+#' @param d the wrangled `cufes` table (one row per sample, with `cufes_uuid`
+#'   and every `source_column` of [cufes_sample_measurement_types()])
+#' @return a data.frame with `cufes_uuid`, `measurement_type`,
+#'   `measurement_value`; an empty or non-finite cell is no row (never a zero)
+cufes_sample_measurements <- function(d) {
+  mt <- cufes_sample_measurement_types()
+  missing <- setdiff(mt$source_column, names(d))
+  if (length(missing))
+    stop("cufes table lacks column(s): ", paste(missing, collapse = ", "), call. = FALSE)
+  do.call(rbind, lapply(seq_len(nrow(mt)), function(i) {
+    v    <- as.numeric(d[[mt$source_column[i]]])
+    keep <- .cufes_ok(v)
+    data.frame(
+      cufes_uuid        = as.character(d$cufes_uuid[keep]),
+      measurement_type  = rep(mt$measurement_type[i], sum(keep)),
+      measurement_value = v[keep], stringsAsFactors = FALSE)
+  }))
+}

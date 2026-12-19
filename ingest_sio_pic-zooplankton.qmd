@@ -26,6 +26,7 @@ calcofi:
     color: "#1551fd"
   tables_owned:
     - {table: sample, shared: true, note: "core event dimension (tow grain; effort/position only)"}
+    - {table: sample_measurement, shared: true, note: "tow descriptors: mesh size, wire out, tow duration"}
   erd:
     color: "#bbe0f0"
 editor_options:
@@ -108,11 +109,15 @@ zoo_csv <- path_expand(glue(
   "{dir_data}/calcofi/zooplankton/SIOPIC_DB_PNTtable_allRecords_9Feb2026.csv"))
 stopifnot("zooplankton CSV not found" = file_exists(zoo_csv))
 
-sync_to_gcs(
-  local_dir  = path_dir(zoo_csv),
-  gcs_prefix = glue("archive/{provider}/{dataset}"),
-  bucket     = "calcofi-files-public",
-  exclude    = c(".DS_Store", "*.tmp", "*.gdoc"))
+# a local verification run sets CALCOFI_SKIP_GCS so nothing reaches a bucket
+publish_to_gcs <- Sys.getenv("CALCOFI_SKIP_GCS") == ""
+if (publish_to_gcs) {
+  sync_to_gcs(
+    local_dir  = path_dir(zoo_csv),
+    gcs_prefix = glue("archive/{provider}/{dataset}"),
+    bucket     = "calcofi-files-public",
+    exclude    = c(".DS_Store", "*.tmp", "*.gdoc"))
+} else cat("CALCOFI_SKIP_GCS set — source not archived (local verification run)\n")
 
 d_raw <- read_csv(zoo_csv, col_types = cols(.default = "c"))  # read all as text, cast below
 cat(glue("Read {format(nrow(d_raw), big.mark=',')} tows, {ncol(d_raw)} columns"), "\n")
@@ -121,8 +126,22 @@ cat(glue("Read {format(nrow(d_raw), big.mark=',')} tows, {ncol(d_raw)} columns")
 ## Clean, Type-Cast, and Filter to CalCOFI Cruises
 
 Canonical names from `metadata/field_dictionary.csv`. Datetimes are built from
-date (MM/DD/YYYY) + HHMM time (treated as given pending the timezone answer,
-Q03).
+date (MM/DD/YYYY) + HHMM time, which the PIC field guide
+(`SIOPIC_DB_PNTtable_fieldDetails_9Feb2026.xlsx`) gives as local Pacific
+**Standard** Time, and the release keeps UTC: `pic_local_to_utc()`
+(`libs/pic_net_match.R`, asserted by `tests/testthat/test-pic_net_match.R`) adds
+8 hours all year, with no daylight-saving switch. Until release v2026.12.09 the
+local time was published as UTC (download audit 2026-12-16, finding 42). The
+evidence is in the data: of 53,685 PIC tows with a SWFSC ichthyoplankton tow of
+the same cruise and station within 36 h in release v2026.12.09, 49,284 started a
+rounded 8 hours before the SWFSC tow (UTC), 25,201 of them in daylight-saving
+months and 24,083 outside them, so the clock is PST all year and never PDT; 2,910
+were 7 hours early, split the same way across the seasons (no daylight-saving
+signal), and 897 were 16 hours late (8 h, with a date one day off: the
+near-midnight date pairing Ed Weber described on 2026-12-19, left to the
+provider, Q12). A start time that is blank (85 tows) or not a time of day (2
+tows, `3148` and `7015`) is unknown: the tow keeps its date at local midnight
+(08:00 UTC) instead of losing it, and its time is asked about (Q11).
 
 The scope filter is the **program**, `Expedition_Type_pnt == "CalCOFI"`, not a
 CalCOFI-region bounding box. The flag is trustworthy: it agrees with `"CALCOFI"`
@@ -154,13 +173,8 @@ it. Dropping them removes false attributions, not just out-of-scope rows.
 ```{r}
 #| label: clean-filter
 
-hhmm_to_dt <- function(date, hhmm) {
-  t <- str_pad(na_if(str_trim(hhmm), ""), 4, pad = "0")
-  out <- suppressWarnings(as_datetime(paste0(
-    date, " ", substr(t, 1, 2), ":", substr(t, 3, 4), ":00")))
-  out[is.na(t) & !is.na(date)] <- as_datetime(as.character(date[is.na(t) & !is.na(date)]))
-  out
-}
+# PIC dates + HHMM are local Pacific Standard Time all year (UTC-8): finding 42
+source(here("libs/pic_net_match.R"))
 
 d_clean <- d_raw |>
   transmute(
@@ -174,16 +188,33 @@ d_clean <- d_raw |>
     latitude        = suppressWarnings(as.numeric(LAT_DECIMAL_pnt)),
     longitude       = suppressWarnings(as.numeric(LONG_DECIMAL_pnt)),
     date            = suppressWarnings(as.Date(SAMPLE_DATE_pnt, format = "%m/%d/%Y")),
-    datetime_start_utc = hhmm_to_dt(date, START_TIME_pnt),  # Q03: assumed UTC
-    datetime_end_utc   = hhmm_to_dt(date, END_TIME_pnt),
+    start_hhmm      = START_TIME_pnt,
+    end_hhmm        = END_TIME_pnt,
     depth_min_m     = suppressWarnings(as.numeric(DEPTH_MIN_pnt)),
     depth_max_m     = suppressWarnings(as.numeric(DEPTH_MAX_pnt)),
     max_wire_out_m  = suppressWarnings(as.numeric(MAX_MWO_pnt)),
     net_type        = NET_TYPE_pnt,
     mesh_size_mm    = suppressWarnings(as.numeric(MESH_SIZE_pnt)),
-    tow_type        = TOW_TYPE_pnt,
+    tow_type_src    = TOW_TYPE_pnt,
     fixative        = FIXATIVE_pnt,
     preservative    = PRESERVATIVE_pnt)
+
+# PST -> UTC (finding 42); an unknown start time keeps its date at local midnight
+# (finding 44: until v2026.12.09 a start time that is not a time of day dropped
+# the whole datetime, date and all). tow_duration_min is the tow's own END_TIME
+# minus START_TIME, the next day's when the end reads earlier than the start.
+tz_start <- pic_local_to_utc(d_clean$date, d_clean$start_hhmm)
+d_clean <- d_clean |>
+  mutate(
+    datetime_start_utc = tz_start$datetime_utc,
+    start_time_known   = tz_start$time_known,
+    tow_duration_min   = pic_tow_duration_min(start_hhmm, end_hhmm),
+    # the SWFSC gear code of the net, where the PIC net type names one exactly
+    # (`gear.csv`); the generic "Bongo" (49 tows) names no CalCOFI bongo size
+    tow_type = if_else(toupper(str_trim(net_type)) == "BONGO", NA_character_,
+                       pic_tow_type(net_type)),
+    tow_geometry = tow_type_src) |>
+  select(-tow_type_src)
 
 n_all <- nrow(d_clean)
 # scope filter: the CalCOFI program (Q02), not a region. the coordinate guard is
@@ -334,8 +365,17 @@ output: `release_database.qmd` concatenates the per-dataset shards rather than
 re-deriving the core from per-dataset tables, so there is exactly one projection
 to keep correct.
 
-This source carries tow effort and position only — **no measurements** — so it
-contributes `sample` and nothing else.
+This source carries tow effort and position only — **no observations** — so it
+contributes `sample`, and the tow's numeric descriptors as `sample_measurement`:
+`mesh_size` (mm), `wire_out` (m of wire out) and `tow_duration` (minutes from
+start to end time). `sample.tow_type` carries the SWFSC gear code of the net
+where the PIC net type names one exactly (`CB`, `C1`, `C2`, `CV`, `PV`, `MT`,
+`MB`; `metadata/gear.csv`). Until v2026.12.09 none of these reached the release,
+so tows of different nets at one station and time looked like duplicates
+(download audit 2026-12-16, finding 43). The text descriptors — the PIC net type
+as written, the tow geometry, fixative, preservative, expedition and ship name —
+have no column in the core tables and are not released yet (a dataset table, like
+`ichthyo_net`, is the decision this waits on).
 
 ```{r}
 #| label: emit_core
@@ -343,15 +383,102 @@ contributes `sample` and nothing else.
 ds_key <- "sio_pic-zooplankton"
 
 # This projection lives here, in the notebook that owns the dataset, not in a
-# switch(dataset_key, ...) arm inside calcofi4db. The reusable SHAPE stays in the
-# package (sample_arm_self), so this is a declaration.
-append_sample(con, sample_arm_self(
-  ds_key, "zooplankton_tow", "tow_id", "tow",
-  site_expr = "site_key", ord_expr = "CAST(order_occ AS INTEGER)",
-  depth_min = "depth_min_m", depth_max = "depth_max_m"))
+# switch(dataset_key, ...) arm inside calcofi4db. Written out (rather than
+# sample_arm_self()) because the tow carries its gear code in tow_type.
+append_sample(con, glue("
+  SELECT {ns_key(ds_key, 'tow', 'z.tow_id')} AS sample_key, 'tow' AS sample_type,
+         NULL::VARCHAR AS parent_sample_key, {ns_key(ds_key, 'tow', 'z.tow_id')} AS root_sample_key,
+         '{ds_key}' AS dataset_key, z.grid_key, z.site_key, z.cruise_key,
+         CAST(z.order_occ AS INTEGER) AS order_occ, z.latitude, z.longitude,
+         CAST(z.datetime_start_utc AS TIMESTAMP) AS datetime,
+         z.depth_min_m, z.depth_max_m, z.tow_type
+  FROM zooplankton_tow z"))
 
-core <- list(sample = dbGetQuery(con, "SELECT COUNT(*) FROM sample")[[1]])
-cat(glue("core projection — sample={core$sample %||% 0}"), "\n")
+# the tow's numeric descriptors (finding 43), verbatim, one row per present value
+meas_type_csv <- here("metadata/measurement_type.csv")
+d_meas_type <- register_measurement_types(tibble(
+  measurement_type = c("mesh_size", "wire_out", "tow_duration"),
+  description      = c(
+    "Mesh size of the net that took the sample",
+    "Maximum length of wire paid out for the net tow",
+    "Minutes from the start to the end of the net tow"),
+  units            = c("mm", "m", "min"),
+  valid_min        = c(0, 0, 0),
+  derivation       = c(
+    "SIO PIC PNT table MESH_SIZE_pnt, verbatim.",
+    "SIO PIC PNT table MAX_MWO_pnt, verbatim.",
+    "SIO PIC PNT table END_TIME_pnt minus START_TIME_pnt (both HHMM local time), plus 24 h when the end reads earlier than the start (libs/pic_net_match.R pic_tow_duration_min())."),
+  is_canonical     = TRUE,
+  `_source_column` = c("MESH_SIZE_pnt", "MAX_MWO_pnt", "START_TIME_pnt; END_TIME_pnt"),
+  `_source_table`  = "SIOPIC_DB_PNTtable",
+  `_source_datasets` = ds_key,
+  grain            = "sample",
+  category         = "Zooplankton"), meas_type_csv)
+append_sample_measurement(con, glue("
+  SELECT {ns_key(ds_key, 'tow', 'tow_id')}, '{ds_key}', mt, mv, NULL::VARCHAR
+  FROM (
+    SELECT tow_id, 'mesh_size' mt, mesh_size_mm mv FROM zooplankton_tow UNION ALL
+    SELECT tow_id, 'wire_out', max_wire_out_m FROM zooplankton_tow UNION ALL
+    SELECT tow_id, 'tow_duration', tow_duration_min FROM zooplankton_tow)
+  WHERE mv IS NOT NULL AND NOT isnan(mv)"))
+
+core <- list(
+  sample             = dbGetQuery(con, "SELECT COUNT(*) FROM sample")[[1]],
+  sample_measurement = dbGetQuery(con, "SELECT COUNT(*) FROM sample_measurement")[[1]])
+cat(glue("core projection — sample={core$sample %||% 0} ",
+         "sample_measurement={core$sample_measurement %||% 0}"), "\n")
+
+# regressions (findings 42-44): times are UTC from PST (+8 h), no tow loses its
+# date, gear and descriptors reach the release, and the descriptors are in bounds
+d_tz <- dbGetQuery(con, "
+  SELECT COUNT(*) FILTER (WHERE s.datetime IS NULL) AS n_no_datetime,
+         COUNT(*) FILTER (WHERE z.start_time_known AND
+           date_diff('minute', CAST(z.date AS TIMESTAMP), s.datetime) <>
+           8 * 60 + CAST(substr(lpad(trim(z.start_hhmm), 4, '0'), 1, 2) AS INTEGER) * 60 +
+                    CAST(substr(lpad(trim(z.start_hhmm), 4, '0'), 3, 2) AS INTEGER)) AS n_not_pst_plus8,
+         COUNT(*) FILTER (WHERE z.tow_type IS NOT NULL) AS n_tow_type,
+         COUNT(*) FILTER (WHERE NOT z.start_time_known) AS n_time_unknown
+  FROM zooplankton_tow z
+  JOIN sample s ON s.sample_key = 'sio_pic-zooplankton:tow:' || CAST(z.tow_id AS VARCHAR)")
+d_pic_sm <- dbGetQuery(con, "SELECT measurement_type, COUNT(*) n, MIN(measurement_value) v_min,
+                               MEDIAN(measurement_value) v_med, MAX(measurement_value) v_max
+                             FROM sample_measurement GROUP BY 1 ORDER BY 1")
+b_pic <- check_measurement_bounds(con, "sample_measurement", mt = d_meas_type, dataset_key = ds_key)
+stopifnot(
+  "every PIC tow keeps its date (finding 44: a bad start time used to drop it)" = d_tz$n_no_datetime == 0,
+  "every known PIC start time is its PST clock time + 8 h in UTC (finding 42)" = d_tz$n_not_pst_plus8 == 0,
+  "the gear code reaches sample.tow_type (finding 43)" =
+    dbGetQuery(con, "SELECT COUNT(tow_type) FROM sample")[[1]] == d_tz$n_tow_type && d_tz$n_tow_type > 0,
+  "every tow_type is a gear.csv code" =
+    all(dbGetQuery(con, "SELECT DISTINCT tow_type FROM sample WHERE tow_type IS NOT NULL")$tow_type %in%
+          read_csv(here("metadata/gear.csv"), show_col_types = FALSE)$tow_type),
+  "mesh_size, wire_out and tow_duration reach sample_measurement (finding 43)" =
+    setequal(d_pic_sm$measurement_type, c("mesh_size", "wire_out", "tow_duration")),
+  "PIC descriptors are declared and in bounds" = all(b_pic$status == "ok"))
+bounds_datatable(b_pic)
+d_pic_sm |> datatable(caption = "sample_measurement: PIC tow descriptors")
+cat(glue("times: PST -> UTC (+8 h) on all known start times; ",
+         "{d_tz$n_time_unknown} tows with no usable start time keep their date at local midnight; ",
+         "tow_type (SWFSC gear code) on {format(d_tz$n_tow_type, big.mark = ',')} tows"), "\n")
+
+# rows that still look alike once gear, mesh, wire out and duration are released:
+# what only the unreleased text descriptors (preservative, fixative) tell apart
+n_alike <- dbGetQuery(con, "
+  WITH w AS (
+    SELECT s.sample_key, s.cruise_key, s.site_key, s.latitude, s.longitude, s.datetime,
+           s.depth_min_m, s.depth_max_m, s.tow_type,
+           MAX(m.measurement_value) FILTER (WHERE m.measurement_type = 'mesh_size')    AS mesh,
+           MAX(m.measurement_value) FILTER (WHERE m.measurement_type = 'wire_out')     AS wire,
+           MAX(m.measurement_value) FILTER (WHERE m.measurement_type = 'tow_duration') AS dur
+    FROM sample s LEFT JOIN sample_measurement m USING (sample_key) GROUP BY ALL)
+  SELECT
+    (SELECT SUM(n) FROM (SELECT COUNT(*) n FROM w GROUP BY cruise_key, site_key, latitude, longitude,
+       datetime, depth_min_m, depth_max_m HAVING COUNT(*) > 1)) AS n_alike_before,
+    (SELECT SUM(n) FROM (SELECT COUNT(*) n FROM w GROUP BY cruise_key, site_key, latitude, longitude,
+       datetime, depth_min_m, depth_max_m, tow_type, mesh, wire, dur HAVING COUNT(*) > 1)) AS n_alike_after")
+cat(glue("tows identical on every released column: {format(n_alike$n_alike_before, big.mark = ',')} ",
+         "on position, time and depth alone; {format(n_alike$n_alike_after, big.mark = ',')} once ",
+         "gear, mesh, wire out and duration are released"), "\n")
 
 # one sample row per source tow, and the cross-dataset columns must survive the
 # projection (site_key/order_occ are how `site` is rebuilt from the core).
@@ -363,6 +490,9 @@ n_ord  <- dbGetQuery(con, "SELECT COUNT(*) FROM sample WHERE order_occ IS NOT NU
 stopifnot(
   "sample must be one row per source tow"          = core$sample == n_tow,
   "sio_pic-zooplankton contributes sample rows"        = core$sample > 0,
+  "every sample_measurement.sample_key resolves in sample" =
+    dbGetQuery(con, "SELECT COUNT(*) FROM sample_measurement m LEFT JOIN sample s USING (sample_key)
+                     WHERE s.sample_key IS NULL")[[1]] == 0,
   "sio_pic-zooplankton has no measurements to project" = !"obs" %in% dbListTables(con),
   "sample must carry site_key for most tows"       = n_site > 0,
   "sample must carry order_occ where the source has it" = n_ord > 0)
@@ -413,7 +543,9 @@ metadata_path <- build_metadata_json(
 ```{r}
 #| label: upload-gcs
 
-sync_to_gcs(local_dir = dir_stage, sidecar_dir = dir_parquet, gcs_prefix = glue("ingest/{dir_label}"), bucket = "calcofi-db")
+if (publish_to_gcs) {
+  sync_to_gcs(local_dir = dir_stage, sidecar_dir = dir_parquet, gcs_prefix = glue("ingest/{dir_label}"), bucket = "calcofi-db")
+} else cat("CALCOFI_SKIP_GCS set — skipping the upload (local verification run)\n")
 ```
 
 ## Questions for Data Providers

@@ -64,10 +64,32 @@ pic_local_to_utc <- function(date, hhmm) {
   t     <- ifelse(is.na(t), NA, formatC(as.integer(t), width = 4, flag = "0"))
   ok    <- !is.na(t) & grepl("^[0-2][0-9][0-5][0-9]$", t) & as.integer(substr(t, 1, 2)) < 24
   hm    <- ifelse(ok, paste0(substr(t, 1, 2), ":", substr(t, 3, 4)), "00:00")
-  local <- as.POSIXct(paste(format(as.Date(date)), hm), tz = "Etc/GMT+8")
+  # an explicit format: a missing date ("NA 00:00") must give NA, not stop the
+  # guess as.POSIXct() makes from the first element
+  local <- as.POSIXct(paste(format(as.Date(date)), hm), format = "%Y-%m-%d %H:%M", tz = "Etc/GMT+8")
   data.frame(
     datetime_utc = as.POSIXct(format(local, tz = "UTC"), tz = "UTC"),
     time_known   = ok & !is.na(date))
+}
+
+#' Minutes from a PIC tow's start time to its end time
+#'
+#' Both are HHMM local clock times of one sampling date; an end that reads
+#' earlier than the start is the next day's (a tow across midnight, e.g. 2341 to
+#' 0006 is 25 minutes). NA unless both are valid times of day.
+#'
+#' @param start_hhmm,end_hhmm character `HHMM` (3-digit `HMM` is padded)
+#' @return numeric minutes, in [0, 1440)
+pic_tow_duration_min <- function(start_hhmm, end_hhmm) {
+  mins <- function(x) {
+    t  <- trimws(as.character(x))
+    t[t == ""] <- NA
+    t  <- ifelse(is.na(t) | !grepl("^[0-9]{1,4}$", t), NA, formatC(suppressWarnings(as.integer(t)), width = 4, flag = "0"))
+    ok <- !is.na(t) & grepl("^[0-2][0-9][0-5][0-9]$", t) & suppressWarnings(as.integer(substr(t, 1, 2))) < 24
+    ifelse(ok, as.integer(substr(t, 1, 2)) * 60 + as.integer(substr(t, 3, 4)), NA_real_)
+  }
+  d <- mins(end_hhmm) - mins(start_hhmm)
+  ifelse(!is.na(d) & d < 0, d + 1440, d)
 }
 
 .km_between <- function(lat1, lon1, lat2, lon2) {
