@@ -1,11 +1,16 @@
 # descriptive metadata for calcofi_bottle -- provider-editable (Google Sheet tab `metadata`, scripts/sync_dataset_meta_sheets.R); the structural keys stay in ingest_calcofi_bottle.qmd
   visibility: public
+  # the opening reworded 2026-12-19 for the dataset's new name (2026-12-17 call) and
+  # CalCOFI.github.io #69: bottles from 1949; from 1993, when CTDs came in, the 4-second
+  # averaged sensor values at each bottle
   description: >
-    Hydrographic bottle data including temperature, salinity, oxygen,
-    nutrients, pigments, and C14 from CalCOFI cruises. The provider publishes
-    it as two linked files: Cast, one row per hydrographic cast (the rosette
-    the bottles came up on: date, position, weather, bottom depth), and
-    Bottle, one row per bottle depth. That cast is not the CTD Cast Files
+    Water samples from Niskin bottles on CalCOFI cruises since 1949:
+    temperature, salinity, oxygen, nutrients, pigments, and C14. From 1993,
+    when CTDs came into use, each bottle also carries the CTD's sensor values
+    averaged over the 4 seconds surrounding the bottle's closure. The provider
+    publishes it as two linked files: Cast, one row per hydrographic cast (the
+    rosette the bottles came up on: date, position, weather, bottom depth), and
+    Bottle, one row per bottle depth. That cast is not the oceanographic sensor
     dataset (calcofi_ctd-cast), although both come from the same station visit.
   citation_main: "Scripps Institution of Oceanography, UC San Diego, 2026. CalCOFI Hydrographic CTD Bottle Data. https://calcofi.org/data/oceanographic-data/bottle-database/"   # as the provider gives it (Betty Huang, 2026-11-20)
   link_calcofi_org: https://calcofi.org/data/oceanographic-data/bottle-database/
@@ -61,8 +66,10 @@
   # display words (datasets.json `display`, calcofi4db >= 4.42.0). Moved 2026-11-24 from the site's
   # _data/dataset_extras.yml, where Betty Huang drafted them 2026-11-18..21 from this dataset's own
   # description and the CalOOS CalCOFI list; a provider may correct any of them in the Sheet.
-  description_short: "Water-sample measurements from CalCOFI cruises since 1949 — temperature, salinity, oxygen, chlorophyll, nutrients and 14C primary productivity, each with a quality code."
-  notes_md: "The provider publishes two linked files: casts (one row per hydrographic cast: date, position, weather and bottom depth) and bottles (one row per bottle depth). These casts are not the CTD Cast Files dataset, although both come from the same station visit."
+  description_short: "Water-sample measurements from CalCOFI cruises since 1949 — temperature, salinity, oxygen, chlorophyll, nutrients and 14C primary productivity, each with a quality code — and, from 1993, the CTD's sensor values averaged over the 4 seconds around each bottle's closure."
+  # the last three sentences answer Betty Huang's download audit (2026-12-16, findings 28 and 29);
+  # the counts are of the 2023 file (194903-202105), measured 2026-12-19
+  notes_md: "The provider publishes two linked files: casts (one row per hydrographic cast: date, position, weather and bottom depth) and bottles (one row per bottle depth). These casts are not the oceanographic sensor dataset (calcofi_ctd-cast), although both come from the same station visit. What is left out of the observations, and why: each bottle record carries a record indicator (RecInd), and only observations (RecInd 3, a bottle measured; 5, a value from the CTD at that depth; or no code) are rows in obs. Of the 895,354 bottle records in the 2023 file, 339,200 are not observations and have no row of their own in obs: 334,996 were interpolated to a standard depth (RecInd 7), 4,202 are extra bottles, usually at a duplicate depth (RecInd 6), and 2 are marked not to be used (RecInd 4). An extra bottle on the same cast within 1 m of an observed one is averaged into that bottle's value when the two agree (within the 90th percentile of such differences for that variable, and neither flagged); obs_attribute marks each averaged value. Every record, with its RecInd and its original value, is in the supplemental table obs_bottle_full. Where a provider's answer replaced a quality code, the original code is kept in obs_attribute (qual_before_override). 324 casts of 1949-1967 have a date but no time in the source; they read 00:00 here, as do 134 casts the source records at 00:00."
   collection: "10-liter Niskin bottles on a 24-place CTD-Rosette"
   analysis: "Laboratory analyses of water samples"
   analysis_org: "CalCOFI"
