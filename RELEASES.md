@@ -278,6 +278,26 @@ and 2026-12-10; the others answer Betty Huang's download audit of 2026-12-16.
 To get the source's own values, read `obs_bottle_full`. New `measurement_type` keys:
 `chl_integrated_bottle` and `c14_integrated`. `obs_attribute` gains `calcofi_bottle` rows.
 
+## The bottle and CTD datasets are renamed: oceanographic bottle and oceanographic sensor
+
+Renamed on the 2026-12-17 call by Erin Satterthwaite and Rasmus Swalethorp (calcofi.io feedback
+CalCOFI.github.io #68-#70). Only the display names change; every `dataset_key`, table and URL is
+the same.
+
+- `calcofi_bottle`: "CalCOFI Bottle Database" (short "Hydrographic Bottle") becomes **Oceanographic
+  bottle dataset (bottle and associated 4 second averaged sensor data)** (short "Oceanographic
+  Bottle"). Its description now says what it holds: bottles from 1949 and, from 1993, when CTDs came
+  in, the CTD's sensor values averaged over the 4 seconds surrounding each bottle's closure.
+- `calcofi_ctd-cast`: "CalCOFI CTD Cast Files" (short "CTD Cast Files") becomes **Oceanographic sensor
+  dataset (1m averaged bins)** (short "Oceanographic Sensor").
+- The two datasets computed from them follow: `calcofi_bottle-derived` is "Oceanographic bottle
+  dataset: derived products" (short "Oceanographic Bottle Derived") and `calcofi_ctd-derived`
+  "Oceanographic sensor dataset: derived products" (short "Oceanographic Sensor Derived"), with their
+  descriptions and citations naming their source by its new name.
+
+**Consumers:** `dataset.dataset_name` / `dataset_name_short` and `datasets.json` carry the new names,
+so calcofi.io, the Explorer and the apps show them from this release; a script matching a dataset by
+its old name should match `dataset_key` instead.
 ## Every download zip is a Frictionless Data Package, with the dataset's methods
 
 Each dataset's download zips (CSV, Excel, Parquet) now carry `datapackage.json`, a Frictionless
