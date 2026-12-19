@@ -2179,6 +2179,113 @@ append_sample_measurement(con, glue("
     SELECT net_uuid, 'total_plankton_biomass', totalplankton FROM net)
   WHERE mv IS NOT NULL"))
 
+# ---- download audit 2026-12-16 (findings 39-41) ----
+# The station's own readings, which the projection used to drop, on the SITE
+# sample: Station.BottomDepth (the provider's sounding, beside -- never instead
+# of -- the GEBCO `seafloor_depth_m` the release stamps on every sample: "Depth
+# is a coordinate") and Station.BucketTemp. Verbatim. A BottomDepth deeper than
+# the deepest ocean (11,000 m, the bound bottom_depth_m already carries) is not
+# a depth -- 228 of them in the 2026-12-19 export read as a line and station (83064 = line 83.3 station 64)
+# -- so it is left out, written to data/flagged/bottom_depth_not_a_depth.csv and
+# asked as swfsc_ichthyo_35, never clipped or guessed.
+meas_type_csv <- here("metadata/measurement_type.csv")
+d_meas_type <- register_measurement_types(tibble(
+  measurement_type = c("bottom_depth_station", "bucket_temperature"),
+  description      = c(
+    "Bottom (sea floor) depth the provider recorded at the station occupation (SWFSC Station.BottomDepth); the release's seafloor_depth_m is GEBCO's, stamped separately",
+    "Sea surface temperature of a bucket sample taken at the station occupation (SWFSC Station.BucketTemp)"),
+  units            = c("m", "degC"),
+  valid_min        = c(0, -2),
+  valid_max        = c(11000, 40),
+  derivation       = c(
+    "Station.BottomDepth of the SWFSC export, verbatim; values above 11,000 m (deeper than any ocean) are left out and flagged (swfsc_ichthyo_35). Bound as bottom_depth_m.",
+    "Station.BucketTemp of the SWFSC export, verbatim. Bound as temperature."),
+  is_canonical     = TRUE,
+  `_source_column` = c("BottomDepth", "BucketTemp"),
+  `_source_table`  = "Station",
+  `_source_datasets` = ds_key,
+  grain            = "sample",
+  category         = c("Physical Oceanography", "Physical Oceanography")), meas_type_csv)
+
+d_bd_bad <- dbGetQuery(con, "
+  SELECT s.site_uuid, s.cruise_key, s.site_key, s.latitude, s.longitude, s.bottom_depth
+  FROM site s WHERE s.bottom_depth > 11000 ORDER BY s.cruise_key, s.site_key")
+write_csv(d_bd_bad, here("data/flagged/bottom_depth_not_a_depth.csv"), na = "")
+append_sample_measurement(con, glue("
+  SELECT {ns_key(ds_key, 'site', 'site_uuid')}, '{ds_key}', mt, mv, NULL::VARCHAR
+  FROM (
+    SELECT site_uuid, 'bottom_depth_station' mt, CAST(bottom_depth AS DOUBLE) mv FROM site
+     WHERE bottom_depth <= 11000 UNION ALL
+    SELECT site_uuid, 'bucket_temperature', CAST(bucket_temp AS DOUBLE) FROM site)
+  WHERE mv IS NOT NULL AND NOT isnan(mv)"))
+
+# obs_attribute `species_code`: where codes share one AphiaID their counts are
+# summed into one obs row (above), which hides the provider's own code. For every
+# taxon_key that more than one code keys, each (net, taxon_key, life_stage) gets
+# one row per SWFSC code it summed: bin_value = SppCode, bin_label = SWFSC's
+# verbatim name, count = that code's tally. The code stays recoverable per net;
+# obs is untouched (finding 41).
+invisible(dbExecute(con, glue("
+  CREATE OR REPLACE TEMP TABLE shared_key AS
+  SELECT taxon_key FROM dataset_taxon WHERE dataset_key = '{ds_key}' AND taxon_key IS NOT NULL
+  GROUP BY 1 HAVING COUNT(DISTINCT ds_taxa_code) > 1")))
+d_meas_type <- register_measurement_types(tibble(
+  measurement_type = "species_code",
+  description      = "The provider's own species code counted under this row's taxon_key, where several codes share one taxon_key (bin_value = the code, bin_label = the provider's name for it, count = its tally)",
+  derivation       = "swfsc_ichthyo: Eggs/Larvae/Inverts SppCode, for the taxon_keys that more than one SppCode resolves to (codes sharing an AphiaID are summed in obs).",
+  is_canonical     = TRUE,
+  `_source_column` = "SppCode",
+  `_source_table`  = "ichthyo",
+  `_source_datasets` = ds_key,
+  grain            = "attribute",
+  category         = "Fish Eggs & Larvae"), meas_type_csv)
+append_obs_attribute(con, glue("
+  SELECT '{ds_key}', {ns_key(ds_key, 'net', 'i.net_uuid')},
+         dt.taxon_key, i.life_stage, 'species_code',
+         CAST(i.species_id AS DOUBLE), dt.ds_scientific_name,
+         CAST(SUM(i.tally) AS INTEGER), NULL::VARCHAR
+  FROM ichthyo i
+  JOIN net n USING (net_uuid) JOIN tow t USING (tow_uuid) JOIN site s USING (site_uuid)
+  JOIN dataset_taxon dt ON dt.dataset_key = '{ds_key}'
+                       AND dt.ds_taxa_code = CAST(i.species_id AS VARCHAR)
+  WHERE i.measurement_type IS NULL AND dt.taxon_key IN (SELECT taxon_key FROM shared_key)
+  GROUP BY i.net_uuid, dt.taxon_key, i.life_stage, i.species_id, dt.ds_scientific_name"))
+
+# regressions (findings 39-41): each reading reaches sample_measurement exactly
+# once per site that has it; the per-code rows add back up to their obs row
+d_site_sm <- dbGetQuery(con, glue("
+  SELECT measurement_type, COUNT(*) AS n, MIN(measurement_value) AS v_min, MAX(measurement_value) AS v_max
+  FROM sample_measurement WHERE sample_key LIKE '{ds_key}:site:%' GROUP BY 1 ORDER BY 1"))
+n_bd_src <- dbGetQuery(con, "SELECT COUNT(bottom_depth) FROM site")[[1]]
+n_bt_src <- dbGetQuery(con, "SELECT COUNT(bucket_temp) FROM site")[[1]]
+d_code_sum <- dbGetQuery(con, "
+  SELECT COUNT(*) AS n_obs,
+         COUNT(*) FILTER (WHERE o.measurement_value IS DISTINCT FROM a.n) AS n_mismatch
+  FROM obs o
+  JOIN (SELECT sample_key, taxon_key, life_stage, SUM(count) AS n FROM obs_attribute
+        WHERE measurement_type = 'species_code' GROUP BY ALL) a
+    USING (sample_key, taxon_key, life_stage)")
+n_shared_obs <- dbGetQuery(con, "
+  SELECT COUNT(*) FROM obs WHERE taxon_key IN (SELECT taxon_key FROM shared_key)")[[1]]
+stopifnot(
+  "every provider BottomDepth that is a depth reaches sample_measurement (finding 39)" =
+    d_site_sm$n[d_site_sm$measurement_type == "bottom_depth_station"] == n_bd_src - nrow(d_bd_bad),
+  "every provider BucketTemp reaches sample_measurement (finding 40)" =
+    d_site_sm$n[d_site_sm$measurement_type == "bucket_temperature"] == n_bt_src,
+  "every obs row of a shared taxon_key has its per-code rows, and they sum to it (finding 41)" =
+    d_code_sum$n_obs == n_shared_obs && d_code_sum$n_mismatch == 0,
+  "the site readings are declared and in bounds" =
+    all(check_measurement_bounds(con, "sample_measurement", mt = d_meas_type, dataset_key = ds_key) |>
+          filter(measurement_type %in% c("bottom_depth_station", "bucket_temperature")) |>
+          pull(status) == "ok"))
+cat(glue(
+  "site readings: bottom_depth_station {format(n_bd_src - nrow(d_bd_bad), big.mark = ',')} ",
+  "of {format(n_bd_src, big.mark = ',')} BottomDepth ({nrow(d_bd_bad)} above 11,000 m flagged); ",
+  "bucket_temperature {format(n_bt_src, big.mark = ',')}\n",
+  "species_code: {dbGetQuery(con, 'SELECT COUNT(*) FROM shared_key')[[1]]} taxon_keys shared by several codes; ",
+  "{format(n_shared_obs, big.mark = ',')} obs rows carry their per-code tallies in obs_attribute\n"))
+d_site_sm |> datatable(caption = "Station readings on the site sample (sample_measurement)")
+
 core <- list(
   sample             = dbGetQuery(con, "SELECT COUNT(*) FROM sample")[[1]],
   obs                = dbGetQuery(con, "SELECT COUNT(*) FROM obs")[[1]],
@@ -2220,8 +2327,8 @@ stopifnot(
   "obs must carry no size/stage rows" =
     dbGetQuery(con, "SELECT COUNT(*) FROM obs
                      WHERE measurement_type <> 'abundance'")[[1]] == 0,
-  "obs_attribute must hold exactly body_length + stage" =
-    setequal(d_attr$measurement_type, c("body_length", "stage")),
+  "obs_attribute must hold exactly body_length + stage + species_code" =
+    setequal(d_attr$measurement_type, c("body_length", "stage", "species_code")),
   "the net -> tow -> site chain must resolve" =
     dbGetQuery(con, "SELECT COUNT(*) FROM sample c
                      LEFT JOIN sample p ON c.parent_sample_key = p.sample_key

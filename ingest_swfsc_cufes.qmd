@@ -29,6 +29,7 @@ calcofi:
   tables_owned:
     - {table: sample, shared: true, note: "core event dimension (underway grain)"}
     - {table: obs, shared: true, note: "core occurrence headline (bio, egg counts and eggs/m3 by species)"}
+    - {table: sample_measurement, shared: true, note: "per-sample readings: start/stop temperature, salinity, wind, pump speed, position; minutes sampled, volume pumped"}
     - {table: taxon, shared: true, note: "shared taxa reference"}
     - {table: dataset_taxon, shared: true, note: "egg-type -> taxon_key crosswalk"}
     - {table: measurement_type, shared: true}
@@ -370,6 +371,27 @@ d_meas_type <- register_measurement_types(
     category         = "Fish Eggs & Larvae",
     units_nerc_p06   = "http://vocab.nerc.ac.uk/collection/P06/current/UPMM/"),
   meas_type_csv)
+
+# the per-sample readings of Cufes.csv, verbatim, as effort rows in
+# sample_measurement (download audit 2026-12-16, finding 32: the release carried
+# the egg counts only, so eggs per m3 could not be rechecked). Each bound reuses
+# the one the registry already agreed for the same quantity under its other name
+# (temperature -2..40, salinity 0..45, wind_dir_deg 0..360, latitude/longitude);
+# a speed, a duration or a volume is only declared non-negative: there is no
+# ceiling to declare without inventing one.
+d_cufes_mt <- cufes_sample_measurement_types()
+d_meas_type <- register_measurement_types(
+  d_cufes_mt |>
+    select(measurement_type, description, units, valid_min, valid_max) |>
+    mutate(
+      derivation       = "Cufes.csv (SWFSC export), verbatim; minutes sampled and volume pumped as in egg_concentration (Ed Weber, Q01/Q02).",
+      is_canonical     = TRUE,
+      `_source_column` = d_cufes_mt$source_column,
+      `_source_table`  = "cufes",
+      `_source_datasets` = ds_key,
+      grain            = "sample",
+      category         = "Fish Eggs & Larvae"),
+  meas_type_csv)
 dbWriteTable(con, "measurement_type", as.data.frame(d_meas_type), overwrite = TRUE)
 ```
 
@@ -453,13 +475,47 @@ append_obs(con, glue("
                             AND mx.raw_measurement_type = m.measurement_type
                             AND mx.target = 'obs'"))
 
+# sample_measurement: the per-sample readings Cufes.csv carries beside the eggs --
+# start and stop temperature, salinity, wind, pump speed and position, and the
+# minutes sampled and volume pumped behind eggs per m3 (download audit
+# 2026-12-16, finding 32; libs/cufes.R). Verbatim, one row per present value.
+d_cufes_sm <- cufes_sample_measurements(d)
+dbWriteTable(con, "cufes_sample_measurement", d_cufes_sm, overwrite = TRUE)
+append_sample_measurement(con, glue("
+  SELECT {ns_key(ds_key, 'underway', 'CAST(m.cufes_uuid AS UUID)')}, '{ds_key}',
+         m.measurement_type, m.measurement_value, NULL::VARCHAR
+  FROM cufes_sample_measurement m"))
+invisible(dbExecute(con, "DROP TABLE cufes_sample_measurement"))
+
+# regression (finding 32): every reading present in the source reaches
+# sample_measurement, per type, and every row names a released sample
+d_sm_chk <- dbGetQuery(con, glue("
+  SELECT measurement_type, COUNT(*) AS n FROM sample_measurement
+  WHERE dataset_key = '{ds_key}' GROUP BY 1"))
+n_src <- vapply(cufes_sample_measurement_types()$source_column,
+                \(cl) sum(ok(d[[cl]])), integer(1))
+names(n_src) <- cufes_sample_measurement_types()$measurement_type
+stopifnot(
+  "every CUFES per-sample reading in Cufes.csv must reach sample_measurement (audit finding 32)" =
+    setequal(d_sm_chk$measurement_type, names(n_src)) &&
+    all(d_sm_chk$n == n_src[d_sm_chk$measurement_type]),
+  "every sample has its minutes sampled and stop pump speed" =
+    n_src[["cufes_minutes_sampled"]] == nrow(d) && n_src[["cufes_stop_pump_speed"]] == nrow(d),
+  "every sample_measurement.sample_key must resolve in sample" =
+    dbGetQuery(con, "SELECT COUNT(*) FROM sample_measurement m LEFT JOIN sample s USING (sample_key)
+                     WHERE s.sample_key IS NULL")[[1]] == 0)
+d_sm_chk |> arrange(measurement_type) |>
+  datatable(caption = "sample_measurement: CUFES per-sample readings (rows per type)")
+
 core <- list(
-  sample        = dbGetQuery(con, "SELECT COUNT(*) FROM sample")[[1]],
-  obs           = dbGetQuery(con, "SELECT COUNT(*) FROM obs")[[1]],
-  taxon         = n_taxon,
-  dataset_taxon = n_ds_taxon)
+  sample             = dbGetQuery(con, "SELECT COUNT(*) FROM sample")[[1]],
+  obs                = dbGetQuery(con, "SELECT COUNT(*) FROM obs")[[1]],
+  sample_measurement = dbGetQuery(con, "SELECT COUNT(*) FROM sample_measurement")[[1]],
+  taxon              = n_taxon,
+  dataset_taxon      = n_ds_taxon)
 cat(glue(
   "core projection — sample={core$sample %||% 0} obs={core$obs %||% 0} ",
+  "sample_measurement={core$sample_measurement %||% 0} ",
   "taxon={core$taxon %||% 0} dataset_taxon={core$dataset_taxon %||% 0}\n"))
 
 # every measurement whose raw type is registered must reach obs with a real
@@ -492,15 +548,18 @@ cat(glue("obs parity: {format(n_obs, big.mark = ',')} rows, all taxon-resolved")
 
 Every emitted type must be declared: `abundance` and `egg_concentration` both carry
 `valid_min = 0` (Q03 for the count, the registration above for the
-concentration). A finding here stops the render.
+concentration), and each per-sample reading in `sample_measurement` the bound
+registered with it above. A finding here stops the render.
 
 ```{r}
 #| label: bounds-check
 
-bounds <- check_measurement_bounds(con, "obs", mt = d_meas_type, dataset_key = ds_key)
+bounds <- bind_rows(
+  check_measurement_bounds(con, "obs",                mt = d_meas_type, dataset_key = ds_key),
+  check_measurement_bounds(con, "sample_measurement", mt = d_meas_type, dataset_key = ds_key))
 bounds_datatable(bounds)
 stopifnot(
-  "every swfsc_cufes measurement type must be declared and in bounds" =
+  "every swfsc_cufes measurement type (obs and sample_measurement) must be declared and in bounds" =
     all(bounds$status == "ok"))
 ```
 
