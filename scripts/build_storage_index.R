@@ -40,7 +40,7 @@ BUCKETS <- list(
                      "machine-readable catalog/metadata sidecars for each release."),
        # entry = "" on purpose (D30): the card lands on the bucket's OWN listing.
        # It used to jump straight to ducklake/releases/, which made every other
-       # top-level folder (bathymetry/, ingest/, qc/, ...) look non-existent.
+       # top-level folder (bathymetry/, ingest/, erddap/, ...) look non-existent.
        entry = "",
        start = "ducklake/releases/",   # the "start here" link the card text keeps
        # One-line notes for the bucket-root listing's third column (D30). A folder
@@ -52,8 +52,6 @@ BUCKETS <- list(
          "parquet"    = "per-dataset parquet shards + JSON sidecars (current layout)",
          "erddap"     = "datasets served by erddap.calcofi.io",
          "publish"    = "published derived products (netCDF and friends)",
-         "qc"         = "working QC snapshots (e.g. the CTD team's accepted flags)",
-         "pg"         = "PostgreSQL backups for the CTD team's working database",
          "gcloud"     = "gcloud's own scratch (tmp/ upload chunks; safe to prune)"),
        # Directories with their OWN richer generator. The generic walker must not
        # emit pages here: build_release_index.R publishes per-release pages with

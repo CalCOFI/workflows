@@ -82,7 +82,8 @@ staging run tests the staging bucket. The gate runs the sibling checkouts as the
 skipped README test (offline, no README.Rmd) is a failure, not a skip. After promotion the
 dispatch table fires `calcofi4r` `pkgdown.yaml` (vignettes execute against the new latest) and
 `calcofi4py` `test.yml`. The rule for the packages: an example a reader can copy is a test —
-never `eval = FALSE` a README chunk; a PostgreSQL block skips without `CALCOFI_PG_TEST=1`.
+never `eval = FALSE` a README chunk. (The packages' PostgreSQL blocks went with the CTD team's
+database, retired 2026-12-19; the gate still blanks `CALCOFI_PG_TEST` for an older checkout.)
 
 **After promotion, run `bash scripts/deploy_consumers.sh`** (the `deploy-consumers`
 skill; `test_release.qmd` runs it for you when `CALCOFI_DEPLOY=true`). Since
