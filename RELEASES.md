@@ -49,11 +49,11 @@ dataset is `in_release: true` from this release.
 `sample_track`; fewer `farallon_bird-mammal` mammal rows after 2004. Cite the lab's Zenodo record
 when you use the sightings.
 
-## ZooScan: each tow's time and day or night, a name for the four classes that are not taxa, and the 2025-2026 cruises
+## ZooScan: each tow's time and day or night, and the 2025-2026 cruises
 
-Three things the ZooScan zooplankton (`cce-lter_zooscan`) download lacked, found in Betty Huang's
-audit of the download against the provider's file (2026-12-16) and in Explorer feedback
-(explore#38). No abundance, biomass or size value changes.
+Things the ZooScan zooplankton (`cce-lter_zooscan`) download lacked, found in Betty Huang's audit
+of the download against the provider's file (2026-12-16). No abundance, biomass or size value
+changes.
 
 - **Tow times.** Through v2026.12.09 all 1,483 tows were published at 00:00 on their date: the
   provider's `local_time_pst` was read as a clock type that the time parser then failed on. Each
@@ -64,11 +64,6 @@ audit of the download against the provider's file (2026-12-16) and in Explorer f
   new time.
 - **Day or night.** The provider's call for each tow is a new per-sample measurement, `day_night`
   in `sample_measurement` (1 = day, 0 = night): 796 day and 687 night tows.
-- **Names for eggs, multiples, nauplii and others.** These four ZooScan classes are not taxa and
-  keep their dataset-local keys (`cce-lter_zooscan:13`, `:15`, `:16`, `:18`; 23,380 `obs` rows),
-  which had no name at all, so the Explorer listed them as "Class 13" and the download as bare
-  keys. Each `taxon` row now has the provider's class name as its `common_name` ("eggs (ZooScan
-  class)", "multiples …", "nauplii …", "others …"); `scientific_name` stays empty.
 - **46 tows gain a `cruise_key`.** The tows of the provider's cruises 202511SR, 202601RL and
   202604SH had none, because the ingest accepted only cruises in SWFSC's cruise list, which ends
   in 2025-07. They now take the provider's own designation: `2025-11-33P4` (20 tows),
