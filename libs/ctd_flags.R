@@ -12,9 +12,32 @@
 # 9 over 8 when both sensors are flagged ('9' sorts above '8', so max() of the text codes is enough
 # and a 'nan' code is never cast). count_uninherited_flags() is the assertion: derived rows
 # whose sensor is flagged 8/9 and which are not.
+#
+# `raw_flags` (Betty Huang's download audit, 2026-12-16, item 17): the long table holds a row only
+# where the sensor has a VALUE, so a sensor the provider blanked AND flagged left no row to carry
+# its flag. On 0511NH cast 066d, 44-87 m, Temp2 and Salt2 are NaN with Temp2Q / Salt2Q 9 while
+# SigThetaTS2 is still written and unflagged, so sigma_theta_2 entered sigma_theta_ave (85 m:
+# 26.223 against 25.738 from sensor 1). `raw_flags` names a relation of the provider's flags read
+# straight off the source flag columns (ctd_cast_uuid, depth_m, measurement_type,
+# measurement_qual), whatever the value; its 8/9 count exactly as a flagged row of `tbl` does.
 
 # SQL fragment: a quality code as '8' / '9' text with a trailing '.0' removed
 .ctd_q_norm <- function(col) glue::glue("regexp_replace(CAST({col} AS VARCHAR), '\\.0+$', '')")
+
+# the 8/9 flags of the `from` sensors per (cast, bin), the highest code (9 over 8), from the long
+# table and, when given, from the provider's raw flag relation
+.ctd_flag_src <- function(from, tbl, raw_flags = NULL) {
+  q        <- .ctd_q_norm("measurement_qual")
+  from_sql <- paste0("'", from, "'", collapse = ", ")
+  one <- function(rel) glue::glue("
+    SELECT ctd_cast_uuid, depth_m, {q} AS code FROM {rel}
+    WHERE measurement_type IN ({from_sql}) AND {q} IN ('8', '9')")
+  rels <- c(one(tbl), if (!is.null(raw_flags)) one(raw_flags))
+  glue::glue("
+    SELECT ctd_cast_uuid, depth_m, max(code) AS code
+    FROM ({paste(rels, collapse = ' UNION ALL ')})
+    GROUP BY ctd_cast_uuid, depth_m")
+}
 
 #' Write a sensor's 8/9 flag onto the series derived from it
 #'
@@ -23,16 +46,13 @@
 #' @param derived the derived `measurement_type`, e.g. `"sigma_theta_2"`.
 #' @param from the `measurement_type`s it is computed from, e.g. `c("temperature_2", "salinity_2")`.
 #' @param tbl the long measurement table.
+#' @param raw_flags optional relation (a table name, or a parenthesised query) of the provider's
+#'   flags off the source flag columns, with `ctd_cast_uuid`, `depth_m`, `measurement_type`,
+#'   `measurement_qual`, one row per scan whatever its value; its 8/9 count too.
 #' @return the number of `derived` rows newly flagged.
-inherit_sensor_flags <- function(con, derived, from, tbl = "ctd_measurement") {
+inherit_sensor_flags <- function(con, derived, from, tbl = "ctd_measurement", raw_flags = NULL) {
   stopifnot(is.character(derived), length(derived) == 1, is.character(from), length(from) >= 1)
-  q    <- .ctd_q_norm("measurement_qual")
-  from_sql <- paste0("'", from, "'", collapse = ", ")
-  src <- glue::glue("
-    SELECT ctd_cast_uuid, depth_m, max({q}) AS code
-    FROM {tbl}
-    WHERE measurement_type IN ({from_sql}) AND {q} IN ('8', '9')
-    GROUP BY ctd_cast_uuid, depth_m")
+  src <- .ctd_flag_src(from, tbl, raw_flags)
   own_flagged <- glue::glue("COALESCE({.ctd_q_norm('m.measurement_qual')} IN ('8', '9'), FALSE)")
   n <- DBI::dbGetQuery(con, glue::glue("
     SELECT count(*) AS n FROM {tbl} m JOIN ({src}) f
@@ -48,14 +68,11 @@ inherit_sensor_flags <- function(con, derived, from, tbl = "ctd_measurement") {
 
 #' Derived rows whose sensor is flagged 8/9 and which are not (must be 0)
 #' @inheritParams inherit_sensor_flags
-count_uninherited_flags <- function(con, derived, from, tbl = "ctd_measurement") {
-  q <- .ctd_q_norm("measurement_qual")
-  from_sql <- paste0("'", from, "'", collapse = ", ")
+count_uninherited_flags <- function(con, derived, from, tbl = "ctd_measurement", raw_flags = NULL) {
+  src <- .ctd_flag_src(from, tbl, raw_flags)
   own_flagged <- glue::glue("COALESCE({.ctd_q_norm('m.measurement_qual')} IN ('8', '9'), FALSE)")
   as.integer(DBI::dbGetQuery(con, glue::glue("
-    SELECT count(*) AS n FROM {tbl} m
-    WHERE m.measurement_type = '{derived}' AND NOT {own_flagged}
-      AND EXISTS (SELECT 1 FROM {tbl} f
-                  WHERE f.ctd_cast_uuid = m.ctd_cast_uuid AND f.depth_m = m.depth_m
-                    AND f.measurement_type IN ({from_sql}) AND {.ctd_q_norm('f.measurement_qual')} IN ('8', '9'))"))$n)
+    SELECT count(*) AS n FROM {tbl} m JOIN ({src}) f
+      ON m.ctd_cast_uuid = f.ctd_cast_uuid AND m.depth_m = f.depth_m
+    WHERE m.measurement_type = '{derived}' AND NOT {own_flagged}"))$n)
 }
