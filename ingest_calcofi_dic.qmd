@@ -63,10 +63,13 @@ Niskin bottle samples, archived at NCEI accession
 position/time/FK columns — no measurement values.
 
 **Published scope.** A DIC value on a Niskin the bottle database also carries is published
-once, on that bottle. A value on a sample that matches **no** bottle cast is published on
-the sample's own key wherever the source gives a depth (the source's `Depth` is metres,
-`-999` is its missing sentinel); these values are **not linked to a bottle cast**. The one
-unmatched sample with no depth stays a `sample` row with no observations. See
+once, on that bottle. A sample is linked to a bottle cast by station and date (± 3 days)
+and, since 2026-12-19, where its date is a stand-in, by its cruise and station (see
+[Add Spatial](#add-spatial)). A value on a sample that matches **no** bottle cast is
+published on the sample's own key (the source's `Depth` is metres, `-999` is its missing
+sentinel, published as an empty depth); these values are **not linked to a bottle cast**.
+Times are the provider's `Time_UTC` where it gives one; its `0:00:00` means no time was
+recorded, and such a row shows 00:00. See
 [Scope of the published values](#scope-of-the-published-values) and questions
 `calcofi_dic_01` / `calcofi_dic_07`.
 
@@ -224,10 +227,22 @@ d_clean <- d_raw |>
       where(is.numeric),
       ~ if_else(.x == -999, NA_real_, .x)),
 
-    # build datetime from components
+    # build datetime from components. `datetime_start_utc` is the provider's DATE
+    # alone: it matches casts and spells the minted sample key, so it stays
+    # date-only and every published key stays what it was.
     datetime_start_utc = make_datetime(
       Year_UTC, Month_UTC, Day_UTC,
       tz = "UTC"),
+    # the provider's time of day, where it gives one (144 of 4,391 rows). Its
+    # "0:00:00" (4,247 rows) is "no time recorded", not midnight (download audit
+    # 2026-12-16, finding 55): through v2026.12.09 every row was published at
+    # 00:00 because the time was built from the date alone.
+    # (readr may guess the column as hms or as character; seconds after midnight either way)
+    time_utc_s = na_if(as.numeric(hms::as_hms(Time_UTC)), 0),
+    # what `sample` / `obs` publish: the date plus the provider's time where it
+    # gives one. A row with no time keeps 00:00, the only value a TIMESTAMP can
+    # hold for a date with no time; the dataset's description says so.
+    datetime_utc = datetime_start_utc + coalesce(time_utc_s, 0),
 
     # site_key matching calcofi convention: "090.0 062.0"
     site_key = Station_ID
@@ -239,6 +254,17 @@ na_counts <- d_clean |>
   pivot_longer(everything(), names_to = "column", values_to = "n_na") |>
   filter(n_na > 0)
 na_counts |> datatable(caption = "NULL counts after -999 replacement")
+
+# regression (finding 55): the provider's time of day is published where it gives one
+stopifnot(
+  "144 source rows carry a time of day" = sum(!is.na(d_clean$time_utc_s)) == 144L,
+  "1984-01-09 090.0 120.0 9 m (32NM19840104) must read 22:46:01, its Time_UTC" =
+    all(format(d_clean$datetime_utc[
+      d_clean$EXPOCODE == "32NM19840104" & d_clean$Station_ID == "090.0 120.0" &
+        d_clean$Year_UTC == 1984 & d_clean$Month_UTC == 1 & d_clean$Day_UTC == 9 &
+        d_clean$Depth == 9], "%H:%M:%S") == "22:46:01"),
+  "a row with a time keeps the provider's date" =
+    all(as.Date(d_clean$datetime_utc) == as.Date(d_clean$datetime_start_utc)))
 ```
 
 ## Load into Database
@@ -256,6 +282,7 @@ d_dic <- d_clean |>
     expocode     = EXPOCODE,
     ship_name    = Ship_Name,
     datetime_start_utc = datetime_start_utc,
+    datetime_utc  = datetime_utc,
     site_key      = site_key,
     latitude     = Latitude,
     longitude    = Longitude,
@@ -271,6 +298,7 @@ d_wide <- d_clean |>
     expocode     = EXPOCODE,
     site_key      = Station_ID,
     datetime_start_utc = datetime_start_utc,
+    datetime_utc  = datetime_utc,
     depth_m      = Depth,
     latitude     = Latitude,
     longitude    = Longitude,
@@ -419,7 +447,7 @@ meas_map <- list(
 )
 
 sql_parts <- map_chr(meas_map, \(m) glue(
-  "SELECT expocode, site_key, datetime_start_utc, depth_m,
+  "SELECT expocode, site_key, datetime_start_utc, datetime_utc, depth_m,
           latitude, longitude, cast_id, bottle_id,
           '{m$type}' AS measurement_type,
           CAST({m$col} AS DOUBLE) AS measurement_value,
@@ -690,6 +718,99 @@ resolve_cruise_key(con, "dic_sample", datetime_col = "datetime_start_utc",
                    require_in_cruise = TRUE) |>
   datatable(caption = "cruise_key resolution method (DIC rows)")
 
+# re-link to bottle casts by cruise + station (download audit 2026-12-16, finding 58).
+# Most DIC dates are stand-ins: 3,895 of 4,391 rows sit on the 1st or the 20th of the
+# month, often weeks from the cast, so the +/- 3 d date match above found only 1,086
+# rows. A sample that matched no cast but whose cruise_key resolved is matched again,
+# with the same two helpers, to the bottle cast of THAT cruise at THAT station (nearest
+# in time, within 60 d, the longest a cruise runs), then to the Niskin nearest its depth
+# within 1 m. The date shown stays the provider's; only the link to the cast and bottle
+# is new. The CTD temperature the provider reports beside each value is the check
+# (asserted below): a re-linked row must agree with its bottle's temperature as the
+# date-matched rows do.
+dbExecute(con, "ALTER TABLE dic_sample ADD COLUMN IF NOT EXISTS cast_match_method VARCHAR")
+dbExecute(con, "UPDATE dic_sample SET cast_match_method = 'site_datetime' WHERE cast_id IS NOT NULL")
+dbExecute(con, "
+  CREATE OR REPLACE TABLE dic_relink AS
+  SELECT DISTINCT expocode, site_key, datetime_start_utc, latitude, longitude, depth_m,
+         cruise_key || '|' || site_key AS cruise_site
+  FROM dic_sample WHERE cast_id IS NULL AND cruise_key IS NOT NULL AND site_key IS NOT NULL")
+dbExecute(con, "
+  CREATE OR REPLACE VIEW casts_cruise_site AS
+  SELECT cast_id, cruise_key || '|' || site_key AS cruise_site, datetime_start_utc
+  FROM casts WHERE cruise_key IS NOT NULL AND site_key IS NOT NULL")
+m_relink <- match_by_site_datetime(
+  con, data_tbl = "dic_relink", ref_tbl = "casts_cruise_site",
+  fk_col = "cast_id", ref_pk = "cast_id",
+  key_col = "cruise_site", datetime_col = "datetime_start_utc", window_days = 60)
+m_relink_btl <- match_nearest_by_depth(
+  con, data_tbl = "dic_relink", ref_tbl = "bottle",
+  fk_col = "bottle_id", ref_pk = "bottle_id",
+  parent_fk = "cast_id", axis_col = "depth_m", tolerance = 1.0)
+dbExecute(con, "
+  UPDATE dic_sample d SET cast_id = r.cast_id, bottle_id = r.bottle_id,
+                          cast_match_method = 'cruise_station'
+  FROM dic_relink r
+  WHERE d.cast_id IS NULL AND r.cast_id IS NOT NULL
+    AND d.expocode = r.expocode AND d.site_key = r.site_key
+    AND d.datetime_start_utc = r.datetime_start_utc
+    AND d.latitude IS NOT DISTINCT FROM r.latitude AND d.longitude IS NOT DISTINCT FROM r.longitude
+    AND d.depth_m IS NOT DISTINCT FROM r.depth_m")
+# the measurement and summary rows carry the same FKs (neither holds a geom)
+for (tbl in c("dic_measurement", "dic_summary")) {
+  dbExecute(con, glue("
+    UPDATE {tbl} m SET cast_id = d.cast_id, bottle_id = d.bottle_id
+    FROM (SELECT DISTINCT site_key, datetime_start_utc, latitude, longitude, depth_m, cast_id, bottle_id
+          FROM dic_sample WHERE cast_match_method = 'cruise_station') d
+    WHERE m.cast_id IS NULL
+      AND m.site_key = d.site_key AND m.datetime_start_utc = d.datetime_start_utc
+      AND m.latitude IS NOT DISTINCT FROM d.latitude AND m.longitude IS NOT DISTINCT FROM d.longitude
+      AND m.depth_m IS NOT DISTINCT FROM d.depth_m"))
+}
+d_relink <- dbGetQuery(con, "
+  SELECT COALESCE(cast_match_method, 'none') AS cast_match_method,
+         COUNT(*) AS n_rows, COUNT(bottle_id) AS n_rows_bottle,
+         COUNT(*) FILTER (WHERE day(datetime_start_utc) IN (1, 20)) AS n_on_1st_or_20th
+  FROM dic_sample GROUP BY 1 ORDER BY 1")
+datatable(d_relink, caption = "DIC rows linked to a bottle cast: by date (+/- 3 d), by cruise + station, none")
+
+# the check: the provider's CTD temperature beside each re-linked value against the
+# bottle database's temperature on the matched Niskin
+d_relink_t <- dbGetQuery(con, glue("
+  WITH bt AS (
+    SELECT CAST(split_part(sample_key, ':', 3) AS BIGINT) AS bottle_id,
+           AVG(measurement_value) AS t_bottle
+    FROM read_parquet('{cc_stage_path('parquet', 'calcofi_bottle')}/obs.parquet')
+    WHERE measurement_type = 'temperature' AND sample_key LIKE 'calcofi_bottle:bottle:%'
+    GROUP BY 1)
+  SELECT d.cast_match_method, COUNT(*) AS n,
+         COUNT(*) FILTER (WHERE abs(m.measurement_value - bt.t_bottle) < 0.05) AS n_within_005,
+         MAX(abs(m.measurement_value - bt.t_bottle)) AS max_abs_dt
+  FROM dic_measurement m
+  JOIN (SELECT DISTINCT site_key, datetime_start_utc, latitude, longitude, depth_m, cast_match_method
+        FROM dic_sample WHERE bottle_id IS NOT NULL) d
+    ON m.site_key = d.site_key AND m.datetime_start_utc = d.datetime_start_utc
+   AND m.latitude IS NOT DISTINCT FROM d.latitude AND m.longitude IS NOT DISTINCT FROM d.longitude
+   AND m.depth_m IS NOT DISTINCT FROM d.depth_m
+  JOIN bt ON bt.bottle_id = m.bottle_id
+  WHERE m.measurement_type = 'ctdtemp_its90'
+  GROUP BY 1 ORDER BY 1"))
+datatable(d_relink_t, caption = "Provider CTD temperature vs the matched Niskin's temperature (|dT| < 0.05 degC)")
+share_t <- with(d_relink_t, setNames(n_within_005 / n, cast_match_method))
+stopifnot(
+  "the cruise + station re-link must link rows (finding 58)" =
+    d_relink$n_rows_bottle[d_relink$cast_match_method == "cruise_station"] > 1000,
+  "re-linked rows must agree with their Niskin's temperature as the date-matched rows do (>= 98% within 0.05 degC)" =
+    share_t[["cruise_station"]] >= 0.98 && share_t[["site_datetime"]] >= 0.98,
+  "a re-link never moves a row matched by date" =
+    dbGetQuery(con, "SELECT COUNT(*) FROM dic_relink r JOIN dic_sample d
+                     ON d.expocode = r.expocode AND d.site_key = r.site_key
+                    AND d.datetime_start_utc = r.datetime_start_utc
+                     WHERE d.cast_match_method = 'site_datetime'")[[1]] == 0)
+cat(glue("re-linked by cruise + station: {d_relink$n_rows[d_relink$cast_match_method == 'cruise_station']} rows ",
+         "({d_relink$n_rows_bottle[d_relink$cast_match_method == 'cruise_station']} to a Niskin); ",
+         "temperature agreement {round(100 * share_t[['cruise_station']], 1)}% within 0.05 degC"), "\n")
+
 # grid_key from the sample's OWN position (WS-1004X). Until v2026.10.01 the sample
 # arm below took grid_key only from the matched bottle cast (`c.grid_key`), so the
 # 3,255 DIC samples that match no cast (3,261 minted samples; every one carries a
@@ -763,15 +884,16 @@ must be spelled identically in the `sample` and `obs` arms, or `obs` orphans.
 
 **What is published (WS-1004X2, Ben 2026-10-04).** The observations of a DIC sample that
 matches no bottle cast are published too, on the sample's own `calcofi_dic:bottle:<md5>`
-key, **wherever the source gives the sample a depth**: the source's own depth, the
-`grid_key` of its position, the `cruise_key` the reference resolves (span, then month;
-NULL where the reference holds none) and the station the source states. These samples
-have **no cast foreign key**: `parent_sample_key` is NULL and `root_sample_key` is the
-sample itself, because the source names no cast (`calcofi_dic_01`). The values are
-**not linked to a bottle cast**, and a consumer must not join them to one. A sample the
-source gives no depth stays a `sample` row with no observations (counted and named in
-the scope section below). The observations of the samples that do match a cast are
-exactly what they were.
+key, with the source's own depth (empty where the source gives none: since 2026-12-19 that
+sample's two values are published too, download audit finding 57), the `grid_key` of its
+position, the `cruise_key` the reference resolves (span, then month; NULL where the
+reference holds none) and the station the source states. These samples have **no cast
+foreign key**: `parent_sample_key` is NULL and `root_sample_key` is the sample itself,
+because no cast of its station was found by date or by cruise (`calcofi_dic_01`). The
+values are **not linked to a bottle cast**, and a consumer must not join them to one. The
+samples re-linked by cruise and station (finding 58) join the cast-matched arm: their
+values move onto the shared bottle's `sample_key`, or onto a minted key parented to the
+cast, with the provider's date and time unchanged.
 
 ```{r}
 #| label: emit_core
@@ -809,7 +931,7 @@ append_sample(con, glue("
            d.site_key,
            CASE WHEN c.cast_id IS NULL THEN d.cruise_key ELSE c.cruise_key END AS cruise_key,
            CAST(c.order_occ AS INTEGER) AS order_occ,
-           d.latitude, d.longitude, CAST(d.datetime_start_utc AS TIMESTAMP) AS datetime,
+           d.latitude, d.longitude, CAST(d.datetime_utc AS TIMESTAMP) AS datetime,
            d.depth_m AS depth_min_m, d.depth_m AS depth_max_m,
            NULL::VARCHAR AS tow_type
     FROM dic_sample d LEFT JOIN casts c ON d.cast_id = c.cast_id
@@ -825,24 +947,24 @@ append_obs(con, glue("
               THEN 'calcofi_bottle:bottle:' || CAST(dm.bottle_id AS VARCHAR)
               ELSE 'calcofi_dic:bottle:' || {dic_md5('dm')} END,
          c.grid_key, c.cruise_key, dm.latitude, dm.longitude,
-         CAST(dm.datetime_start_utc AS TIMESTAMP), dm.depth_m, dm.depth_m,
+         CAST(dm.datetime_utc AS TIMESTAMP), dm.depth_m, dm.depth_m,
          NULL::VARCHAR, NULL::VARCHAR, dm.measurement_type, dm.measurement_value,
          dm.measurement_qual, NULL::DOUBLE
   FROM dic_measurement dm JOIN casts c USING (cast_id)"))
 n_obs_cast <- dbGetQuery(con, "SELECT COUNT(*) FROM obs")[[1]]
 
-# obs, arm 2 -- a sample that matched NO cast, wherever the source gives it a depth.
+# obs, arm 2 -- a sample that matched NO cast, with its depth or with none (finding 57).
 # Keyed on the sample's own minted key; grid_key / cruise_key are read back from that
 # sample row, so an obs row can never disagree with its sample. There is no cast
 # foreign key to fabricate: the source names none (calcofi_dic_01).
 append_obs(con, glue("
   SELECT 'env', '{ds_key}', s.sample_key, s.grid_key, s.cruise_key,
-         dm.latitude, dm.longitude, CAST(dm.datetime_start_utc AS TIMESTAMP),
+         dm.latitude, dm.longitude, CAST(dm.datetime_utc AS TIMESTAMP),
          dm.depth_m, dm.depth_m, NULL::VARCHAR, NULL::VARCHAR,
          dm.measurement_type, dm.measurement_value, dm.measurement_qual, NULL::DOUBLE
   FROM dic_measurement dm
   JOIN sample s ON s.sample_key = 'calcofi_dic:bottle:' || {dic_md5('dm')}
-  WHERE dm.cast_id IS NULL AND dm.depth_m IS NOT NULL"))
+  WHERE dm.cast_id IS NULL"))
 
 core <- list(
   sample = dbGetQuery(con, "SELECT COUNT(*) FROM sample")[[1]],
@@ -856,10 +978,9 @@ n_shared <- dbGetQuery(con,
 n_dup <- dbGetQuery(con, "
   SELECT COUNT(*) FROM (SELECT sample_key FROM sample GROUP BY 1 HAVING COUNT(*) > 1)")[[1]]
 stopifnot(
-  "obs must be one row per DIC measurement of a matched cast, plus one per unmatched sample's measurement with a depth" =
+  "obs must be one row per DIC measurement of a matched cast, plus one per unmatched sample's measurement" =
     n_obs == dbGetQuery(con, "SELECT COUNT(*) FROM dic_measurement dm JOIN casts c USING (cast_id)")[[1]] +
-             dbGetQuery(con, "SELECT COUNT(*) FROM dic_measurement
-                              WHERE cast_id IS NULL AND depth_m IS NOT NULL")[[1]],
+             dbGetQuery(con, "SELECT COUNT(*) FROM dic_measurement WHERE cast_id IS NULL")[[1]],
   "sample_key must be unique (the md5 dedup)" = n_dup == 0,
   # grid_key was NULL on 3,255 of 3,261 samples at v2026.10.01 (taken from the matched
   # cast alone); a sample with a position now carries its own, a cast's wins
@@ -892,8 +1013,9 @@ samples match a bottle cast, and how many of those share a bottle, move whenever
 `calcofi_bottle` or the `swfsc_ichthyo` reference is re-staged (v2026.10.01 had 6 minted samples
 on a cast; the 2026-10-04 re-stage had 7, because two casts of one station and date tie for the
 same DIC row and `match_by_site_datetime()` has no tie-break). They are guarded by invariants
-instead of pinned: the parts add up to the whole, every sample matching no cast with a depth
-publishes its observations, no cast key is fabricated, and the arms hold exactly their rows.
+instead of pinned: the parts add up to the whole, every sample matching no cast publishes its
+observations (with no depth where the source gives none, since 2026-12-19), no cast key is
+fabricated, and the arms hold exactly their rows.
 
 ```{r}
 #| label: scope-assertions
@@ -941,12 +1063,9 @@ d_new <- dbGetQuery(con, "
   FROM obs o JOIN sample s USING (sample_key)
   WHERE s.dataset_key = 'calcofi_dic' AND s.parent_sample_key IS NULL
   GROUP BY 1 ORDER BY 1")
-d_left <- dbGetQuery(con, "
-  SELECT measurement_type, COUNT(*) AS n FROM dic_measurement
-  WHERE cast_id IS NULL AND depth_m IS NULL GROUP BY 1 ORDER BY 1")
 d_pub <- dbGetQuery(con, "SELECT measurement_type, COUNT(*) AS n FROM obs GROUP BY 1 ORDER BY 1")
 n_new_expected <- dbGetQuery(con, "
-  SELECT COUNT(*) FROM dic_measurement WHERE cast_id IS NULL AND depth_m IS NOT NULL")[[1]]
+  SELECT COUNT(*) FROM dic_measurement WHERE cast_id IS NULL")[[1]]
 
 stopifnot(
   "minted samples = on a cast + matching no cast" = d_scope$n_minted == d_scope$n_with_cast + d_scope$n_no_cast,
@@ -956,7 +1075,6 @@ stopifnot(
     d_scope$n_no_cast == dbGetQuery(con, "
       SELECT COUNT(*) FROM (SELECT DISTINCT expocode, datetime_start_utc, latitude, longitude, depth_m
                             FROM dic_sample WHERE cast_id IS NULL)")[[1]],
-  # the only no-cast sample left without observations is one the source gives no depth
   "samples matching no cast with no depth" =
     d_scope$n_no_depth <= dic_source$samples_no_depth,
   # no cast foreign key is fabricated: a sample that matched no cast is its own root,
@@ -968,36 +1086,37 @@ stopifnot(
     dbGetQuery(con, "SELECT COUNT(*) FROM sample s
                      WHERE s.dataset_key = 'calcofi_dic' AND s.parent_sample_key IS NOT NULL
                        AND s.parent_sample_key NOT IN (SELECT sample_key FROM _bottle_sample)")[[1]] == 0,
-  # every sample matching no cast, with a depth, carries observations; none without
-  "every no-cast sample with a depth must carry observations, none without a depth" =
+  # regression (download audit 2026-12-16, finding 57): every sample matching no cast
+  # carries its observations, one the source gives no depth included (through
+  # v2026.12.09 its two values were left out)
+  "every no-cast sample must carry observations, with or without a depth" =
     dbGetQuery(con, "
       SELECT COUNT(*) FROM sample s
       WHERE s.dataset_key = 'calcofi_dic' AND s.parent_sample_key IS NULL
-        AND (s.depth_min_m IS NOT NULL) <> EXISTS (SELECT 1 FROM obs o WHERE o.sample_key = s.sample_key)")[[1]] == 0,
+        AND NOT EXISTS (SELECT 1 FROM obs o WHERE o.sample_key = s.sample_key)")[[1]] == 0,
   # the arms hold exactly their rows: arm 1 = every value of a matched cast, arm 2 = every value
-  # of an unmatched sample with a depth, and nothing else
+  # of an unmatched sample, and nothing else
   "obs arm 1 (cast-matched) must hold every value of a matched cast" =
     n_obs_cast == sum(d_obs_cast$n),
-  "obs arm 2 (no cast, with a depth) must hold exactly those values" =
+  "obs arm 2 (no cast) must hold exactly those values" =
     sum(d_new$n) == n_new_expected,
-  # nothing is lost between the source and obs: published + left out = every source value, per type
-  "published + left out must account for every source value, per type" =
-    all(as_counts(d_pub) + coalesce(as_counts(d_left)[names(as_counts(d_pub))], 0L) ==
-          dic_source$values[names(as_counts(d_pub))]))
+  # nothing is lost between the source and obs: every source value is published, per type
+  "every source value must be published, per type" =
+    identical(as_counts(d_pub), dic_source$values[sort(names(dic_source$values))]))
 cat(glue("minted {d_scope$n_minted}: {d_scope$n_with_cast} on a cast, {d_scope$n_no_cast} matching no cast ",
          "({d_scope$n_no_cast_depth} with a depth, {d_scope$n_no_depth} without)"), "\n")
 cat(glue("obs: {format(n_obs_cast, big.mark = ',')} of matched casts; ",
          "{format(sum(d_new$n), big.mark = ',')} newly published on {d_scope$n_no_cast_depth} no-cast samples ",
-         "({paste(d_new$measurement_type, d_new$n, collapse = ', ')}); ",
-         "left out for want of a depth: {sum(d_left$n)}"), "\n")
+         "({paste(d_new$measurement_type, d_new$n, collapse = ', ')})"), "\n")
 
-# name what stays out: a sample row, no observations (calcofi_dic_07)
+# name the values published with no depth (the source's Depth is -999 on 3 samples)
 dbGetQuery(con, "
   SELECT expocode, site_key, CAST(datetime_start_utc AS DATE) AS date, latitude, longitude,
-         STRING_AGG(measurement_type || '=' || CAST(measurement_value AS VARCHAR), '; ') AS values_left_out
-  FROM dic_measurement WHERE cast_id IS NULL AND depth_m IS NULL
-  GROUP BY 1, 2, 3, 4, 5") |>
-  datatable(caption = "Samples matching no cast with no source depth: a sample row, no observations")
+         cast_id IS NOT NULL AS on_a_cast,
+         STRING_AGG(measurement_type || '=' || CAST(measurement_value AS VARCHAR), '; ') AS values_no_depth
+  FROM dic_measurement WHERE depth_m IS NULL
+  GROUP BY 1, 2, 3, 4, 5, 6") |>
+  datatable(caption = "Samples the source gives no depth: published with the depth empty")
 
 # depth is a coordinate: finite, >= 0 and <= CC_DEPTH_MAX_M on every DIC row of sample and obs
 d_depth <- check_depth_bounds(con, tbls = c("sample", "obs")) |> filter(dataset_key == ds_key)

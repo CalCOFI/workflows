@@ -143,7 +143,10 @@ sync_to_gcs(
   bucket     = "calcofi-files-public",
   exclude    = c(".DS_Store", "*.tmp", "*.gdoc"))
 
-d_raw <- read_csv(zs_csv)
+# local_time_pst is read as text: readr would type "15:30" as hms, whose text
+# form "15:30:00" no HH:MM parser reads, and every tow then lost its time of day
+# (all 1,483 tows released at 00:00 through v2026.12.09; audit finding 45)
+d_raw <- read_csv(zs_csv, col_types = cols(local_time_pst = col_character()))
 num <- function(x) suppressWarnings(as.numeric(trimws(as.character(x))))
 
 d <- d_raw |>
@@ -173,9 +176,24 @@ d <- d_raw |>
     site_key = if_else(
       is.na(line) | is.na(station), NA_character_,
       sprintf("%05.1f %05.1f", line, station)),
-    datetime_local_pst = suppressWarnings(
-      ymd_hm(paste(station_date, local_time_pst), quiet = TRUE)),
+    datetime_local_pst = suppressWarnings(parse_date_time(
+      paste(station_date, local_time_pst), c("Ymd HM", "Ymd HMS"),
+      tz = "UTC", quiet = TRUE)),
+    # the release's sample.datetime is UTC. local_time_pst is Pacific STANDARD
+    # time all year (UTC-8, no daylight saving): the nearest CTD cast at the same
+    # station precedes the tow by a median 7.27 h in Nov-Mar and 7.20 h in
+    # Apr-Oct (1,293 tows matched, v2026.12.09) -- a clock time would shift by
+    # an hour between the seasons (Q01)
+    datetime_utc = datetime_local_pst + hours(8),
     sample_key = paste(cruise_orig, line, station, station_date, sep = "|"))
+
+# regression (audit finding 45): every tow keeps its time of day, so none is
+# published at a made-up 00:00; a tow with no time stops the render here rather
+# than reading as midnight
+n_no_time <- sum(is.na(d$datetime_utc))
+stopifnot("zooscan: a tow has no parseable local_time_pst" = n_no_time == 0)
+stopifnot("zooscan: day_night must be Day or Night" =
+            all(d$day_night %in% c("Day", "Night")))
 
 cat(glue(
   "Read {format(nrow(d), big.mark=',')} (sample x taxon) rows; ",
@@ -233,7 +251,8 @@ d_sample0 <- d |>
     site_key = first(site_key), cruise_mid_date = first(cruise_mid_date),
     station_date = first(station_date), local_time_pst = first(local_time_pst),
     day_night = first(day_night), datetime_local_pst = first(datetime_local_pst),
-    latitude    = mean(latitude,    na.rm = TRUE),
+    datetime_utc = first(datetime_utc),
+    latitude   = mean(latitude,    na.rm = TRUE),
     longitude   = mean(longitude,   na.rm = TRUE),
     max_depth_m = mean(max_depth_m, na.rm = TRUE),
     min_depth_m = mean(min_depth_m, na.rm = TRUE),
@@ -249,14 +268,31 @@ d_ship <- dbGetQuery(con, "SELECT ship_key, ship_nodc, ship_name FROM ship")
 valid_ck <- dbGetQuery(con, "SELECT DISTINCT cruise_key FROM cruise")$cruise_key
 
 # cruise_key: the reference cruise whose date span holds the station date, else
-# the source's own year/month designation, keys not in `cruise` left NULL
-# (calcofi4db::resolve_cruise_key)
+# the source's own year/month designation (calcofi4db::resolve_cruise_key).
+# require_in_cruise is FALSE: the SWFSC cruise reference loaded above ends where
+# the ichthyo export ends (2025-07), and requiring it left the 46 tows of the
+# provider's 202511SR, 202601RL and 202604SH cruises with no cruise_key through
+# v2026.12.09 (audit finding 47), although their designation names the cruise
+# (2025-11-33P4, 2026-01-33UD, 2026-04-3322, which the release's cruise table
+# already carries from the CTD casts; complete_cruise_reference() adds any it
+# lacks). The span rule still wins wherever SWFSC has the cruise.
 dbWriteTable(con, "zk", d_sample0 |>
   transmute(sample_key, ship_key, datetime = station_date,
             cruise_ym = sprintf("%04d%02d", year, month)), overwrite = TRUE)
 resolve_cruise_key(con, "zk", datetime_col = "datetime", cruise_ym_col = "cruise_ym",
-                   require_in_cruise = TRUE) |>
+                   require_in_cruise = FALSE) |>
   datatable(caption = "cruise_key resolution method")
+# regression (audit finding 47): every tow whose cruise code names a known ship
+# carries a cruise_key, and no key leaves the provider's own year-month
+zk_chk <- dbGetQuery(con, "
+  SELECT count(*) FILTER (WHERE z.cruise_key IS NULL AND s.ship_nodc IS NOT NULL) AS n_null,
+         count(*) FILTER (WHERE z.cruise_key IS NOT NULL
+                            AND replace(left(z.cruise_key, 7), '-', '') <> z.cruise_ym
+                            AND z.cruise_key_method <> 'span') AS n_off_designation
+  FROM zk z LEFT JOIN ship s USING (ship_key)")
+stopifnot(
+  "zooscan: a tow with a known ship has no cruise_key" = zk_chk$n_null == 0,
+  "zooscan: a non-span cruise_key leaves the source's designation" = zk_chk$n_off_designation == 0)
 d_sample <- d_sample0 |>
   left_join(d_ship, by = "ship_key") |>
   left_join(dbGetQuery(con, "SELECT sample_key, cruise_key FROM zk"), by = "sample_key") |>
@@ -268,7 +304,7 @@ zooscan_sample <- d_sample |>
   select(sample_id, cruise_orig, cruise_key, ship_key, ship_name,
          line, station, site_key, latitude, longitude,
          max_depth_m, min_depth_m, cruise_mid_date, station_date,
-         local_time_pst, datetime_local_pst, day_night)
+         local_time_pst, datetime_local_pst, datetime_utc, day_night)
 dbWriteTable(con, "zooscan_sample", zooscan_sample, overwrite = TRUE)
 
 n_ship   <- sum(!is.na(d_sample$ship_name))
@@ -349,6 +385,19 @@ if (nrow(new_types) > 0) {
   write_csv(d_meas_type, meas_type_csv, na = "")
   cat(glue("Added measurement type(s): {paste(new_types$measurement_type, collapse=', ')}"), "\n")
 } else cat("zooscan measurement types already registered\n")
+# the provider's day/night call per tow (audit finding 45), a per-sample type:
+# 1 = Day, 0 = Night. register_measurement_types() is append-only (a no-op once
+# the row is in the registry) and writes na = ""
+d_meas_type <- register_measurement_types(tibble(
+  measurement_type = "day_night",
+  description      = "Day (1) or night (0) tow, as the provider classifies it",
+  units = "", is_canonical = TRUE,
+  `_source_column` = "day_night", `_source_table` = "zooscan_sample",
+  `_source_datasets` = "cce-lter_zooscan", grain = "sample", category = "Zooplankton"),
+  meas_type_csv, quiet = TRUE)
+stopifnot("day_night must carry its 0..1 bounds" =
+            with(d_meas_type[d_meas_type$measurement_type == "day_night", ],
+                 valid_min == 0 && valid_max == 1))
 dbWriteTable(con, "measurement_type", d_meas_type, overwrite = TRUE)
 ```
 
@@ -543,18 +592,37 @@ cat(glue("vocabulary: {n_staged} bioclasses staged; {nrow(local_allow)} keyed ",
 
 append_sample(con, sample_arm_self(
   ds_key, "zooscan_sample", "sample_id", "tow",
-  dt_col = "station_date", site_expr = "site_key",
+  dt_col = "datetime_utc", site_expr = "site_key",
   depth_min = "min_depth_m", depth_max = "max_depth_m"))
 
 append_obs(con, glue("
   SELECT 'bio', '{ds_key}', {ns_key(ds_key, 'tow', 'sp.sample_id')},
          sp.grid_key, sp.cruise_key, sp.latitude, sp.longitude,
-         CAST(sp.station_date AS TIMESTAMP), sp.min_depth_m, sp.max_depth_m,
+         CAST(sp.datetime_utc AS TIMESTAMP), sp.min_depth_m, sp.max_depth_m,
          dt.taxon_key, NULL::VARCHAR, m.measurement_type, m.measurement_value,
          NULL::VARCHAR, NULL::DOUBLE
   FROM zooscan_measurement m JOIN zooscan_sample sp USING (sample_id)
   LEFT JOIN dataset_taxon dt ON dt.dataset_key = '{ds_key}'
                             AND dt.ds_taxa_code = CAST(m.taxon_id AS VARCHAR)"))
+
+# the provider's day/night call, one per tow (audit finding 45): 1 = Day, 0 = Night
+append_sample_measurement(con, glue("
+  SELECT {ns_key(ds_key, 'tow', 'sample_id')}, '{ds_key}', 'day_night',
+         CASE day_night WHEN 'Day' THEN 1.0 WHEN 'Night' THEN 0.0 END, NULL::VARCHAR
+  FROM zooscan_sample"))
+chk_bounds <- check_measurement_bounds(con, tbl = "sample_measurement", dataset_key = ds_key)
+stopifnot(
+  "zooscan: one day_night value per tow" =
+    dbGetQuery(con, glue("SELECT count(*) FROM sample_measurement
+      WHERE dataset_key = '{ds_key}' AND measurement_type = 'day_night'
+        AND measurement_value IN (0, 1)"))[[1]] ==
+    dbGetQuery(con, "SELECT count(*) FROM zooscan_sample")[[1]],
+  "zooscan: day_night bounds findings" = all(chk_bounds$status %in% "ok"))
+# regression (audit finding 45): a tow's sample.datetime carries its time of day
+stopifnot("zooscan: sample.datetime at 00:00 means the tow time was lost" =
+  dbGetQuery(con, glue("SELECT count(*) FROM sample WHERE dataset_key = '{ds_key}'
+    AND strftime(datetime, '%H:%M') = '00:00'"))[[1]] <=
+  sum(format(zooscan_sample$datetime_utc, "%H:%M") == "00:00"))
 
 core <- list(
   sample        = dbGetQuery(con, "SELECT COUNT(*) FROM sample")[[1]],

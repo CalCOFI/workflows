@@ -83,6 +83,40 @@ parquet files. The workflow:
 
 See also [5.3 Ingest datasets with documentation – Database – CalCOFI.io Docs](https://calcofi.io/docs/db.html#ingest-datasets-with-documentation) for generic overview of ingestion process.
 
+### Source: SWFSC's `dbo` and `stg` schemas (export of 2026-12-19)
+
+Since December 2026 SWFSC's Ed Weber exports his database as two folders in the provider folder
+`swfsc/ichthyo/`: **`dbo/`**, the processed tables (17 files: Cruise, Station, Tow, Net, the counts
+Larvae, Eggs, EggStage, LarvaeMeasured, Fish, Inverts, the Cufes table and six lookups), and
+**`stg/`**, the staging schema's Cruise, Station, Tow and Net. "In stg means not sorted" (Ed Weber,
+2026-12-19, `swfsc_ichthyo_28`). This notebook reads every table from `dbo/`, and from `stg/` only
+`Cruise`, so the cruise reference other datasets key their events to stays the union of both schemas
+(`swfsc_ichthyo_23`). Unprocessed stations and tows are **not** loaded: they have no counts, and a
+`sample` row for them needs a status the core model does not carry yet. The flat files beside the
+two folders are the 2026-10-14 export the releases through v2026.12.09 were built from.
+
+What the 2026-12-19 `dbo/` changes against the 2026-10-14 export (measured on the files; WS-1219I):
+
+- **Net −1,226:** the bongo port nets of the 14 cruise × tow-type groups in which no port net has an
+  egg or larva row (1977-12 to 1978-08 on JD and VA, 1983-02 TC). They were never sorted; SWFSC
+  removed them from `dbo` (and they are not in `stg/Net`) (`swfsc_ichthyo_29`). The PairoVET port
+  nets and the empty PairoVET starboard nets stay ("It is very common for pairovets to be empty.
+  Those are legit zeros", Ed Weber, 2026-12-19).
+- **Net, Tow, Station +115:** starboard bongo nets of three cruises sorted since October, 202401 RL
+  (36), 202404 SH (58) and 202501 RL (21), with their Larvae, Eggs, LarvaeMeasured, Fish and Inverts
+  rows.
+- **Station −2,967, Tow −5, Cruise −56:** stations without a sorted tow (all but three had no tow at
+  all), five 1978 tows whose only net was an unsorted port net, and the cruises with no sorted tow.
+  All are now in `stg` only; the cruises come back through `stg/Cruise`.
+- Already in the 2026-12-07 export: Inverts −99 (tuna crab, *Grimothea planipes*, moved to
+  unvolumed removals), LarvaeMeasured stage cleared on the five target species with rows of the
+  same count and length merged (total tally unchanged), Cufes −38.
+
+The export is fetched reproducibly by `libs/download_swfsc_ichthyo.R`
+(`fetch_swfsc_ichthyo_export()`: rclone from the Drive folder, md5-checked, an
+`_manifest/export_manifest.csv` beside it), and `scripts/sync_gdrive_to_gcs.sh` mirrors it nightly to
+`gs://calcofi-files-public/_sync/swfsc/ichthyo/`.
+
 ```{r}
 #| label: setup
 
@@ -161,18 +195,65 @@ dir_create(dirname(db_path))
 con <- get_duckdb_con(db_path)
 load_duckdb_extension(con, "spatial")
 
+# SWFSC's export is two schemas (see "Source: SWFSC's dbo and stg schemas" below):
+# dbo/ = processed (sorted) tables, read in full; stg/ = unprocessed events, of
+# which only Cruise is read, for the cruise reference. SWFSC_ICHTHYO_TABLES lists
+# the tables each schema must hold (libs/download_swfsc_ichthyo.R, which also
+# fetches the export where no Drive mount is: the Mac mini)
+source(here("libs/download_swfsc_ichthyo.R"))
+dir_src <- path_expand(glue("{dir_data}/{provider}/{dataset}"))
+for (sch in names(SWFSC_ICHTHYO_TABLES)) {
+  missing <- setdiff(SWFSC_ICHTHYO_TABLES[[sch]],
+                     path_ext_remove(basename(dir_ls(file.path(dir_src, sch), glob = "*.csv"))))
+  if (length(missing))
+    stop(glue("{dir_src}/{sch}/ lacks {paste(missing, collapse = ', ')}: fetch the export with ",
+              "fetch_swfsc_ichthyo_export() (libs/download_swfsc_ichthyo.R)"), call. = FALSE)
+}
+
 # load data using calcofi4db package
-# - reads from local Google Drive mount
+# - reads dbo/ from the provider folder (Drive mount, or its mirror on the mini)
 # - syncs to GCS archive if files changed (creates new timestamped archive)
 # - tracks GCS archive path for provenance
 d <- read_csv_files(
   provider = provider,
   dataset = dataset,
+  subdir = "dbo",
   dir_data = dir_data,
   sync_archive = publish_to_gcs,
   metadata_dir = here("metadata")
 ) # workflows/metadata/{provider}/{dataset}/
 if (!publish_to_gcs) cat("CALCOFI_SKIP_GCS set — source not archived (local verification run)\n")
+
+# the cruise reference is dbo/Cruise ∪ stg/Cruise (swfsc_ichthyo_23): other
+# datasets key their events to cruises whose ichthyoplankton SWFSC has not sorted
+# (198202JD, 198212JD and, since 2026-12-19, every cruise without a sorted tow)
+i_cr      <- which(d$d_csv$data$tbl == "Cruise")
+d_cr_dbo  <- d$d_csv$data$data[[i_cr]]
+csv_cr_stg <- file.path(dir_src, "stg", "Cruise.csv")
+d_cr_stg  <- read_csv(csv_cr_stg, show_col_types = FALSE)  # read as read_csv_files() reads dbo
+stopifnot(
+  "stg/Cruise has the same columns as dbo/Cruise" =
+    identical(names(d_cr_stg), names(d_cr_dbo)))
+# same column types as dbo/Cruise, so the redefinitions apply unchanged
+d_cr_stg <- purrr::imap_dfc(d_cr_stg, \(x, nm) vctrs::vec_cast(x, d_cr_dbo[[nm]]))
+d_cr_both <- inner_join(d_cr_dbo, d_cr_stg, by = "CruiseId", suffix = c("_dbo", "_stg"))
+stopifnot(
+  "CruiseId is unique in dbo/Cruise and in stg/Cruise" =
+    !anyDuplicated(d_cr_dbo$CruiseId) && !anyDuplicated(d_cr_stg$CruiseId),
+  "a cruise in both schemas has the same Cruise and Ship in each" =
+    all(d_cr_both$Cruise_dbo == d_cr_both$Cruise_stg & d_cr_both$Ship_dbo == d_cr_both$Ship_stg))
+d_cr_add <- d_cr_stg |> filter(!CruiseId %in% d_cr_dbo$CruiseId)
+d$d_csv$data$data[[i_cr]] <- bind_rows(d_cr_dbo, d_cr_add)
+d$d_csv$data$nrow[i_cr]   <- nrow(d$d_csv$data$data[[i_cr]])
+if ("nrow" %in% names(d$d_csv$tables))
+  d$d_csv$tables$nrow[d$d_csv$tables$tbl == "Cruise"] <- d$d_csv$data$nrow[i_cr]
+d$source_files$nrow[d$source_files$table == "Cruise"] <- d$d_csv$data$nrow[i_cr]
+stopifnot(
+  "the cruise reference is exactly dbo/Cruise ∪ stg/Cruise" =
+    setequal(d$d_csv$data$data[[i_cr]]$CruiseId, union(d_cr_dbo$CruiseId, d_cr_stg$CruiseId)))
+cat(glue(
+  "Cruise reference: {nrow(d_cr_dbo)} dbo + {nrow(d_cr_add)} stg-only = ",
+  "{d$d_csv$data$nrow[i_cr]} cruises (stg/Cruise md5 {unname(tools::md5sum(csv_cr_stg))})"), "\n")
 
 # show source files summary
 message(glue("Loaded {nrow(d$source_files)} tables from {d$paths$dir_csv}"))
@@ -254,6 +335,57 @@ tbl_stats |>
   datatable(rownames = FALSE, filter = "top")
 ```
 
+### What this notebook relies on in the `dbo` export
+
+Each assumption the rest of the notebook makes about the 2026-12-19 schemas is a named assertion here,
+on what was loaded and before any key is minted.
+
+```{r}
+#| label: check_dbo_export
+
+# the 14 bongo port groups no port net of which was ever sorted (swfsc_ichthyo_29)
+unsorted_port <- tibble::tribble(
+  ~cruise,  ~ship_key,
+  "197712", "JD", "197712", "VA", "197801", "JD", "197801", "VA",
+  "197803", "JD", "197803", "VA", "197804", "JD", "197804", "VA",
+  "197805", "JD", "197807", "JD", "197807", "VA", "197808", "JD",
+  "197808", "VA", "198302", "TC")
+up_in <- paste0("('", unsorted_port$ship_key, "', '", unsorted_port$cruise, "')", collapse = ", ")
+q1 <- function(sql) dbGetQuery(con, sql)[[1]]
+n_dbo <- setNames(d$d_csv$data$nrow, d$d_csv$data$tbl)
+d_dbo_chk <- tibble::tibble(
+  check = c(
+    "every dbo net has its tow",
+    "every dbo tow has its station",
+    "every dbo station has its cruise",
+    "no stg-only event is loaded (site, tow, net = dbo Station, Tow, Net rows)",
+    "the 14 unsorted bongo port groups hold no net",
+    "the cruise reference holds 198202JD and 198212JD (Q09, Q23)"),
+  n_bad = c(
+    q1("SELECT COUNT(*) FROM net n WHERE NOT EXISTS (SELECT 1 FROM tow t WHERE t.tow_uuid = n.tow_uuid)"),
+    q1("SELECT COUNT(*) FROM tow t WHERE NOT EXISTS (SELECT 1 FROM site s WHERE s.site_uuid = t.site_uuid)"),
+    q1("SELECT COUNT(*) FROM site s WHERE NOT EXISTS (SELECT 1 FROM cruise c WHERE c.cruise_uuid = s.cruise_uuid)"),
+    abs(q1("SELECT COUNT(*) FROM site") - n_dbo[["Station"]]) +
+      abs(q1("SELECT COUNT(*) FROM tow") - n_dbo[["Tow"]]) +
+      abs(q1("SELECT COUNT(*) FROM net") - n_dbo[["Net"]]),
+    q1(glue("
+      SELECT COUNT(*) FROM net n JOIN tow t USING (tow_uuid) JOIN site s USING (site_uuid)
+        JOIN cruise c ON c.cruise_uuid = s.cruise_uuid
+      WHERE t.tow_type_key = 'CB' AND n.side = 'P'
+        AND (c.ship_key, strftime(CAST(c.date_ym AS DATE), '%Y%m')) IN ({up_in})")),
+    2 - q1("SELECT COUNT(*) FROM cruise WHERE ship_key = 'JD'
+              AND strftime(CAST(date_ym AS DATE), '%Y%m') IN ('198202', '198212')")))
+d_dbo_chk |> datatable(caption = "Assertions on the dbo export (n_bad must be 0)")
+stopifnot(
+  "every dbo net has its tow"         = d_dbo_chk$n_bad[1] == 0,
+  "every dbo tow has its station"     = d_dbo_chk$n_bad[2] == 0,
+  "every dbo station has its cruise"  = d_dbo_chk$n_bad[3] == 0,
+  "no stg-only event is loaded"       = d_dbo_chk$n_bad[4] == 0,
+  "the 14 unsorted bongo port groups hold no net (SWFSC removed them; swfsc_ichthyo_29)" =
+    d_dbo_chk$n_bad[5] == 0,
+  "the cruise reference holds 198202JD and 198212JD (Q09, Q23)" = d_dbo_chk$n_bad[6] == 0)
+```
+
 ## Establish Primary Keys
 
 **UUID-first approach**: Source tables (site, tow, net) retain their `*_uuid` columns as
@@ -298,7 +430,9 @@ other datasets key events to: 40 euphausiid tows of February 1982 resolved no cr
 (`swfsc_ichthyo_23`). Since the 2026-10-14 export the `Cruise` table is "the union of my stg and dbo
 cruises" (Ed Weber, 2026-10-14; 739 rows): both rows are back with no `Station`, `Tow` or `Net`
 row, beside 48 other cruises with no station (CUFES-only cruises, and cruises only the bottle and
-CTD sources sample). This chunk is the explicit exclusion: it stops the render if either staging
+CTD sources sample). Since the 2026-12-19 export `dbo/Cruise` holds only cruises with sorted tows
+(683) and SWFSC no longer sends the union, so the setup chunk rebuilds it from `dbo/Cruise` ∪
+`stg/Cruise` (744 rows; both 1982 JD cruises are in `stg` only). This chunk is the explicit exclusion: it stops the render if either staging
 cruise has an ichthyoplankton row — a partially sorted cruise must never be counted as zero catch —
 and reports whether its `Cruise` row is present, which is what lets the euphausiids key their 1982
 tows again.
@@ -2045,6 +2179,113 @@ append_sample_measurement(con, glue("
     SELECT net_uuid, 'total_plankton_biomass', totalplankton FROM net)
   WHERE mv IS NOT NULL"))
 
+# ---- download audit 2026-12-16 (findings 39-41) ----
+# The station's own readings, which the projection used to drop, on the SITE
+# sample: Station.BottomDepth (the provider's sounding, beside -- never instead
+# of -- the GEBCO `seafloor_depth_m` the release stamps on every sample: "Depth
+# is a coordinate") and Station.BucketTemp. Verbatim. A BottomDepth deeper than
+# the deepest ocean (11,000 m, the bound bottom_depth_m already carries) is not
+# a depth -- 228 of them in the 2026-12-19 export read as a line and station (83064 = line 83.3 station 64)
+# -- so it is left out, written to data/flagged/bottom_depth_not_a_depth.csv and
+# asked as swfsc_ichthyo_35, never clipped or guessed.
+meas_type_csv <- here("metadata/measurement_type.csv")
+d_meas_type <- register_measurement_types(tibble(
+  measurement_type = c("bottom_depth_station", "bucket_temperature"),
+  description      = c(
+    "Bottom (sea floor) depth the provider recorded at the station occupation (SWFSC Station.BottomDepth); the release's seafloor_depth_m is GEBCO's, stamped separately",
+    "Sea surface temperature of a bucket sample taken at the station occupation (SWFSC Station.BucketTemp)"),
+  units            = c("m", "degC"),
+  valid_min        = c(0, -2),
+  valid_max        = c(11000, 40),
+  derivation       = c(
+    "Station.BottomDepth of the SWFSC export, verbatim; values above 11,000 m (deeper than any ocean) are left out and flagged (swfsc_ichthyo_35). Bound as bottom_depth_m.",
+    "Station.BucketTemp of the SWFSC export, verbatim. Bound as temperature."),
+  is_canonical     = TRUE,
+  `_source_column` = c("BottomDepth", "BucketTemp"),
+  `_source_table`  = "Station",
+  `_source_datasets` = ds_key,
+  grain            = "sample",
+  category         = c("Physical Oceanography", "Physical Oceanography")), meas_type_csv)
+
+d_bd_bad <- dbGetQuery(con, "
+  SELECT s.site_uuid, s.cruise_key, s.site_key, s.latitude, s.longitude, s.bottom_depth
+  FROM site s WHERE s.bottom_depth > 11000 ORDER BY s.cruise_key, s.site_key")
+write_csv(d_bd_bad, here("data/flagged/bottom_depth_not_a_depth.csv"), na = "")
+append_sample_measurement(con, glue("
+  SELECT {ns_key(ds_key, 'site', 'site_uuid')}, '{ds_key}', mt, mv, NULL::VARCHAR
+  FROM (
+    SELECT site_uuid, 'bottom_depth_station' mt, CAST(bottom_depth AS DOUBLE) mv FROM site
+     WHERE bottom_depth <= 11000 UNION ALL
+    SELECT site_uuid, 'bucket_temperature', CAST(bucket_temp AS DOUBLE) FROM site)
+  WHERE mv IS NOT NULL AND NOT isnan(mv)"))
+
+# obs_attribute `species_code`: where codes share one AphiaID their counts are
+# summed into one obs row (above), which hides the provider's own code. For every
+# taxon_key that more than one code keys, each (net, taxon_key, life_stage) gets
+# one row per SWFSC code it summed: bin_value = SppCode, bin_label = SWFSC's
+# verbatim name, count = that code's tally. The code stays recoverable per net;
+# obs is untouched (finding 41).
+invisible(dbExecute(con, glue("
+  CREATE OR REPLACE TEMP TABLE shared_key AS
+  SELECT taxon_key FROM dataset_taxon WHERE dataset_key = '{ds_key}' AND taxon_key IS NOT NULL
+  GROUP BY 1 HAVING COUNT(DISTINCT ds_taxa_code) > 1")))
+d_meas_type <- register_measurement_types(tibble(
+  measurement_type = "species_code",
+  description      = "The provider's own species code counted under this row's taxon_key, where several codes share one taxon_key (bin_value = the code, bin_label = the provider's name for it, count = its tally)",
+  derivation       = "swfsc_ichthyo: Eggs/Larvae/Inverts SppCode, for the taxon_keys that more than one SppCode resolves to (codes sharing an AphiaID are summed in obs).",
+  is_canonical     = TRUE,
+  `_source_column` = "SppCode",
+  `_source_table`  = "ichthyo",
+  `_source_datasets` = ds_key,
+  grain            = "attribute",
+  category         = "Fish Eggs & Larvae"), meas_type_csv)
+append_obs_attribute(con, glue("
+  SELECT '{ds_key}', {ns_key(ds_key, 'net', 'i.net_uuid')},
+         dt.taxon_key, i.life_stage, 'species_code',
+         CAST(i.species_id AS DOUBLE), dt.ds_scientific_name,
+         CAST(SUM(i.tally) AS INTEGER), NULL::VARCHAR
+  FROM ichthyo i
+  JOIN net n USING (net_uuid) JOIN tow t USING (tow_uuid) JOIN site s USING (site_uuid)
+  JOIN dataset_taxon dt ON dt.dataset_key = '{ds_key}'
+                       AND dt.ds_taxa_code = CAST(i.species_id AS VARCHAR)
+  WHERE i.measurement_type IS NULL AND dt.taxon_key IN (SELECT taxon_key FROM shared_key)
+  GROUP BY i.net_uuid, dt.taxon_key, i.life_stage, i.species_id, dt.ds_scientific_name"))
+
+# regressions (findings 39-41): each reading reaches sample_measurement exactly
+# once per site that has it; the per-code rows add back up to their obs row
+d_site_sm <- dbGetQuery(con, glue("
+  SELECT measurement_type, COUNT(*) AS n, MIN(measurement_value) AS v_min, MAX(measurement_value) AS v_max
+  FROM sample_measurement WHERE sample_key LIKE '{ds_key}:site:%' GROUP BY 1 ORDER BY 1"))
+n_bd_src <- dbGetQuery(con, "SELECT COUNT(bottom_depth) FROM site")[[1]]
+n_bt_src <- dbGetQuery(con, "SELECT COUNT(bucket_temp) FROM site")[[1]]
+d_code_sum <- dbGetQuery(con, "
+  SELECT COUNT(*) AS n_obs,
+         COUNT(*) FILTER (WHERE o.measurement_value IS DISTINCT FROM a.n) AS n_mismatch
+  FROM obs o
+  JOIN (SELECT sample_key, taxon_key, life_stage, SUM(count) AS n FROM obs_attribute
+        WHERE measurement_type = 'species_code' GROUP BY ALL) a
+    USING (sample_key, taxon_key, life_stage)")
+n_shared_obs <- dbGetQuery(con, "
+  SELECT COUNT(*) FROM obs WHERE taxon_key IN (SELECT taxon_key FROM shared_key)")[[1]]
+stopifnot(
+  "every provider BottomDepth that is a depth reaches sample_measurement (finding 39)" =
+    d_site_sm$n[d_site_sm$measurement_type == "bottom_depth_station"] == n_bd_src - nrow(d_bd_bad),
+  "every provider BucketTemp reaches sample_measurement (finding 40)" =
+    d_site_sm$n[d_site_sm$measurement_type == "bucket_temperature"] == n_bt_src,
+  "every obs row of a shared taxon_key has its per-code rows, and they sum to it (finding 41)" =
+    d_code_sum$n_obs == n_shared_obs && d_code_sum$n_mismatch == 0,
+  "the site readings are declared and in bounds" =
+    all(check_measurement_bounds(con, "sample_measurement", mt = d_meas_type, dataset_key = ds_key) |>
+          filter(measurement_type %in% c("bottom_depth_station", "bucket_temperature")) |>
+          pull(status) == "ok"))
+cat(glue(
+  "site readings: bottom_depth_station {format(n_bd_src - nrow(d_bd_bad), big.mark = ',')} ",
+  "of {format(n_bd_src, big.mark = ',')} BottomDepth ({nrow(d_bd_bad)} above 11,000 m flagged); ",
+  "bucket_temperature {format(n_bt_src, big.mark = ',')}\n",
+  "species_code: {dbGetQuery(con, 'SELECT COUNT(*) FROM shared_key')[[1]]} taxon_keys shared by several codes; ",
+  "{format(n_shared_obs, big.mark = ',')} obs rows carry their per-code tallies in obs_attribute\n"))
+d_site_sm |> datatable(caption = "Station readings on the site sample (sample_measurement)")
+
 core <- list(
   sample             = dbGetQuery(con, "SELECT COUNT(*) FROM sample")[[1]],
   obs                = dbGetQuery(con, "SELECT COUNT(*) FROM obs")[[1]],
@@ -2086,8 +2327,8 @@ stopifnot(
   "obs must carry no size/stage rows" =
     dbGetQuery(con, "SELECT COUNT(*) FROM obs
                      WHERE measurement_type <> 'abundance'")[[1]] == 0,
-  "obs_attribute must hold exactly body_length + stage" =
-    setequal(d_attr$measurement_type, c("body_length", "stage")),
+  "obs_attribute must hold exactly body_length + stage + species_code" =
+    setequal(d_attr$measurement_type, c("body_length", "stage", "species_code")),
   "the net -> tow -> site chain must resolve" =
     dbGetQuery(con, "SELECT COUNT(*) FROM sample c
                      LEFT JOIN sample p ON c.parent_sample_key = p.sample_key

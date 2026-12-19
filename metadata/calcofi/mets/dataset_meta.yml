@@ -17,13 +17,18 @@
     chlorophyll fluorescence, while onboard weather instruments record wind
     speed and direction, air temperature, atmospheric pressure, and solar
     radiation. Temperature, salinity, and chlorophyll fluorescence are
-    calibrated against CalCOFI's 0 to 7 meter bottle measurements using
-    polynomial or linear regression, and the corrected values replace the raw
-    sensor readings in the final data. Data quality varies by cruise, with
-    chlorophyll and salinity data unavailable for some cruises. This dataset
-    supports characterization of surface ocean conditions along the CalCOFI
-    cruise track, for researchers studying environmental variability across
-    CalCOFI surveys.
+    calibrated against CalCOFI's near-surface bottle measurements using
+    polynomial or linear regression, and the final data carry the corrected
+    values beside the raw sensor readings, which are kept. Data quality varies
+    by cruise, with chlorophyll and salinity data unavailable for some cruises.
+    This dataset supports characterization of surface ocean conditions along
+    the CalCOFI cruise track, for researchers studying environmental
+    variability across CalCOFI surveys.
+    In this copy all times are UTC. The corrected series are
+    pred_temp_c, pred_sal_psu and pred_chl (chlorophyll-a estimated from the
+    bottle calibration, µg/L); in the 2016-2022 files the fluorometer reading
+    itself is raw sensor output in volts (chl_fluor_v), not calibrated
+    chlorophyll, while the 2010-2015 files give it in µg/L (chl_fluor).
   # no year: calcofi.org states no publication date and the files are scraped per
   # cruise, so there is no dated export to cite — see questions.csv Q31 (proposed
   # access-year form). Left as-is; check_dataset_citation() reports no_year, exempt.
@@ -53,8 +58,12 @@
     - "Wind Speed and Direction"
     - "Dissolved Oxygen"
     - "CalCOFI Network"
-  # source: caloos-sheet row 15, 2026-09-05; matches Q07's Pred_Temp/Pred_Sal/Pred_Chl context
-  quality_control_md: 'QC flags present: Yes. Underway temperature, salinity, and chlorophyll fluorescence calibrated against CalCOFI 0-7m bottle measurements using polynomial/linear regression fits. Derived variables (Pred_Temp, Pred_Sal, Pred_Chl) replace raw TSG measurements in final data.'
+  # source: caloos-sheet row 15, 2026-09-05; matches Q07's Pred_Temp/Pred_Sal/Pred_Chl context.
+  # Corrected 2026-12-19 (Betty Huang's download audit, finding 5): the derived variables sit
+  # BESIDE the raw readings in every file, they do not replace them, and the provider's own
+  # processing notes (CC1804UW/CC1806UW workbooks) give the calibration bottles as 0-12 m, so
+  # the depth is no longer stated here
+  quality_control_md: 'QC flags present: Yes. Underway temperature, salinity, and chlorophyll fluorescence calibrated against CalCOFI near-surface bottle measurements (0 to 12 m in the 2016-2022 processing notes) using polynomial/linear regression fits. The derived variables (Pred_Temp, Pred_Sal, Pred_Chl; published as pred_temp_c, pred_sal_psu, pred_chl) are given alongside the raw TSG and fluorometer readings, which are kept.'
   # source: caloos-sheet row 15, 2026-09-05
   maintenance: Quarterly; ongoing
   # GCMD Science Keywords, proposed by WS-R1 from the category + measurement types;

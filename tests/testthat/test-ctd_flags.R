@@ -64,6 +64,30 @@ test_that("a derived row inherits its sensor's 8/9, 9 over 8, and keeps its own 
   expect_equal(count_uninherited_flags(con, "sigma_theta_2", c("temperature_2", "salinity_2")), 0L)
 })
 
+test_that("a blanked sensor's raw flag still reaches the sigma (0511NH cast 066d, audit item 17)", {
+  con <- fixture(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  # c4, 85 m: Temp2 and Salt2 NaN in the file (no long row), Temp2Q / Salt2Q 9, SigThetaTS2 unflagged
+  DBI::dbExecute(con, "INSERT INTO ctd_measurement VALUES
+    ('c4', 85, 'sigma_theta_2', 26.708, NULL), ('c4', 85, 'sigma_theta_1', 25.7381, NULL),
+    ('c4', 85, 'temperature_1', 10.19, NULL), ('c4', 86, 'sigma_theta_2', 26.7, NULL)")
+  DBI::dbExecute(con, "CREATE TABLE raw_flags AS SELECT * FROM (VALUES
+    ('c4', 85.0, 'temperature_2', '9.0'), ('c4', 85.0, 'salinity_2', '9'),
+    ('c4', 86.0, 'temperature_2', NULL), ('c4', 85.0, 'temperature_1', NULL))
+    AS t(ctd_cast_uuid, depth_m, measurement_type, measurement_qual)")
+  # without the raw flags the blanked sensor is invisible: the regression this guards
+  expect_true(is.na(qual_of(con, "c4", 85, "sigma_theta_2")))
+  expect_equal(count_uninherited_flags(con, "sigma_theta_2", c("temperature_2", "salinity_2"),
+                                       raw_flags = "raw_flags") > 0, TRUE)
+  inherit_sensor_flags(con, "sigma_theta_2", c("temperature_2", "salinity_2"), raw_flags = "raw_flags")
+  expect_equal(qual_of(con, "c4", 85, "sigma_theta_2"), "9")
+  expect_true(is.na(qual_of(con, "c4", 86, "sigma_theta_2")))  # raw code NULL: untouched
+  expect_true(is.na(qual_of(con, "c4", 85, "sigma_theta_1")))  # sensor 1 is fine
+  expect_equal(count_uninherited_flags(con, "sigma_theta_2", c("temperature_2", "salinity_2"),
+                                       raw_flags = "raw_flags"), 0L)
+  # the long table's own flags (bins 1-3 of the fixture) are inherited in the same call
+  expect_equal(count_uninherited_flags(con, "sigma_theta_2", c("temperature_2", "salinity_2")), 0L)
+})
+
 test_that("sensor 1 and sensor 2 do not cross, and the rule is idempotent", {
   con <- fixture(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
   inherit_sensor_flags(con, "sigma_theta_1", c("temperature_1", "salinity_1"))

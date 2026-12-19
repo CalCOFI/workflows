@@ -66,3 +66,29 @@ test_that("no concentration without positive minutes and positive pump speeds at
   expect_equal(e$conc_ok, rep(FALSE, 5))
   expect_true(all(is.na(cufes_egg_concentration(10, e$duration_min, e$pump_speed_mean, e$conc_ok))))
 })
+
+test_that("the per-sample readings are 16 types, each with a non-negative or physical bound", {
+  mt <- cufes_sample_measurement_types()
+  expect_equal(nrow(mt), 16)
+  expect_false(anyDuplicated(mt$measurement_type) > 0)
+  expect_true(all(c("cufes_stop_latitude", "cufes_stop_longitude", "cufes_minutes_sampled",
+                    "cufes_volume_pumped", "cufes_start_pump_speed", "cufes_stop_temperature")
+                  %in% mt$measurement_type))
+  expect_true(all(!is.na(mt$valid_min)))
+  expect_equal(mt$valid_max[mt$measurement_type == "cufes_start_temperature"], 40)
+  expect_true(is.na(mt$valid_max[mt$measurement_type == "cufes_stop_pump_speed"]))
+  expect_match(mt$description[mt$measurement_type == "cufes_stop_wind_speed"], "StopWindSpeed")
+})
+
+test_that("a reading is emitted verbatim; an empty or NaN cell is no row (audit finding 32)", {
+  mt <- cufes_sample_measurement_types()
+  d <- as.data.frame(setNames(rep(list(c(1.5, NA)), nrow(mt)), mt$source_column))
+  d$cufes_uuid <- c("a", "b")
+  d$start_salinity <- c(NaN, 33.1)
+  m <- cufes_sample_measurements(d)
+  expect_equal(nrow(m), 16)  # 15 types for "a" (its salinity is NaN), 1 for "b"
+  expect_equal(m$measurement_value[m$cufes_uuid == "b"], 33.1)
+  expect_equal(sum(m$cufes_uuid == "a"), 15)
+  expect_true(all(m$measurement_value[m$cufes_uuid == "a"] == 1.5))
+  expect_error(cufes_sample_measurements(d[, -1]), "lacks column")
+})
