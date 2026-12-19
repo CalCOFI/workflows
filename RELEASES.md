@@ -49,6 +49,45 @@ dataset is `in_release: true` from this release.
 `sample_track`; fewer `farallon_bird-mammal` mammal rows after 2004. Cite the lab's Zenodo record
 when you use the sightings.
 
+## IFCB phytoplankton from the CalCOFI CTD (2022-2026) joins the release, with the provider's consent
+
+`sccoos_ifcb-ctd` has been staged but held since 2026-10-23 (`in_release: false`) while its provider
+reviewed it in a private preview. Vivian (Lin) Hou, who prepared the summary for Andy Allen's
+Imaging FlowCytobot (IFCB) program (JCVI / SIO), agreed to its publication in the preview's decision
+form on 2026-12-08 (the dataset's consent question, Q17, which `check_dataset_consent()` reads). The
+dataset is `in_release: true` from this release. The v2026.11.04 entry that says it was held out was
+true when written and is not rewritten.
+
+- **What enters.** 671 IFCB samples (Surface and deep-chlorophyll-maximum bottles) on 10 cruises,
+  2022-08-14 to 2026-07-12, as 671 `sample` rows (one per IFCB bin, 19 to 132 per cruise); 37,468
+  `obs` rows, `ifcb_abundance` (images per ml) and `ifcb_biovolume` (um3 per ml) for each taxon seen in
+  each bin (18,734 of each; 103 taxa, 102 keyed to WoRMS, 39 of them also in other datasets'
+  vocabularies); 29,658 `obs_attribute` rows that split each headline by the four
+  equivalent-spherical-diameter classes (`ifcb_size_class`, `bin_label` the class, `count` the images);
+  and 671 `sample_measurement` rows, `ifcb_volume_analyzed` (ml), the denominator of the abundance.
+  Detections only: a taxon absent from a bin has no row, and no zero is written (Q09).
+- **License, DOI and citation are the CalOOS sheet's, not yet the provider's word.** The dataset
+  records CC0-1.0 and DOI 10.6075/J05Q4WFB from the CalOOS dataset sheet; the DOI's DataCite record
+  says CC BY 4.0 and cites Allen (2025), so the two disagree, and the citation text
+  ("CalCOFI - Scripps Institution of Oceanography") carries no year. Q01 (license and DOI cover the
+  summary table?) and Q02 (authors, citation, funders) are asked and unanswered; `check_dataset_citation()`
+  reports the drift as a warning and exempts the missing year while Q02 is open.
+- **Still open.** Q03: "unidentified cells" (four classifier classes with no taxon) are 197,900 of
+  530,927 images (37%) and a dataset-local class in 668 of 671 bins (1,336 `obs` rows), kept as the
+  provider has it. Q04: 120 cells of the kingdom Animalia (zooplankton and nauplii classes) in 101 bins
+  (202 `obs` rows). Q10: the provider's Hemiaulus resolves to Eucampia in WoRMS and is summed into it in
+  26 bins. Q11: `Count` is images, not cells, so a chain of diatoms counts once. Q15: two bins were
+  analysed in under 2 ml (1.376 and 1.647 ml) and seven in under 3 ml; none is dropped. Q16: two bins
+  with blank positions took them from the provider's metadata file, and one bin has no depth (Q05).
+  The bins are not linked to their bottle samples (Q08).
+
+**Consumers:** a new dataset key `sccoos_ifcb-ctd` in `sample`, `obs_bio` (realm `bio`) and
+`obs_attribute`; four new measurement types (`ifcb_abundance`, `ifcb_biovolume`, `ifcb_size_class`,
+`ifcb_volume_analyzed`); `taxon` and `dataset_taxon` rows for the 103 taxa, one of them
+(`sccoos_ifcb-ctd:unidentified_cells`) a dataset-local key with no `worms_id`. Abundance counts
+images, so for chain-forming diatoms it is not cells per ml (Q11). Cite the provider's DOI
+10.6075/J05Q4WFB with the license caveat above until Q01 is answered.
+
 # v2026.12.09
 
 ## Bottle values: only observations feed anything derived, and every record is back with its record indicator
