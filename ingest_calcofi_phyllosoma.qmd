@@ -250,15 +250,40 @@ append_obs(con, glue("
 # obs_attribute — stage frequency: phyllosoma_stage_N -> ('stage', bin_value=N,
 # count). Zero-count stages are dropped: a stage column of 0 within a tow that
 # did catch phyllosoma is an absence already implied by the headline.
-# The count is the provider's value as given, never CAST to INTEGER: tow 679
-# (aliquot adjustment 1.0917) reports stages 1-2 as 6.55 and 1.09, a subsample
-# count scaled to the whole sample, which the cast rounded to 7 and 1
-# (download audit 2026-12-16, item 49; obs_attribute.count is DOUBLE since
-# calcofi4db's development version after 4.44.2).
+# The count is the provider's value as given, never rounded: tow 679 (aliquot
+# adjustment 1.0917) reports stages 1-2 as 6.55 and 1.09, a subsample count scaled
+# to the whole sample, which a CAST to INTEGER published as 7 and 1 (download audit
+# 2026-12-16, item 49). `obs_attribute.count` stays INTEGER for every dataset (a
+# DOUBLE would re-hash and retype every dataset's attribute table), so a whole
+# value is a `stage` row (bin_value = stage, count = the value) and a fractional
+# one is a `stage_count_scaled` row: the provider's value in bin_value, the stage
+# in bin_label, count NULL -- the measured-quantity-on-an-attribute shape of
+# sighting_angle / perp_distance. calcofi4db's append_obs_attribute() refuses a
+# fractional count rather than rounding it.
+d_meas_type <- register_measurement_types(tibble(
+  measurement_type = "stage_count_scaled",
+  description = paste(
+    "Number of individuals of one developmental stage when the provider's count is",
+    "fractional, because it scaled a subsample count to the whole sample (obs_attribute:",
+    "the count in bin_value, the stage number in bin_label, count NULL); a whole count is",
+    "a 'stage' row"),
+  units = "count", valid_min = 0, is_canonical = TRUE,
+  `_source_column` = paste0("stage_", 1:11, collapse = "; "),
+  `_source_table` = "phyllosoma_measurement", `_source_datasets` = ds_key,
+  grain = "attribute"), path = meas_type_csv)
+
 append_obs_attribute(con, glue("
   SELECT '{ds_key}', {ns_key(ds_key, 'tow', 'tw.tow_id')},
-         mx.taxon_key, mx.life_stage, mx.measurement_type, mx.bin_value,
-         NULL::VARCHAR, m.measurement_value, NULL::VARCHAR
+         mx.taxon_key, mx.life_stage,
+         CASE WHEN m.measurement_value = round(m.measurement_value)
+              THEN mx.measurement_type ELSE 'stage_count_scaled' END,
+         CASE WHEN m.measurement_value = round(m.measurement_value)
+              THEN mx.bin_value ELSE m.measurement_value END,
+         CASE WHEN m.measurement_value = round(m.measurement_value)
+              THEN NULL::VARCHAR ELSE CAST(CAST(mx.bin_value AS INTEGER) AS VARCHAR) END,
+         CASE WHEN m.measurement_value = round(m.measurement_value)
+              THEN CAST(m.measurement_value AS INTEGER) END,
+         NULL::VARCHAR
   FROM phyllosoma_measurement m JOIN phyllosoma_tow tw USING (tow_id)
   JOIN _measurement_taxon mx ON mx.dataset_key = '{ds_key}'
                             AND mx.raw_measurement_type = m.measurement_type
@@ -370,20 +395,24 @@ cat(glue("obs parity: {format(n_obs, big.mark = ',')} headline rows; ",
          "across {d_bins$n} stages ({d_bins$lo}-{d_bins$hi})"), "\n")
 
 # regressions from the download audit (2026-12-16) ----
-# item 49: every stage bin equals the source's stage value exactly (no rounding)
+# item 49: every stage value reaches the core exactly as given (no rounding): a
+# whole one as a `stage` row's count, a fractional one as stage_count_scaled's bin_value
 n_stage_diff <- dbGetQuery(con, glue("
   SELECT COUNT(*) FROM phyllosoma_measurement m
   JOIN _measurement_taxon mx ON mx.dataset_key = '{ds_key}'
    AND mx.raw_measurement_type = m.measurement_type AND mx.target = 'attribute'
   LEFT JOIN obs_attribute a
     ON a.sample_key = {ns_key(ds_key, 'tow', 'm.tow_id')}
-   AND a.measurement_type = 'stage' AND a.bin_value = mx.bin_value
+   AND ((a.measurement_type = 'stage' AND a.bin_value = mx.bin_value)
+     OR (a.measurement_type = 'stage_count_scaled'
+         AND a.bin_label = CAST(CAST(mx.bin_value AS INTEGER) AS VARCHAR)))
   WHERE m.measurement_value > 0
-    AND (a.count IS NULL OR abs(a.count - m.measurement_value) > 1e-9)"))[[1]]
+    AND (a.sample_key IS NULL OR abs(COALESCE(CAST(a.count AS DOUBLE), a.bin_value)
+                                     - m.measurement_value) > 1e-9)"))[[1]]
 d_679 <- dbGetQuery(con, glue("
-  SELECT bin_value, count FROM obs_attribute
-  WHERE sample_key = {ns_key(ds_key, 'tow', '679')} AND measurement_type = 'stage'
-  ORDER BY bin_value"))
+  SELECT bin_label, bin_value FROM obs_attribute
+  WHERE sample_key = {ns_key(ds_key, 'tow', '679')} AND measurement_type = 'stage_count_scaled'
+  ORDER BY bin_label"))
 # item 48: effort and record-keeping fields reach the core, one row per tow that has them
 d_eff <- dbGetQuery(con, glue("
   SELECT
@@ -430,7 +459,7 @@ d_scale <- dbGetQuery(con, "
 stopifnot(
   "stage counts are the provider's values, never rounded (audit item 49)" = n_stage_diff == 0,
   "tow 679 keeps its scaled stage counts 6.55 and 1.09 (audit item 49)" =
-    isTRUE(all.equal(d_679$count[d_679$bin_value %in% 1:2], c(6.55, 1.09))),
+    identical(d_679$bin_label, c("1", "2")) && isTRUE(all.equal(d_679$bin_value, c(6.55, 1.09))),
   "every tow with a volume carries volume_sampled (audit item 48)" = d_eff$n_vol == d_eff$n_vol_src,
   "every tow with an aliquot % carries aliquot_pct (audit item 48)" = d_eff$n_ali == d_eff$n_ali_src,
   "every tow carries its provider ship code, sorting lab and study flag (audit item 48)" =

@@ -73,9 +73,10 @@ Dungeness crab, krill, lobster larvae and mesopelagic fish:
   and station labels (`obs_attribute`); 24 more tows reach a `cruise_key` through their own cruise
   label (325 stay without one: their cruises are not in the SWFSC cruise list). The tow's maximum
   depth is not published yet (Q18).
-- **Lobster larvae (phyllosoma) keep the provider's counts and effort.** Tow 679's stage counts read
-  6.55 and 1.09 again (they were rounded to 7 and 1); `obs_attribute.count` is now a decimal column
-  for every dataset. Each tow carries the volume of water it filtered (`volume_sampled`, m³, 1,859
+- **Lobster larvae (phyllosoma) keep the provider's counts and effort.** Tow 679's stages 1 and 2
+  read 6.55 and 1.09 again (they were rounded to 7 and 1): a count the provider scaled to a
+  fraction is a `stage_count_scaled` row, the value in `bin_value` and the stage in `bin_label`;
+  `obs_attribute.count` stays a whole number for every dataset. Each tow carries the volume of water it filtered (`volume_sampled`, m³, 1,859
   tows; the source labels it ml/1000 m³, Q05), its aliquot (`aliquot_pct`) and, on 84 tows, the
   factor the counts were scaled by (`aliquot_adjustment`), plus its sorting lab, study flag and ship
   code. The counts are already scaled to the whole sample, so per-1000 m³ densities need no further
@@ -86,7 +87,7 @@ Dungeness crab, krill, lobster larvae and mesopelagic fish:
 - **`abundance` no longer says to multiply by a haul factor** for every dataset: only the SWFSC fish
   egg and larva tows carry one.
 
-**Consumers:** 18 new measurement types; `obs_attribute.count` is `DOUBLE`; ZooDB region-pool
+**Consumers:** 19 new measurement types; ZooDB region-pool
 `sample_key`s change; phyllosoma and mesopelagic counts gain per-1000 m³ densities in `obs_bio`.
 
 # v2026.12.09
