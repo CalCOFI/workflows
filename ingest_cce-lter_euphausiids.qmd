@@ -844,15 +844,14 @@ cat(glue("vocabulary: {n_staged} species staged; taxon {n_taxon}, ",
 # worms:110513 (Euphausiidae) and nulled life_stage in the old release arm.
 
 # the tow spans the surface to the provider's MaxDepth (a double-oblique tow
-# "fished nominally from 210 meters to the surface, depth permitting"). HELD
-# (2026-12-19, audit finding 33): on 46 shallow-station tows MaxDepth is 11-180 m
-# below the charted seafloor (an estimate from wire out, like ichthyo's NetDepth),
-# and release v2026.12.09 already counts 685 samples over the seafloor against the
-# DEPTH_SEAFLOOR_OVER_MAX ratchet of 694, so publishing it fails the release (731).
-# Whether this dataset joins DEPTH_NOMINAL_DATASETS with its own ratchet is Ben's
-# decision (Q18); until then depth_max_m stays NULL as in every release so far, and
-# the value is read, kept in euphausiids_tow and asserted below.
-KRILL_DEPTH_PUBLISH <- FALSE
+# "fished nominally from 210 meters to the surface, depth permitting"). On 46
+# shallow-station tows MaxDepth is 11-180 m below the charted seafloor (an estimate
+# from wire out, like ichthyo's NetDepth). Published from v2026.12.19 by the data
+# manager's decision of 2026-12-19 (Q18): release_database.qmd measures this
+# dataset's depths apart (DEPTH_NOMINAL_DATASETS) with its own ratchet
+# (DEPTH_SEAFLOOR_NOMINAL_OVER_MAX), and the exceedances are under review in
+# workflows#332. Set FALSE to hold the depth back again.
+KRILL_DEPTH_PUBLISH <- TRUE
 append_sample(con, sample_arm_self(
   ds_key, "euphausiids_tow", "tow_id", "tow", site_expr = "site_key",
   depth_min = if (KRILL_DEPTH_PUBLISH) "0::DOUBLE" else "NULL::DOUBLE",
