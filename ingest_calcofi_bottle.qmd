@@ -33,6 +33,7 @@ calcofi:
     - {table: sample, shared: true, note: "core event dimension (cast -> bottle adjacency list)"}
     - {table: obs, shared: true, note: "core observations (env, bottle hydrography)"}
     - {table: sample_measurement, shared: true, note: "cast conditions + bottom depth"}
+    - {table: obs_attribute, shared: true, note: "per obs value that is not the source's own: a bottle averaged with its RecInd 6 duplicate (mean_with_duplicate_bottle), and the provider's quality code an answer replaced (qual_before_override)"}
     - {table: obs_bottle_full, supplemental: true, note: "every bottle record with its RecInd (rec_ind), the records obs leaves out (RecInd 4, 6 and 7: undefined, extra and interpolated) included"}
     - {table: measurement_type, shared: true, note: "shared registry across bottle/ctd/dic"}
   erd:
@@ -174,6 +175,21 @@ load_duckdb_extension(con, "spatial")
 #| label: read_csv_files
 
 d_meas_type <- read_measurement_type(meas_type_csv)
+
+# the cast file's two integrated values, per cast (Betty Huang's download audit, 2026-12-16,
+# finding 26): IntChl on 13,415 casts and IntC14 on 2,288, read until now and dropped. They are
+# the provider's values, so they ride with this dataset's cast conditions into
+# sample_measurement; register_measurement_types() only appends, so a re-run changes nothing
+d_meas_type <- register_measurement_types(tibble::tribble(
+  ~measurement_type, ~description, ~units, ~is_canonical, ~`_source_column`, ~`_source_table`,
+  ~`_source_datasets`, ~grain, ~category,
+  "chl_integrated_bottle",
+  "Chlorophyll-a integrated over the cast's bottles, per half light day (the bottle database's IntChl)",
+  "mg/m2/hld", TRUE, "int_chl", "casts", "calcofi_bottle", "sample", "Productivity & Pigments",
+  "c14_integrated",
+  "Primary productivity (14C assimilation) integrated over the cast's bottles, per half light day (the bottle database's IntC14)",
+  "mgC/m2/hld", TRUE, "int_c14", "casts", "calcofi_bottle", "sample", "Productivity & Pigments"),
+  meas_type_csv)
 
 d <- read_csv_files(
   provider = provider,
@@ -708,15 +724,16 @@ corrupt record, not a second opinion. The rule is written for the class, and tod
 removes exactly those two values.
 
 Three more series gained bounds the same day. **Nitrate**: seven bottles read 56–95
-µmol/L (bottle ids 508764–508823, one cruise) beside 0.6–0.97 µmol/L phosphate, 6–10
-µmol/L silicate and 4.3–6.1 ml/L oxygen — a nitrate:phosphate ratio near 100 in
-oxygenated water, which no ocean holds (the deep North Pacific, the world's most
-nitrate-rich water, sits in the 40s at a ratio near 15); they read like a slipped decimal.
-The ceiling of 60 µmol/L sits above CalCOFI's real deep tail, which runs continuously to
-52 µmol/L, and removes six of the seven (66–95); the seventh, 56.0, is impossible only by
-its phosphate, not by its size, so a bound cannot take it without cutting into that tail
-and it stays until the provider answers question 14. The floor of −1 keeps the five
-blank-subtraction negatives (to −0.4). **Chlorophyll-a** and **phaeopigment** get floors
+µmol/L (bottle ids 508764–508823, cruise 1976-02-31AX) beside 0.6–0.97 µmol/L phosphate,
+6–10 µmol/L silicate and 4.3–6.1 ml/L oxygen — a nitrate:phosphate ratio near 100 in
+oxygenated water, which no ocean holds; they read like a slipped decimal. A ceiling of 60
+µmol/L deleted six of them (66–95: four observed bottles and two RecInd 7 records) until
+2026-12-19. **The ceiling is gone** (Betty Huang's download audit, finding 24): a bound is a
+sentinel guard, never the test of "valid", and the provider has since answered question
+14 by distrusting every nitrate of that cruise, which § Apply Provider Answers flags 8.
+So the six values are back, as the provider wrote them, flagged 8: `qual_ok` keeps them
+out of everything derived. The floor of −1 keeps the five blank-subtraction negatives
+(to −0.4) and catches a sentinel. **Chlorophyll-a** and **phaeopigment** get floors
 only — −1 and −5, which keep the rounding negatives of the acid-ratio calculation
 (phaeopigment to −3.89; calcofi.org notes chlorophyll-b reads as phaeopigment) and catch
 a sentinel — and no ceiling: a red-tide bloom off San Diego reaches tens of µg/L, and the
@@ -736,7 +753,18 @@ bottle_bounds <- tibble::tribble(
   "oxygen_ml_l",           -0.5,          15,
   "oxygen_umol_kg",         -20,         700,
   "oxygen_saturation",       -1,         250,
-  "nitrate",                 -1,          60,
+  # no ceiling since 2026-12-19: the six values above 60 (cruise 1976-02-31AX) are flagged 8
+  # by the provider's answer to Q14 instead of deleted (download audit, finding 24)
+  "nitrate",                 -1,          NA,
+  # the replicate carbonate series, empty until calcofi4db 4.45.0 read the whole file's
+  # types (finding 23): the same bounds as replicate 1 and as the CTD's pH
+  "dic_rep2",                 0,        5000,
+  "alkalinity_rep2",          0,        5000,
+  "ph_rep1",                  6,           9,
+  "ph_rep2",                  6,           9,
+  # the cast's integrated chlorophyll and primary production (finding 26): a floor only
+  "chl_integrated_bottle",    0,          NA,
+  "c14_integrated",           0,          NA,
   "chlorophyll_a",           -1,          NA,
   "phaeopigment",            -5,          NA)
 d_meas_type <- declare_measurement_bounds(bottle_bounds, meas_type_csv)
@@ -1599,10 +1627,26 @@ source(here("libs/bottle_answers.R"))
 dir_meta <- here(glue("metadata/{provider}/{dataset}"))
 
 # quality codes ----
+# the provider's own code stays recoverable: every code an override changes is kept in
+# `qual_overridden` (bottle, type, the code before and after) and published in obs_attribute
+# (bin_label 'qual_before_override', § Average the Duplicate Bottles) — Betty Huang's download
+# audit, 2026-12-16, finding 25: the override replaced the code and the original was lost
+dbExecute(con, "CREATE OR REPLACE TEMP TABLE qual_before AS
+  SELECT bottle_id, measurement_type, measurement_qual FROM bottle_measurement")
 qual_ov <- read_qual_overrides(path(dir_meta, "qual_overrides.csv"))
 qual_ov <- apply_qual_overrides(
   con, qual_ov, tbl = "bottle_measurement", bottle_tbl = "bottle", cast_tbl = "casts",
   removed_tbl = "bottle_measurement_removed")
+dbExecute(con, "CREATE OR REPLACE TABLE qual_overridden AS
+  SELECT m.bottle_id, m.measurement_type, b.measurement_qual AS qual_before,
+         m.measurement_qual AS qual_after
+  FROM bottle_measurement m JOIN qual_before b USING (bottle_id, measurement_type)
+  WHERE m.measurement_qual IS DISTINCT FROM b.measurement_qual")
+invisible(dbExecute(con, "DROP TABLE qual_before"))
+stopifnot("every code an override changed is kept with its original" =
+  dbGetQuery(con, "SELECT COUNT(*) FROM qual_overridden")[[1]] == sum(qual_ov$n_changed))
+say(glue("provider codes kept beside the override: ",
+         "{dbGetQuery(con, 'SELECT COUNT(*) FROM qual_overridden')[[1]]}"))
 qual_ov |>
   select(question_label, scope, scope_value, measurement_type, qual,
          n_matched, n_changed, n_removed_upstream, reason) |>
@@ -1707,7 +1751,9 @@ append_sample(con, glue("
 #         1969-1983 carry nothing else                                 -> obs
 #   blank no code = an observation (none in the 2023 file)             -> obs
 #   4     undefined, "indications that data should not be used"        -> out
-#   6     extra bottle, usually at a duplicate depth                   -> out
+#   6     extra bottle, usually at a duplicate depth                   -> out as a row;
+#         averaged into its primary's value where the two agree
+#         (§ Average the Duplicate Bottles, below)
 #   7     interpolated to a standard depth, primarily for nutrients    -> out
 # "Anything that is not an observation should not be included in anything
 # downstream", so only the kept codes reach `obs`, and through it obs_env, the
@@ -1887,6 +1933,167 @@ for (nm in names(compat)) {
   invisible(dbExecute(con, glue("CREATE OR REPLACE VIEW {nm} AS {compat[[nm]]}")))
 }
 cat(glue("compat views over core: {paste(names(compat), collapse = ', ')}"), "\n")
+```
+
+## Average the Duplicate Bottles (RecInd 6)
+
+RecInd 6 marks an "extra bottle, usually at a duplicate depth": 4,202 bottles, all
+1995–2021. Rasmus Swalethorp (2026-12-09): "average duplicate (code 6) and primary bottles
+as long as the duplicate does not differ substantially from the primary", and (2026-12-10)
+on the two terms: "1: Yes it is a duplicate, but due to wave action the duplicate sometimes
+closes 1 meter above or below the primary. 2: I would say if it's within the 90th
+percentile we keep the duplicate and average." This section is our reading of those two
+sentences, written out so he can correct it:
+
+1. **A duplicate's primary** is the kept bottle (RecInd 3, 5 or no code) **on the same cast
+   within 1 m of depth**, the nearest one; ties go to the one at the same depth, then to the
+   shallower. A duplicate with no kept bottle within 1 m is a *lone* duplicate: it stays out
+   of `obs`, as before.
+2. **"Substantially"** is measured per measurement type: the limit is the **90th percentile
+   of |duplicate − primary|** over every pair where both have a value and neither is
+   flagged, computed from the data at this ingest (the table below; the difference is
+   rounded to 6 decimals first). A type with fewer than 10 such pairs has no limit (the
+   percentile of one pair is that pair's own difference, so it would pass anything), and its
+   primaries stand alone.
+3. **A pair at or within the limit is averaged**: the published `obs` value of the primary
+   becomes the mean of the two (of all its duplicates within the limit, when it has more
+   than one); the primary's bottle, key, depth and position are kept, and the duplicate
+   still adds no row of its own. **A pair beyond the limit keeps the primary alone.**
+4. **A provider's flag outranks all of it**: a pair where either value carries a code
+   `qual_ok` rejects (bottle 8 or 9) is never averaged and never counts towards the limit;
+   the primary stands as it was. A type that only one of the two has is neither averaged
+   nor filled in. The reported depth (`r_depth`) is the bottle's coordinate and is never
+   averaged.
+
+Each averaged value is visible: `obs_attribute` holds one row for it (`bin_label` =
+`mean_with_duplicate_bottle`, `bin_value` = the primary's own value before averaging,
+`count` = the bottles in the mean). Every record, the duplicates and the primaries'
+original values included, is unchanged in `obs_bottle_full` with its `rec_ind`. The same
+table carries the provider's own quality codes that an answer in § Apply Provider Answers
+replaced (`bin_label` = `qual_before_override`, the original code in `measurement_qual`).
+
+Open with Rasmus: one percentile per variable (as here) or one over all; the primary alone
+beyond the limit (as here) or something else; the pairs 2–3 m apart, which this rule
+leaves out as lone duplicates; and the floor of 10 pairs a type needs for a limit.
+
+```{r}
+#| label: recind6_duplicates
+
+REC_IND_DUP  <- 6L
+DUP_MAX_DZ_M <- 1      # "closes 1 meter above or below the primary"
+DUP_PROB     <- 0.9    # "within the 90th percentile"
+# a percentile of one pair is that pair's own difference, so it would pass every pair: a type
+# needs this many unflagged pairs for a limit, else its primaries stand alone (ours, not Rasmus's;
+# it leaves out alkalinity_rep1, ph_rep1 and the four c14 series, one pair each)
+DUP_MIN_PAIRS <- 10L
+
+# the bottles: kept (primary) and RecInd 6 (duplicate), with their cast and depth. A bottle
+# appears through its values in obs_bottle_full, so a bottle with no value at all is neither
+# a primary nor a duplicate (it has nothing to average)
+n_pairs <- pair_duplicate_samples(con, glue("
+  SELECT f.sample_key, s.parent_sample_key AS group_key, s.depth_min_m AS depth_m,
+         ({rec_kept_full}) AS is_primary
+  FROM (SELECT DISTINCT sample_key, rec_ind FROM obs_bottle_full) f
+  JOIN sample s USING (sample_key)
+  WHERE {rec_kept_full} OR rec_ind = {REC_IND_DUP}"), max_dz = DUP_MAX_DZ_M)
+d_dup_lim <- average_duplicate_values(
+  con, values_sql = glue("
+    SELECT dataset_key, sample_key, measurement_type, measurement_value, measurement_qual
+    FROM obs_bottle_full WHERE {rec_kept_full} OR rec_ind = {REC_IND_DUP}"),
+  qual_ok_sql = calcofi4r::cc_qual_ok_sql("v"), prob = DUP_PROB,
+  types_exclude = "r_depth", min_pairs = DUP_MIN_PAIRS)
+
+# the measured limits, written out for the release notes and the provider
+d_dup_lim |>
+  mutate(across(c(diff_limit, max_diff), \(x) signif(x, 4))) |>
+  write_csv(here(glue("metadata/{provider}/{dataset}/recind6_limits.csv")), na = "")
+datatable(d_dup_lim, rownames = FALSE, caption = paste(
+  "RecInd 6 duplicates per measurement type: the limit (90th percentile of |duplicate - primary|",
+  "over the unflagged pairs) and what happened to each pair"))
+d_dup_dz <- dbGetQuery(con, "
+  SELECT CASE WHEN primary_key IS NULL THEN 'lone (no kept bottle within 1 m)'
+              WHEN dz = 0 THEN 'same depth' ELSE 'within 1 m' END AS pairing,
+         COUNT(*) AS duplicates FROM dup_pair GROUP BY 1 ORDER BY 1")
+datatable(d_dup_dz, rownames = FALSE, caption = "RecInd 6 bottles by how they pair")
+
+# the published value of each averaged primary becomes the mean ----
+n_obs_before <- dbGetQuery(con, "SELECT COUNT(*) FROM obs")[[1]]
+n_avg <- dbExecute(con, "
+  UPDATE obs o SET measurement_value = m.mean_value
+  FROM dup_mean m
+  WHERE o.sample_key = m.sample_key AND o.measurement_type = m.measurement_type")
+
+# ... and says so, per value; with the provider's codes an override replaced ----
+append_obs_attribute(con, glue("
+  SELECT '{ds_key}', sample_key, NULL::VARCHAR, NULL::VARCHAR, measurement_type,
+         primary_value, 'mean_with_duplicate_bottle', n_averaged, NULL::VARCHAR
+  FROM dup_mean ORDER BY sample_key, measurement_type"))
+append_obs_attribute(con, glue("
+  SELECT '{ds_key}', {ns_key(ds_key, 'bottle', 'CAST(q.bottle_id AS BIGINT)')}, NULL::VARCHAR,
+         NULL::VARCHAR, q.measurement_type, NULL::DOUBLE, 'qual_before_override', NULL::INTEGER,
+         q.qual_before
+  FROM qual_overridden q
+  ORDER BY q.bottle_id, q.measurement_type"))
+# (bottle_id is DOUBLE in the wrangling table: through BIGINT, or every key reads '...:5.0')
+
+d_dup_tbl <- dbGetQuery(con, "
+  SELECT status, COUNT(*) AS pairs FROM dup_value_pair GROUP BY 1 ORDER BY 2 DESC")
+n_lone <- n_pairs$n_lone
+cat(glue("RecInd 6: {n_pairs$n_dup} duplicate bottles, {n_pairs$n_paired} paired with a kept ",
+         "bottle within {DUP_MAX_DZ_M} m, {n_lone} lone; ",
+         "{format(n_avg, big.mark = ',')} obs values are now the mean with a duplicate; ",
+         "value pairs: {paste(d_dup_tbl$status, d_dup_tbl$pairs, sep = ' ', collapse = ', ')}"), "\n")
+
+stopifnot(
+  "averaging adds or removes no obs row" =
+    dbGetQuery(con, "SELECT COUNT(*) FROM obs")[[1]] == n_obs_before,
+  "every averaged primary is an obs row" =
+    n_avg == dbGetQuery(con, "SELECT COUNT(*) FROM dup_mean")[[1]],
+  # the provider's flag outranks the average: no averaged value includes a flagged one
+  "no averaged value includes a value qual_ok rejects" =
+    dbGetQuery(con, "SELECT COUNT(*) FROM dup_value_pair
+                     WHERE status = 'averaged' AND NOT (primary_ok AND dup_ok)")[[1]] == 0,
+  "no averaged obs row carries a flag qual_ok rejects" =
+    dbGetQuery(con, glue("SELECT COUNT(*) FROM obs o JOIN dup_mean m USING (sample_key, measurement_type)
+                          WHERE NOT {calcofi4r::cc_qual_ok_sql('o')}"))[[1]] == 0,
+  "no pair beyond its type's limit is averaged" =
+    dbGetQuery(con, "SELECT COUNT(*) FROM dup_value_pair
+                     WHERE status = 'averaged' AND abs_diff > diff_limit")[[1]] == 0,
+  "the reported depth is never averaged" =
+    dbGetQuery(con, "SELECT COUNT(*) FROM dup_mean WHERE measurement_type = 'r_depth'")[[1]] == 0,
+  "a duplicate is never more than 1 m from its primary, and on the same cast" =
+    dbGetQuery(con, glue("SELECT COUNT(*) FROM dup_pair d
+                          JOIN sample p ON p.sample_key = d.primary_key
+                          JOIN sample q ON q.sample_key = d.dup_key
+                          WHERE abs(d.dz) > {DUP_MAX_DZ_M} + 1e-9
+                             OR p.parent_sample_key <> q.parent_sample_key"))[[1]] == 0,
+  "obs differs from obs_bottle_full's kept rows only where a value was averaged" =
+    dbGetQuery(con, glue("
+      SELECT COUNT(*) FROM obs o
+      JOIN obs_bottle_full f USING (sample_key, measurement_type)
+      LEFT JOIN dup_mean m USING (sample_key, measurement_type)
+      WHERE o.measurement_value IS DISTINCT FROM f.measurement_value AND m.sample_key IS NULL"))[[1]] == 0,
+  "no RecInd 6 bottle has an obs row of its own" =
+    dbGetQuery(con, glue("SELECT COUNT(*) FROM obs WHERE sample_key IN (
+                            SELECT sample_key FROM obs_bottle_full WHERE rec_ind = {REC_IND_DUP})"))[[1]] == 0,
+  "every averaged value lies between its members" =
+    dbGetQuery(con, "
+      SELECT COUNT(*) FROM dup_mean m JOIN (
+        SELECT primary_key AS sample_key, measurement_type,
+               least(min(dup_value), any_value(primary_value)) AS lo,
+               greatest(max(dup_value), any_value(primary_value)) AS hi
+        FROM dup_value_pair WHERE status = 'averaged' GROUP BY 1, 2) r
+        USING (sample_key, measurement_type)
+      WHERE m.mean_value < r.lo - 1e-9 OR m.mean_value > r.hi + 1e-9")[[1]] == 0,
+  "every provider code an override replaced is kept in obs_attribute" =
+    dbGetQuery(con, "SELECT COUNT(*) FROM obs_attribute WHERE bin_label = 'qual_before_override'")[[1]] ==
+    dbGetQuery(con, "SELECT COUNT(*) FROM qual_overridden")[[1]],
+  "every obs_attribute row of this dataset resolves to a sample" =
+    dbGetQuery(con, "SELECT COUNT(*) FROM obs_attribute a LEFT JOIN sample s USING (sample_key)
+                     WHERE s.sample_key IS NULL")[[1]] == 0)
+# the working tables are not outputs
+for (tb in c("qual_overridden", "dup_pair", "dup_value_pair", "dup_limit", "dup_mean"))
+  invisible(dbExecute(con, glue("DROP TABLE IF EXISTS {tb}")))
 ```
 
 

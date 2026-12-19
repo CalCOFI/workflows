@@ -160,6 +160,59 @@ true when written and is not rewritten.
 images, so for chain-forming diatoms it is not cells per ml (Q11). The license is CC BY 4.0: cite the provider's DOI
 10.6075/J05Q4WFB (Q01 asks whether the DOI and license cover this summary table).
 
+## Bottle: extra bottles averaged into the bottle they duplicate; replicate carbon and pH, cast totals and the provider's codes restored
+
+`calcofi_bottle` changes in five ways. The first follows Rasmus Swalethorp's answers of 2026-12-09
+and 2026-12-10; the others answer Betty Huang's download audit of 2026-12-16.
+
+- **Extra bottles (RecInd 6) are averaged into the bottle they duplicate.** This is our reading of
+  his rule, and he may correct it (question Q20). An extra bottle is paired with the nearest kept
+  bottle (RecInd 3, 5 or no code) on the same cast within 1 m of depth. For each variable the limit
+  is the 90th percentile of the difference between the pair, over every pair where both have a
+  value and neither is flagged 8 or 9. Where a pair is within the limit, `obs` holds the mean of
+  the two under the kept bottle's key and depth. Beyond the limit, or where either value is flagged,
+  the kept bottle stands alone. Of the 4,202 extra bottles, 4,045 pair within 1 m and 157 do not:
+  89 are 1–3 m from a kept bottle and 68 are farther. Those 157 stay out of `obs`. In all, 20,293
+  `obs` values are now a mean. The limits per variable are temperature 0.04 °C (3,660 pairs
+  averaged, 385 beyond the limit), salinity 0.007 (3,587 / 386), oxygen 0.0433 ml/L (259 / 29),
+  nitrate 0.1 µmol/L (215 / 18), phosphate 0.02 (219 / 18), silicate 0.2 (220 / 18) and
+  chlorophyll-a 0.15 µg/L (156 / 15). The full table is
+  `metadata/calcofi/bottle/recind6_limits.csv`. A variable with fewer than 10 pairs is not
+  averaged: the four 14C series, alkalinity replicate 1 and pH replicate 1 have one pair each.
+  Each averaged value has an `obs_attribute` row (`bin_label` `mean_with_duplicate_bottle`,
+  holding the kept bottle's own value), and `obs_bottle_full` keeps every original value. The
+  values changed are small: the largest is 0.027 °C in temperature, 0.0043 in salinity, 0.023
+  ml/L in oxygen and 0.05 µmol/L in nitrate. In the bottle-derived products, 2,947 spiciness and
+  TEOS-10 sigma-theta values change (by at most 0.0072) and 5 nitracline depths change (by at most
+  0.32 m). Of the climatology cells for temperature, 492 change, by at most 0.0057 °C, and no cell
+  is added or lost.
+- **Replicate carbon and pH are back** (audit finding 23). The file reader guessed column types
+  from the first 1,000 rows, and DIC2, TA2, pH1, pH2 and the DIC quality comment are blank until
+  row 797,208, so every value in them was lost. calcofi4db 4.45.0 guesses types from the whole
+  file. `obs` gains 224 `dic_rep2`, 234 `alkalinity_rep2`, 83 `ph_rep1` and 10 `ph_rep2` values.
+  The DIC quality comment (55 bottles) now reaches `measurement_qual` of `dic_rep1` and `dic_rep2`,
+  where the registry has always mapped it; 54 `dic_rep1` values gain one. Bounds are declared: 0–5,000 µmol/kg,
+  and pH 6–9.
+- **Four nitrates the ingest deleted are back, flagged** (finding 24). A ceiling of 60 µmol/L
+  removed 66, 87, 95 and 95 µmol/L on cruise 1976-02-31AX, plus two RecInd 7 records. A bound is
+  only a guard against sentinels, and the provider has already answered Q14 by distrusting every
+  nitrate on that cruise. So the ceiling is gone, and the six values are back as the provider
+  wrote them, flagged 8, so nothing derived uses them. Cast 24415 (17 bottles, placed on land)
+  stays out, as the provider asked in Q15.
+- **The provider's quality codes are kept beside our overrides** (finding 25). When the answers to
+  Q13, Q14 and Q17 set code 8, they replaced 1,004 codes: 920 salinity and 84 nitrate. The code
+  each one had before is now an `obs_attribute` row (`bin_label` `qual_before_override`, the code
+  in `measurement_qual`). 1,001 of those codes were blank, including 917 salinity codes above 9
+  that the ingest blanks by the provider's own rule (calcofi_bottle_01). The other three were 4, 5
+  and 6.
+- **Cast totals** (finding 26). The cast file's `IntChl` and `IntC14` enter `sample_measurement`
+  as `chl_integrated_bottle` (13,414 casts) and `c14_integrated` (2,288 casts), in mg/m² per half
+  light day as the provider gives them. They were read before but never kept.
+
+**Consumers:** a bottle `obs` value can now be a mean, and `obs_attribute` says which ones are.
+To get the source's own values, read `obs_bottle_full`. New `measurement_type` keys:
+`chl_integrated_bottle` and `c14_integrated`. `obs_attribute` gains `calcofi_bottle` rows.
+
 # v2026.12.09
 
 ## Bottle values: only observations feed anything derived, and every record is back with its record indicator
