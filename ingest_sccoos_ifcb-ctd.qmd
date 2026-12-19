@@ -14,7 +14,12 @@ calcofi:
   dataset: ifcb-ctd
   workflow_url: https://calcofi.io/workflows/ingest_sccoos_ifcb-ctd.html
   questions_file: metadata/sccoos/ifcb-ctd/questions.csv
-  in_release: false
+  # RELEASED (Ben, 2026-12-19). Staged and held from 2026-10-23 (3ace5b0) while the
+  # provider reviewed it in the private preview; Lin Hou answered yes in the preview's
+  # decision form on 2026-12-08 (questions.csv Q17, which check_dataset_consent() reads at
+  # release). The license / DOI (Q01) and citation (Q02) stay proposed questions, which
+  # exempt them from check_dataset_citation() meanwhile.
+  in_release: true
   dataset_meta:
     # display trio, read by the release `dataset` table and consumer apps
     dataset_name: CalCOFI CTD Imaging FlowCytobot (IFCB) Phytoplankton
@@ -37,6 +42,14 @@ editor_options:
 ---
 
 ## Overview
+
+> **Released with the provider's consent.** The dataset was staged only
+> (`in_release: false`) from 2026-10-23 while the provider reviewed it in a private
+> preview. Vivian (Lin) Hou agreed to its publication in the preview's decision form
+> on 2026-12-08 (question Q17), so it is `in_release: true` and enters the next
+> public release. The license and DOI (Q01) and the citation (Q02) are still
+> proposed, not answered, and several questions about the taxa and the counts stay
+> open (Q03, Q04, Q10, Q11, Q15).
 
 **Source**: a summary table built by Vivian (Lin) Hou (SIO) for Andy Allen's
 IFCB program (JCVI / SIO; the images are hosted on the CalOOS IFCB dashboard,

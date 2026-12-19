@@ -89,6 +89,194 @@ something other than what their providers gave. No measured value changes.
 **Consumers:** `cce-lter_iron` times move 8 h earlier. DIC values move from `calcofi_dic:bottle:…`
 keys onto `calcofi_bottle:bottle:…` keys, so a query by DIC `sample_key` finds fewer rows; query by
 `dataset_key`. There are two new measurement types.
+## ZooScan: each tow's time and day or night, and the 2025-2026 cruises
+
+Things the ZooScan zooplankton (`cce-lter_zooscan`) download lacked, found in Betty Huang's audit
+of the download against the provider's file (2026-12-16). No abundance, biomass or size value
+changes.
+
+- **Tow times.** Through v2026.12.09 all 1,483 tows were published at 00:00 on their date: the
+  provider's `local_time_pst` was read as a clock type that the time parser then failed on. Each
+  tow now carries its time, converted to UTC (+8 h, because the provider's time is Pacific Standard
+  Time all year: the nearest CTD cast at the same station precedes the tow by a median 7.27 h in
+  winter and 7.20 h in summer, where a daylight-saving clock would differ by an hour). 499 tows
+  move to the next UTC day; none changes year. Every `obs` row of the dataset (126,692) carries the
+  new time.
+- **Day or night.** The provider's call for each tow is a new per-sample measurement, `day_night`
+  in `sample_measurement` (1 = day, 0 = night): 796 day and 687 night tows.
+- **46 tows gain a `cruise_key`.** The tows of the provider's cruises 202511SR, 202601RL and
+  202604SH had none, because the ingest accepted only cruises in SWFSC's cruise list, which ends
+  in 2025-07. They now take the provider's own designation: `2025-11-33P4` (20 tows),
+  `2026-01-33UD` (20) and `2026-04-3322` (6), cruises the release already lists. The newer 2026
+  tows on the ZooScan portal are not in this release (the source file is the 2026-06-26 scrape).
+
+**Consumers:** `sample.datetime` and `obs_bio.datetime` change for every ZooScan row (time of day;
+499 dates); a new `measurement_type` `day_night`; `cruise_key` filled on 46 tows (1,058 `obs`
+rows of abundance and biomass, 977 of size and individual carbon).
+
+## Fish eggs and larvae from SWFSC's export of 2026-12-19: three recent cruises added, unsorted port nets gone
+
+`swfsc_ichthyo` is read from the processed schema (`dbo`) of the export SWFSC's Ed Weber made on
+2026-12-19, in place of the 2026-10-14 export. SWFSC now sends its processed and its unprocessed
+(`stg`) tables separately; only processed nets are counted, and the cruise list is the union of
+both, so every cruise other datasets were keyed to is still there.
+
+- **Three cruises gain their fish eggs and larvae:** 115 starboard bongo nets on 2024-01 (RL, 36),
+  2024-04 (SH, 58) and 2025-01 (RL, 21). `obs` gains 1,478 larva and 258 egg abundance rows
+  (larvae counted 4,902,554 → 4,937,426, eggs 14,592,475 → 14,641,891). No count before 2024
+  changes.
+- **1,226 bongo port nets leave**: the port nets of 1977-12 to 1978-08 (David Starr Jordan and
+  Velero IV) and 1983-02 (TC), no port net of which was ever sorted. SWFSC removed them. They had no
+  counts, and they no longer stand in the denominator of a mean. Counting all bongo nets, the 1970s
+  mean of anchovy larvae per net is now 317.7, as it is over starboard nets alone, against 175.0
+  when the unsorted port nets were counted as zeros.
+- **`sample`**: net 77,888 → 76,777, tow 74,385 → 74,495, site 59,976 → 57,124. The 2,967 sites
+  that leave are stations without a sorted tow, which SWFSC now holds as unprocessed.
+  `sample_measurement` loses the effort rows of the 1,226 nets and gains those of the 115.
+- **Larval stage, five fishery species**: SWFSC no longer records a stage for northern anchovy,
+  Pacific sardine, Pacific hake, jack mackerel and Pacific mackerel larvae (Ed Weber, 2026-11-06:
+  those stage assignments were not reliable). Their lengths stay. The larva `stage` rows in
+  `obs_attribute` go from 107,521 to 104,497, with the anchovy stage count going from 42,882 larvae
+  to 116.
+- **Inverts: tuna crab leaves.** SWFSC moved all 99 *Grimothea planipes* rows (644 crabs) out of
+  the small-volume sample. With 128 new invertebrate rows on the new nets, the invert count is
+  9,628 → 9,657 rows.
+- **Cruise reference**: 739 → 744 cruises, none removed or re-keyed. Five new SWFSC cruise rows,
+  2025-11 to 2026-11, take over cruises other datasets were already keyed to.
+- **Not included**: SWFSC's unprocessed stations and tows, and Linsey Sala's 67 nets of 2024-08,
+  for which SWFSC has no net rows yet.
+
+**Consumers:** `swfsc_ichthyo` row counts change in `sample`, `obs_bio`, `obs_attribute`,
+`sample_measurement`, `fish` and `ichthyo_net`. Means per net over the 1970s rise wherever unsorted
+port nets were counted as zeros. 58 of the 72 SWFSC net ids the SIO Pelagic Invertebrate Collection
+records for 2024-04 now resolve to a released `ichthyo_net` row.
+## The six fall CTD cruises 2021-2026 are re-processed, with bottle nutrients and estimated nitrate
+
+Kelsey Vogel (SIO-CalCOFI) re-processed the November cruises 2111SR, 2211SR, 2311SR, 2411SR, 2511SR
+and 2611SR and posted them on 2026-12-18, each as one `20-{cruise}_CTDPrelim.zip` holding the
+downcast and upcast 1 m-binned files. They replace the archives this database read before. All six
+are preliminary with bottle corrections (`sample.data_stage = 'preliminary_with_bottle'`), and all
+now carry the provider's quality code on every corrected and averaged series. Counted in the
+downcast files, which feed `obs`:
+
+- **2511SR moves up a tier**, from sensor-only to bottle-corrected: its 47 casts gain
+  bottle-corrected salinity (17,945 bins) and oxygen (17,948), the station-corrected nitrate
+  estimate (16,342) and its first bottle values (492 bottle depths, 460 with nitrate).
+- **Bottle nutrients arrive** for 2211SR (1,061 bottles with nitrate), 2411SR (430) and 2611SR
+  (859), and grow for 2311SR (734 to 1,120). Nitrite, phosphate, silicate and ammonium come with
+  them.
+- **The station-corrected nitrate estimate arrives** for 2311SR (13,879 bins), 2411SR (17,784) and
+  2611SR (17,119). 2211SR has none in the new files either.
+- **More casts:** 2311SR goes from 71 to 75 casts and 2411SR from 47 to 48. 2111SR (75), 2211SR
+  (73), 2511SR (47) and 2611SR (53) keep their counts, with re-processed values throughout.
+- **2611SR is read once.** The in-cruise drop `20-2611_CTDCast.zip` that v2026.11.18 read is
+  superseded by the packaged archive and is no longer read.
+
+## A density average no longer includes a sensor the provider blanked
+
+`sigma_theta_ave` (calcofi_ctd-derived) averaged in a sensor whose temperature or salinity the
+provider had blanked and flagged bad, or that the ingest removed as the -99 missing marker, because
+the file still wrote that sensor's own density unflagged (Betty Huang's audit, item 17: cast
+0511_066d, 85 m, 26.223 is now sensor 1's 25.738). Such a sensor now counts as bad, as it already
+did for temperature, salinity and oxygen. Measured against the staged data: 5,085 published
+`sigma_theta_ave` values change on 124 casts in 20 cruises (4,890 on 2003-04-33RR, whose second
+salinity sensor is -99 on every scan), the largest by 5.61 kg/m³, and 8 are removed where neither
+sensor is usable. The mixed-layer depths computed from this density follow. In
+`obs_ctd_full`, `sigma_theta_1` / `sigma_theta_2` now carry the provider's 8 or 9 from a blanked
+sensor.
+## IFCB phytoplankton from the CalCOFI CTD (2022-2026) joins the release, with the provider's consent
+
+`sccoos_ifcb-ctd` has been staged but held since 2026-10-23 (`in_release: false`) while its provider
+reviewed it in a private preview. Vivian (Lin) Hou, who prepared the summary for Andy Allen's
+Imaging FlowCytobot (IFCB) program (JCVI / SIO), agreed to its publication in the preview's decision
+form on 2026-12-08 (the dataset's consent question, Q17, which `check_dataset_consent()` reads). The
+dataset is `in_release: true` from this release. The v2026.11.04 entry that says it was held out was
+true when written and is not rewritten.
+
+- **What enters.** 671 IFCB samples (Surface and deep-chlorophyll-maximum bottles) on 10 cruises,
+  2022-08-14 to 2026-07-12, as 671 `sample` rows (one per IFCB bin, 19 to 132 per cruise); 37,468
+  `obs` rows, `ifcb_abundance` (images per ml) and `ifcb_biovolume` (um3 per ml) for each taxon seen in
+  each bin (18,734 of each; 103 taxa, 102 keyed to WoRMS, 39 of them also in other datasets'
+  vocabularies); 29,658 `obs_attribute` rows that split each headline by the four
+  equivalent-spherical-diameter classes (`ifcb_size_class`, `bin_label` the class, `count` the images);
+  and 671 `sample_measurement` rows, `ifcb_volume_analyzed` (ml), the denominator of the abundance.
+  Detections only: a taxon absent from a bin has no row, and no zero is written (Q09).
+- **License is CC BY 4.0, the DOI's registered one; the provider has not yet confirmed it for the
+  summary table.** The CalOOS dataset sheet says CC0 and the DOI 10.6075/J05Q4WFB's DataCite record
+  says CC BY 4.0 (and cites Allen, 2025); the dataset is published under the stricter, registered CC BY
+  4.0, which requires attribution, until the provider says otherwise. Q01 (do the DOI and that license
+  cover the summary table?) and Q02 (authors, citation, funders) are asked and unanswered. The citation
+  text ("CalCOFI - Scripps Institution of Oceanography") carries no year;
+  `check_dataset_citation()` exempts that while Q02 is open and reports the citation differing from
+  DataCite's as a warning.
+- **Still open.** Q03: "unidentified cells" (four classifier classes with no taxon) are 197,900 of
+  530,927 images (37%) and a dataset-local class in 668 of 671 bins (1,336 `obs` rows), kept as the
+  provider has it. Q04: 120 cells of the kingdom Animalia (zooplankton and nauplii classes) in 101 bins
+  (202 `obs` rows). Q10: the provider's Hemiaulus resolves to Eucampia in WoRMS and is summed into it in
+  26 bins. Q11: `Count` is images, not cells, so a chain of diatoms counts once. Q15: two bins were
+  analysed in under 2 ml (1.376 and 1.647 ml) and seven in under 3 ml; none is dropped. Q16: two bins
+  with blank positions took them from the provider's metadata file, and one bin has no depth (Q05).
+  The bins are not linked to their bottle samples (Q08).
+
+**Consumers:** a new dataset key `sccoos_ifcb-ctd` in `sample`, `obs_bio` (realm `bio`) and
+`obs_attribute`; four new measurement types (`ifcb_abundance`, `ifcb_biovolume`, `ifcb_size_class`,
+`ifcb_volume_analyzed`); `taxon` and `dataset_taxon` rows for the 103 taxa, one of them
+(`sccoos_ifcb-ctd:unidentified_cells`) a dataset-local key with no `worms_id`. Abundance counts
+images, so for chain-forming diatoms it is not cells per ml (Q11). The license is CC BY 4.0: cite the provider's DOI
+10.6075/J05Q4WFB (Q01 asks whether the DOI and license cover this summary table).
+
+## Bottle: extra bottles averaged into the bottle they duplicate; replicate carbon and pH, cast totals and the provider's codes restored
+
+`calcofi_bottle` changes in five ways. The first follows Rasmus Swalethorp's answers of 2026-12-09
+and 2026-12-10; the others answer Betty Huang's download audit of 2026-12-16.
+
+- **Extra bottles (RecInd 6) are averaged into the bottle they duplicate.** This is our reading of
+  his rule, and he may correct it (question Q20). An extra bottle is paired with the nearest kept
+  bottle (RecInd 3, 5 or no code) on the same cast within 1 m of depth. For each variable the limit
+  is the 90th percentile of the difference between the pair, over every pair where both have a
+  value and neither is flagged 8 or 9. Where a pair is within the limit, `obs` holds the mean of
+  the two under the kept bottle's key and depth. Beyond the limit, or where either value is flagged,
+  the kept bottle stands alone. Of the 4,202 extra bottles, 4,045 pair within 1 m and 157 do not:
+  89 are 1–3 m from a kept bottle and 68 are farther. Those 157 stay out of `obs`. In all, 20,293
+  `obs` values are now a mean. The limits per variable are temperature 0.04 °C (3,660 pairs
+  averaged, 385 beyond the limit), salinity 0.007 (3,587 / 386), oxygen 0.0433 ml/L (259 / 29),
+  nitrate 0.1 µmol/L (215 / 18), phosphate 0.02 (219 / 18), silicate 0.2 (220 / 18) and
+  chlorophyll-a 0.15 µg/L (156 / 15). The full table is
+  `metadata/calcofi/bottle/recind6_limits.csv`. A variable with fewer than 10 pairs is not
+  averaged: the four 14C series, alkalinity replicate 1 and pH replicate 1 have one pair each.
+  Each averaged value has an `obs_attribute` row (`bin_label` `mean_with_duplicate_bottle`,
+  holding the kept bottle's own value), and `obs_bottle_full` keeps every original value. The
+  values changed are small: the largest is 0.027 °C in temperature, 0.0043 in salinity, 0.023
+  ml/L in oxygen and 0.05 µmol/L in nitrate. In the bottle-derived products, 2,947 spiciness and
+  TEOS-10 sigma-theta values change (by at most 0.0072) and 5 nitracline depths change (by at most
+  0.32 m). Of the climatology cells for temperature, 492 change, by at most 0.0057 °C, and no cell
+  is added or lost.
+- **Replicate carbon and pH are back** (audit finding 23). The file reader guessed column types
+  from the first 1,000 rows, and DIC2, TA2, pH1, pH2 and the DIC quality comment are blank until
+  row 797,208, so every value in them was lost. calcofi4db 4.45.0 guesses types from the whole
+  file. `obs` gains 224 `dic_rep2`, 234 `alkalinity_rep2`, 83 `ph_rep1` and 10 `ph_rep2` values.
+  The DIC quality comment (55 bottles) now reaches `measurement_qual` of `dic_rep1` and `dic_rep2`,
+  where the registry has always mapped it; 54 `dic_rep1` values gain one. Bounds are declared: 0–5,000 µmol/kg,
+  and pH 6–9.
+- **Four nitrates the ingest deleted are back, flagged** (finding 24). A ceiling of 60 µmol/L
+  removed 66, 87, 95 and 95 µmol/L on cruise 1976-02-31AX, plus two RecInd 7 records. A bound is
+  only a guard against sentinels, and the provider has already answered Q14 by distrusting every
+  nitrate on that cruise. So the ceiling is gone, and the six values are back as the provider
+  wrote them, flagged 8, so nothing derived uses them. Cast 24415 (17 bottles, placed on land)
+  stays out, as the provider asked in Q15.
+- **The provider's quality codes are kept beside our overrides** (finding 25). When the answers to
+  Q13, Q14 and Q17 set code 8, they replaced 1,004 codes: 920 salinity and 84 nitrate. The code
+  each one had before is now an `obs_attribute` row (`bin_label` `qual_before_override`, the code
+  in `measurement_qual`). 1,001 of those codes were blank, including 917 salinity codes above 9
+  that the ingest blanks by the provider's own rule (calcofi_bottle_01). The other three were 4, 5
+  and 6.
+- **Cast totals** (finding 26). The cast file's `IntChl` and `IntC14` enter `sample_measurement`
+  as `chl_integrated_bottle` (13,414 casts) and `c14_integrated` (2,288 casts), in mg/m² per half
+  light day as the provider gives them. They were read before but never kept.
+
+**Consumers:** a bottle `obs` value can now be a mean, and `obs_attribute` says which ones are.
+To get the source's own values, read `obs_bottle_full`. New `measurement_type` keys:
+`chl_integrated_bottle` and `c14_integrated`. `obs_attribute` gains `calcofi_bottle` rows.
 
 # v2026.12.09
 
