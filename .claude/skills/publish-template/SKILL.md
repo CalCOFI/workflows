@@ -154,14 +154,14 @@ Following the pattern from `publish_ichthyo_to_obis.qmd`:
 `publish_to-zip.qmd` (generic over `dataset_key`, no template) writes one zip per dataset per
 format (CSV always, Excel wherever every table fits an Excel sheet, `BUNDLE_XLSX_MAX_ROWS` = 1,048,575 data rows, Parquet always) to
 `cc_stage_path("publish", "zip")`, uploading to `gs://calcofi-db/publish/zip/` only under
-`CALCOFI_PUBLISH_ZIP=true`. Each zip unzips to one folder holding `README.md`, `CITATION.md`,
-`CITATION.bib`, `LICENSE.txt`, `datapackage.json`, the tables (`.csv`, one `.xlsx`, or `.parquet`)
-and `columns.csv`. Every rule is a tested `calcofi4db` function (`bundle_plan()`,
+`CALCOFI_PUBLISH_ZIP=true`. Each zip unzips to one folder holding `README.md`, `METHODS.md`,
+`CITATION.md`, `CITATION.bib`, `LICENSE.txt`, `datapackage.json`, the tables (`.csv`, one `.xlsx`,
+or `.parquet`) and `columns.csv`. Every rule is a tested `calcofi4db` function (`bundle_plan()`,
 `bundle_build_tables()`, `bundle_format_decision()`, `bundle_license()`, `bundle_citation()`,
 `bundle_datapackage()`, `bundle_field_type()`, `bundle_key_checks()`, `write_bundle()`,
 `bundle_manifest_entry()`); change the rule there, not in the notebook.
 
-**`datapackage.json` is a Frictionless Data Package v2** (calcofi4db >= 4.45.0, `CC_PUBLISH_FORMAT`
+**`datapackage.json` is a Frictionless Data Package v2** (calcofi4db >= 4.46.0, `CC_PUBLISH_FORMAT`
 zip 2), built from the same column dictionary, licence and citation as the other documents, so it
 and `columns.csv` cannot disagree. Units are the custom field property `unit`. The release's
 `relationships.json` reaches it only through `bundle_key_checks()`: a key is written only where it
@@ -179,6 +179,19 @@ release objects, and the zips are byte-reproducible (`bundle_zip()`), so a reuse
 its name, version and sha256. `publish/zip/manifest.json` is the website's contract and
 `release_database.qmd` passes it to `build_dataset_catalog(bundles = )` (`kind = "bundle"`).
 Render a worktree against its own calcofi4db with `CALCOFI4DB_DIR=../calcofi4db-<branch>`.
+
+**`METHODS.md` is the provider's text, in git** (2026-12-17 call): `metadata/{provider}/{dataset}/METHODS.md`,
+the eight `METHODS_SECTIONS`, a section nobody wrote holding `_To be written by the data provider._`
+(never an invented method). `scripts/build_methods_placeholders.R --execute` creates a missing one
+from the dataset's `dataset_meta.yml` (each paragraph cites its field) and never rewrites one;
+`check_dataset_methods()` stops the publisher when a dataset has none or a section is missing;
+`write_bundle(methods = )` refuses a bundle without it; `datapackage.json` lists `README.md` and
+`METHODS.md` as non-table resources (`format: md`, bytes and hash; frictionless-py validates them as
+text). Its text is part of the bundle's metadata fingerprint, so an edit republishes that dataset's
+zips. Providers edit a Google Doc copy: `scripts/sync_methods_drive.R pull --execute`, review the
+`git diff`, commit, then `push --execute` (state in the generated `metadata/methods_drive.yml`; an
+edit is an export that differs from the export recorded after our own last write, because a Docs
+round trip re-spells Markdown: `_x_` becomes `*x*`, `(` and `<` get escaped).
 
 #### Content-addressed, every publisher (calcofi4db >= 4.41.0)
 

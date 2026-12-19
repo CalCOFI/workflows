@@ -49,6 +49,7 @@ published). Each unzips to one folder of the same name holding:
 | file | what |
 |---|---|
 | `README.md` | what the dataset is, who collected it, the release and its date, every file and its rows, how the tables join, what was left out and where to get it, the Explorer for a subset, the dataset's page, register-your-use and stay-informed |
+| `METHODS.md` | how the data were collected and processed, quality control, what the download leaves out, changes over time, who to ask: the dataset's own `metadata/{provider}/{dataset}/METHODS.md`, written with its provider |
 | `CITATION.md`, `CITATION.bib` | the provider's citation where there is one (said plainly where there is not), always the release's with its DOI |
 | `LICENSE.txt` | the legal code for a recognised licence id; the provider's terms URL for `custom`; a plain "no licence has been established" and whom to ask otherwise |
 | `columns.csv` | every column: table, type, units, meaning, from the release's own `metadata.json` |
@@ -70,7 +71,7 @@ scientist asked for; beside `taxon_key` the `scientific_name` and `common_name`;
 `measurement_type` its `units`. Geometry and H3 cell-id columns are left out (`latitude` and
 `longitude` stay; a 64-bit cell id does not survive a spreadsheet).
 
-**A Frictionless Data Package** (`calcofi4db::bundle_datapackage()`, calcofi4db 4.45.0): each
+**A Frictionless Data Package** (`calcofi4db::bundle_datapackage()`, calcofi4db 4.46.0): each
 zip's `datapackage.json` is built from the same column dictionary, licence and citation as the
 other documents; a field's type comes from `bundle_field_type()` (a CSV timestamp declares the
 exact format the writer emits), its units are the custom property `unit`. The release's declared
@@ -78,6 +79,17 @@ keys (its `relationships.json`) become `primaryKey` / `foreignKeys` only where
 `bundle_key_checks()` finds them true on the bundle's own rows: a bundle is a cut of the release,
 so a taxon's parent or a station's source sample may not be in it. What was kept and dropped is
 shown below the build.
+
+**Methods travel with the data** (decision of the 2026-12-17 call; calcofi4db 4.46.0): every
+dataset has `metadata/{provider}/{dataset}/METHODS.md` in this repository, eight fixed sections
+(`METHODS_SECTIONS`), each filled from what the dataset's record states, with its source, or
+holding `_To be written by the data provider._` until the provider writes it
+(`scripts/build_methods_placeholders.R` writes a missing one; `scripts/sync_methods_drive.R` is
+how a provider edits it). The run stops before building anything when a dataset it publishes has
+no METHODS.md or one missing a section (`check_dataset_methods()`); `write_bundle()` refuses a
+bundle without it; `datapackage.json` lists `README.md` and `METHODS.md` as resources after the
+tables; and a change to the text is part of the bundle's metadata fingerprint, so an edited
+METHODS.md republishes that dataset's zips.
 
 **Excel only where it fits** (`calcofi4db::bundle_format_decision()`): a workbook is made when
 every table fits an Excel sheet: at most 1,048,575 rows of data below the header row
@@ -127,7 +139,9 @@ options(readr.show_col_types = FALSE)
 # worktree's render at that worktree's calcofi4db
 PKG_DIR <- Sys.getenv("CALCOFI4DB_DIR", here("../calcofi4db"))
 devtools::load_all(PKG_DIR)
-stopifnot("calcofi4db >= 4.45.0 (bundle_datapackage) is required" = exists("bundle_datapackage"))
+stopifnot("calcofi4db >= 4.46.0 (bundle_datapackage, read_dataset_methods) is required" =
+            exists("bundle_datapackage") && exists("read_dataset_methods"))
+METHODS_DIR <- here("metadata")   # metadata/{provider}/{dataset}/METHODS.md, one per dataset
 
 # the promoted release by default; a STAGING run (CALCOFI_RELEASE_PREFIX=ducklake-staging/releases)
 # reads the staging release, writes under data/zip-staging/ and uploads nothing
@@ -238,6 +252,23 @@ record's visibility, keeps every manifest under the stage root (never `data/zip/
 only to `gs://calcofi-preview/<root>/publish/zip/`, where the preview's data route serves it; the preview's
 site build reads that manifest. Such a render shows a held dataset's numbers: it is never committed.
 
+## Every dataset has its METHODS.md
+
+Checked before anything is read or written: a dataset this run would publish without its
+`METHODS.md`, or with one missing a section, stops the run (`check_dataset_methods()`).
+`unwritten` counts the sections still waiting for the provider.
+
+```{r}
+#| label: methods
+methods_chk <- check_dataset_methods(keys, METHODS_DIR) |>
+  mutate(path = sub(paste0("^", here(), "/"), "", path))
+kable(methods_chk |> select(dataset_key, path, exists, sections, unwritten, missing_sections),
+      caption = glue("METHODS.md per dataset ({sum(methods_chk$ok)} of {nrow(methods_chk)} complete)"))
+stopifnot("every published dataset needs metadata/{provider}/{dataset}/METHODS.md with all eight sections (scripts/build_methods_placeholders.R)" =
+            all(methods_chk$ok))
+methods_txt <- setNames(lapply(keys, read_dataset_methods, metadata_dir = METHODS_DIR), keys)
+```
+
 ## Read the release
 
 Every table a bundle reads is resolved through the catalog (`calcofi4r::cc_release_sources()`,
@@ -339,6 +370,7 @@ for (k in keys) {
       columns = cols_meta[sub("\\..*$", "", names(cols_meta)) %in% built$table],
       tables  = tbls_meta[intersect(built$table, names(tbls_meta))],
       plan    = plan[, c("table", "included", "rule", "link", "reason")],
+      methods = digest::digest(methods_txt[[k]], algo = "sha256", serialize = FALSE),
       built   = built[, c("table", "dropped", "added")],
       keys    = rels_for(built$table)),
     code     = code_parts,
@@ -356,7 +388,7 @@ for (k in keys) {
     obj_dir <- file.path(STAGE_DIR, k, substr(fp$content_hash, 1, 24))   # publish/zip/{key}/{hash24}/
     w <- write_bundle(con, rec, release, built, plan, obj_dir,
                       meta_columns = cols_meta, meta_tables = tbls_meta, licenses_dir = LIC_DIR,
-                      relationships = rels)
+                      relationships = rels, methods = methods_txt[[k]])
     key_checks[[k]] <- attr(w, "key_checks") |> mutate(dataset_key = k, .before = 1)
     lic <- bundle_license(rec, LIC_DIR); cit <- bundle_citation(rec, release)
     e <- bundle_manifest_entry(rec, RELEASE_VERSION, release$release_date, RELEASE_VERSION, fp, built, plan, w,
@@ -458,9 +490,9 @@ if (nrow(sk)) kable(sk |> select(dataset_key, format, reason), caption = "format
 
 ## Check the zips
 
-For every bundle built in this run: each zip opens, holds one folder named like it with the six
-documents (`datapackage.json` among them, listing one resource per table) and one data file per
-table, and the observations it carries are the count the
+For every bundle built in this run: each zip opens, holds one folder named like it with the seven
+documents (`datapackage.json` among them, listing one resource per table and `README.md` and
+`METHODS.md` after them) and one data file per table, and the observations it carries are the count the
 release's own record measured for the dataset (`coverage.n_obs`), an independent tally.
 
 ```{r}
@@ -472,8 +504,8 @@ chk <- bind_rows(lapply(entries, function(e) {
   bind_rows(lapply(Filter(function(b) isTRUE(b$written), e$bundles), function(b) {
     zl <- zip::zip_list(file.path(STAGE_DIR, sub("^publish/zip/", "", b$path)))
     stem <- sub("\\.zip$", "", b$file)
-    docs <- paste0(stem, "/", c("README.md", "CITATION.md", "CITATION.bib", "LICENSE.txt", "datapackage.json",
-                                "columns.csv"))
+    docs <- paste0(stem, "/", c("README.md", "METHODS.md", "CITATION.md", "CITATION.bib", "LICENSE.txt",
+                                "datapackage.json", "columns.csv"))
     dp_con <- unz(file.path(STAGE_DIR, sub("^publish/zip/", "", b$path)), paste0(stem, "/datapackage.json"))
     dp <- jsonlite::fromJSON(paste(readLines(dp_con, warn = FALSE), collapse = "\n"), simplifyVector = FALSE)
     close(dp_con)
@@ -484,7 +516,9 @@ chk <- bind_rows(lapply(entries, function(e) {
            docs_ok = all(docs %in% zl$filename), data_ok = all(data_files %in% zl$filename),
            one_folder = all(startsWith(zl$filename, paste0(stem, "/"))),
            datapackage_ok = identical(dp[["$schema"]], CC_DATAPACKAGE_PROFILE) &&
-             setequal(vapply(dp$resources, `[[`, "", "name"), vapply(e$tables, `[[`, "", "table")),
+             setequal(vapply(Filter(function(r) identical(r$type, "table"), dp$resources), `[[`, "", "name"),
+                      vapply(e$tables, `[[`, "", "table")) &&
+             all(c("README.md", "METHODS.md") %in% vapply(dp$resources, `[[`, "", "path")),
            obs_rows = obs_rows, record_n_obs = n_obs,
            obs_ok = is.na(n_obs) || identical(as.numeric(obs_rows), as.numeric(n_obs)))
   }))
@@ -492,7 +526,7 @@ chk <- bind_rows(lapply(entries, function(e) {
 if (nrow(chk)) {
   kable(chk, caption = "structure of every zip built in this run")
   bad <- chk |> filter(!docs_ok | !data_ok | !one_folder | !datapackage_ok | !obs_ok)
-  stopifnot("every bundle must hold its documents, a datapackage.json for its tables, its tables and the release's observation count" = nrow(bad) == 0)
+  stopifnot("every bundle must hold its documents (METHODS.md among them), a datapackage.json for its tables and documents, its tables and the release's observation count" = nrow(bad) == 0)
 } else cat("no bundle was built in this run (every dataset reused)\n")
 ```
 
