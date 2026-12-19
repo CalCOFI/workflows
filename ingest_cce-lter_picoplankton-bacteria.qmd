@@ -343,13 +343,46 @@ dbExecute(con, "
   UPDATE picoplankton_bacteria_bottle
   SET ship_code = regexp_extract(study_name, '[0-9A-Z]+$')")
 
-# the study's own designation ("2004-11-02-C-33RR" -> 200411, the cruise START
-# month) is the fallback when no reference cruise's date span holds the sample
+# CCE-LTER labels recent ships with CalCOFI's own codes (325S, 33SR, 33RL, 31OS,
+# 32BH), not the NODC/ICES codes the ship reference uses (3322 Bell M. Shimada,
+# 33P4 Sally Ride, 33UD Reuben Lasker, 32I1 Ocean Starr, 39C2 Bold Horizon; ICES
+# assigns 325S, 33SR, 31OS and 32BH to other vessels). metadata/ship_renames.csv
+# holds that code -> NODC crosswalk, the one poc-pon, toc and hplc already use; it
+# is applied by code alone because derive_cruise_key_on_casts() matches renames
+# on code + ship name and this source has no ship name. Without this step 7,216
+# of 16,017 samples (34 cruises) had no cruise_key through v2026.12.09 (download
+# audit 2026-12-16, finding 36).
+d_ship_xw <- read_csv(here("metadata/ship_renames.csv"), col_types = cols(.default = "c")) |>
+  distinct(csv_code, csv_code_new) |>
+  filter(csv_code != csv_code_new)
+stopifnot("each ship code in ship_renames.csv maps to one NODC code" =
+            !anyDuplicated(d_ship_xw$csv_code))
+dbWriteTable(con, "_ship_code_xw", as.data.frame(d_ship_xw), overwrite = TRUE)
+dbGetQuery(con, "
+  SELECT s.ship_code AS source_code, x.csv_code_new AS nodc_code,
+         COUNT(DISTINCT s.study_name) AS n_cruises, COUNT(*) AS n
+  FROM picoplankton_bacteria_bottle s JOIN _ship_code_xw x ON s.ship_code = x.csv_code
+  GROUP BY 1, 2 ORDER BY 1") |>
+  datatable(caption = "Ship codes translated to NODC (metadata/ship_renames.csv)", rownames = FALSE)
+dbExecute(con, "
+  UPDATE picoplankton_bacteria_bottle SET ship_code = x.csv_code_new
+  FROM _ship_code_xw x WHERE picoplankton_bacteria_bottle.ship_code = x.csv_code")
+
+# the source's own designation, its `Cruise` column (YYYYMM, e.g. 201604), is the
+# fallback when no reference cruise's date span holds the sample (cruise-key
+# skill); the studyName's start month is used only where `Cruise` is blank. Until
+# 2026-12-19 the start month was used: harmless while the five ship codes above
+# resolved nothing, but once they key, 2021-10-31-C-33SR (Cruise 202111) and
+# 2023-03-25-C-325S (Cruise 202304) start in the month before their designation,
+# and the ichthyo shard holds no date span for SWFSC's 2021-11-33P4 and
+# 2023-04-3322, so the start month minted 2021-10-33P4 and 2023-03-3322 beside them.
 dbExecute(con, "
   ALTER TABLE picoplankton_bacteria_bottle ADD COLUMN IF NOT EXISTS cruise_ym VARCHAR")
 dbExecute(con, "
   UPDATE picoplankton_bacteria_bottle
-  SET cruise_ym = regexp_replace(study_name, '^(\\d{4})-(\\d{2}).*$', '\\1\\2')")
+  SET cruise_ym = COALESCE(
+    CASE WHEN regexp_full_match(trim(cruise_code), '\\d{6}') THEN trim(cruise_code) END,
+    regexp_replace(study_name, '^(\\d{4})-(\\d{2}).*$', '\\1\\2'))")
 
 # the studyName carries the bottle database's cruise id, including its one wrong
 # ship: "2009-07-14-C-31M4" (MCARTHUR, out of service since 2003) for SWFSC's
@@ -368,6 +401,19 @@ cruise_key_result$key_stats |>
 n_ck <- dbGetQuery(con, "SELECT COUNT(*) FROM picoplankton_bacteria_bottle WHERE cruise_key IS NOT NULL")[[1]]
 n_all <- dbGetQuery(con, "SELECT COUNT(*) FROM picoplankton_bacteria_bottle")[[1]]
 cat(glue("cruise_key match: {n_ck}/{n_all} ({round(100*n_ck/n_all,1)}%)"), "\n")
+# regression (finding 36): every sample names its cruise in studyName, so every
+# sample resolves a cruise_key; an unknown ship code needs a ship_renames.csv row
+stopifnot(
+  "every sample resolves a cruise_key (an unmatched ship code needs a row in metadata/ship_renames.csv)" =
+    n_ck == n_all,
+  "every cruise_key must be a cruise the SWFSC reference holds (no derived cruise beside a real one)" =
+    dbGetQuery(con, "SELECT COUNT(*) FROM picoplankton_bacteria_bottle
+                     WHERE cruise_key NOT IN (SELECT cruise_key FROM cruise)")[[1]] == 0,
+  "sample 2016-04-01-C-325S cast 4 bottle 19 (093.3 028.0) must key Bell M. Shimada's 2016-04 cruise" =
+    identical(dbGetQuery(con, "
+      SELECT cruise_key FROM picoplankton_bacteria_bottle
+      WHERE study_name = '2016-04-01-C-325S' AND cast_number = 4 AND bottle_number = 19")$cruise_key,
+      "2016-04-3322"))
 ```
 
 ## Add Spatial
@@ -422,8 +468,7 @@ cat("Validation:", ifelse(results$passed, "PASSED", "FAILED"), "\n")
 if (length(results$errors) > 0)
   cat("Errors:\n", paste("-", results$errors, collapse = "\n"), "\n")
 
-# NULL cruise_key is the expected unmatched remainder pending confirmation of
-# study_name -> cruise_key format (see Questions, Q02); not a hard failure.
+# every sample carries a cruise_key since 2026-12-19 (asserted in resolve-keys)
 n_dup <- dbGetQuery(con,
   "SELECT COUNT(*) FROM (SELECT bottle_id, COUNT(*) n FROM picoplankton_bacteria_bottle GROUP BY bottle_id HAVING COUNT(*)>1)")[[1]]
 cat(glue("picoplankton_bacteria_bottle bottle_id duplicates: {n_dup}"), "\n")
