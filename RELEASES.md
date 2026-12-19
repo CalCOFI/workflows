@@ -49,6 +49,31 @@ dataset is `in_release: true` from this release.
 `sample_track`; fewer `farallon_bird-mammal` mammal rows after 2004. Cite the lab's Zenodo record
 when you use the sightings.
 
+## ZooScan: each tow's time and day or night, and the 2025-2026 cruises
+
+Things the ZooScan zooplankton (`cce-lter_zooscan`) download lacked, found in Betty Huang's audit
+of the download against the provider's file (2026-12-16). No abundance, biomass or size value
+changes.
+
+- **Tow times.** Through v2026.12.09 all 1,483 tows were published at 00:00 on their date: the
+  provider's `local_time_pst` was read as a clock type that the time parser then failed on. Each
+  tow now carries its time, converted to UTC (+8 h, because the provider's time is Pacific Standard
+  Time all year: the nearest CTD cast at the same station precedes the tow by a median 7.27 h in
+  winter and 7.20 h in summer, where a daylight-saving clock would differ by an hour). 499 tows
+  move to the next UTC day; none changes year. Every `obs` row of the dataset (126,692) carries the
+  new time.
+- **Day or night.** The provider's call for each tow is a new per-sample measurement, `day_night`
+  in `sample_measurement` (1 = day, 0 = night): 796 day and 687 night tows.
+- **46 tows gain a `cruise_key`.** The tows of the provider's cruises 202511SR, 202601RL and
+  202604SH had none, because the ingest accepted only cruises in SWFSC's cruise list, which ends
+  in 2025-07. They now take the provider's own designation: `2025-11-33P4` (20 tows),
+  `2026-01-33UD` (20) and `2026-04-3322` (6), cruises the release already lists. The newer 2026
+  tows on the ZooScan portal are not in this release (the source file is the 2026-06-26 scrape).
+
+**Consumers:** `sample.datetime` and `obs_bio.datetime` change for every ZooScan row (time of day;
+499 dates); a new `measurement_type` `day_night`; `cruise_key` filled on 46 tows (1,058 `obs`
+rows of abundance and biomass, 977 of size and individual carbon).
+
 ## Fish eggs and larvae from SWFSC's export of 2026-12-19: three recent cruises added, unsorted port nets gone
 
 `swfsc_ichthyo` is read from the processed schema (`dbo`) of the export SWFSC's Ed Weber made on
