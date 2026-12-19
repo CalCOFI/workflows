@@ -825,7 +825,9 @@ tests the packages as they are on disk, so pull them first. `CALCOFI_PY` names t
 pkg_env <- c(
   CALCOFI_RELEASE_VERSION = release_version,
   CALCOFI_RELEASE_PREFIX  = release_prefix,
-  # the package tests skip their PostgreSQL blocks without this; the gate is the release
+  # blanked so a package checkout that still carries a PostgreSQL test block skips it (the
+  # CTD team's database was retired 2026-12-19 and the packages drop those blocks); the gate
+  # is the release, and the variable is inert once no block reads it
   CALCOFI_PG_TEST = "",
   # a bare Rscript has no NOT_CRAN, and testthat's skip_if_offline() then skips "On CRAN" —
   # which this gate counts as a failure (the first dry run, 2026-09-09, failed exactly so)

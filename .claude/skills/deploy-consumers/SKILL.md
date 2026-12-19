@@ -15,7 +15,7 @@ bash scripts/deploy_consumers.sh --release v2026.08.10   # pin, else reads lates
 
 It resolves the release from `latest.txt`, then: pulls sources → rebuilds the two
 app databases inside the `rstudio` container → restarts the h3t API and bans the
-cached tiles → re-points the PostgreSQL `release.*` views → touches `restart.txt`
+cached tiles → touches `restart.txt`
 → **verifies all three endpoints return 200 and prints which file the h3t API
 actually has open** → dispatches the hosted consumers, the docs book included
 (step 6, below). It is `set -euo pipefail` and exits non-zero on the first real
