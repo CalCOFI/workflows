@@ -8,7 +8,7 @@ Rasmus Swalethorp (CalCOFI-SIO) asked for derived products beside the measured C
 
 _Source: `metadata/calcofi/ctd-derived/dataset_meta.yml`, `abstract`._
 
-**Before you use it:** Mixed-layer depth follows the CalCOFI legacy definition, with two alternative criteria beside it. The hypoxic boundaries are where oxygen falls to 2.4, 1.4 and 0.5 mL/L; the nitracline is where nitrate reaches 1 µmol/L; the pycnocline is the maximum of the buoyancy frequency (N²). Everything is computed from the full-resolution 1 m bins of the CTD Cast Files after the provider’s quality flags are applied, by the definitions of the CalCOFI CTD team.
+**Before you use it:** Mixed-layer depth follows the CalCOFI legacy definition, with two alternative criteria beside it. The hypoxic boundaries are where oxygen falls to 2.4, 1.4 and 0.5 mL/L; the nitracline is where nitrate reaches 1 µmol/L; the pycnocline is the maximum of the buoyancy frequency (N²). Everything is computed from the full-resolution 1 m bins of the oceanographic sensor dataset after the provider’s quality flags are applied, by the definitions of the CalCOFI CTD team.
 
 _Source: `metadata/calcofi/ctd-derived/dataset_meta.yml`, `notes_md`._
 

@@ -8,7 +8,7 @@ CalCOFI Hydrographic CTD Cast Profile Data contains water-column profiles from C
 
 _Source: `metadata/calcofi/ctd-cast/dataset_meta.yml`, `abstract`._
 
-**Before you use it:** The CTD is a Sea-Bird SBE 911plus, surrounded by a rosette of 24 10-liter Niskin bottles. Final 1 m-binned data for 1993–2002 come from the SIO-CalCOFI Technical Group’s own archive (J. Wilkinson), which covers the decade calcofi.org does not publish finals for; 1998 and 2003 onward come from calcofi.org. Where both publish the same cruise, calcofi.org is used.
+**Before you use it:** The CTD is a Sea-Bird SBE 911plus, surrounded by a rosette of 24 10-liter Niskin bottles. Final 1 m-binned data for 1993–2002 come from the SIO-CalCOFI Technical Group’s own archive (J. Wilkinson), which covers the decade calcofi.org does not publish finals for; 1998 and 2003 onward come from calcofi.org. Where both publish the same cruise, calcofi.org is used. What is left out of the main table (obs) and why: it holds one direction per cast (the downcast, or the upcast where a cast has no downcast) on a thinned depth grid, about 1 depth in 6 (10 m steps plus the depths where the profile bends and the bottle depths), so a profile reads at a glance; every 1 m bin of both directions, and every sensor and correction level (the µmol/kg per-sensor oxygen included), is in the supplemental table obs_ctd_full. Each cast's processing level (final, preliminary with bottle corrections, preliminary sensor-only) is the data_stage column of the sample table. Where the provider's position is blank or -99 (most scans of the 1993-1998 cruises), the cast is placed at its station's planned position from line and station.
 
 _Source: `metadata/calcofi/ctd-cast/dataset_meta.yml`, `notes_md`._
 
