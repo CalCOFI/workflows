@@ -193,13 +193,17 @@ suffixes the EML's `attributeName` elements omit (`Latitude (º)`,
 confirmed against the real file (2026-09-19) and reflected in the column
 references below and in `flds_redefine.csv`.
 
-`Datetime PST` is converted to UTC as a **fixed UTC-8 offset**, not adjusted
-for daylight saving — the column is explicitly labeled PST rather than
-"Pacific Time" or "local time", which is the reading proposed to the provider
-in `questions.csv` Q02 (`status = proposed`, awaiting confirmation). If that
-reading is wrong, every `datetime_start_utc` value shifts by up to an hour for
-rows sampled during PDT months — re-derive from `Datetime PST` rather than
-patching `datetime_start_utc` directly if Q02 comes back answered differently.
+`Datetime PST` is taken **unchanged as UTC**, despite its label. Through
+v2026.12.09 the ingest added 8 hours (a fixed UTC-8 reading of the label), and
+every published time was 8 hours late: Betty Huang's download audit
+(2026-12-16) found it, and it was measured again before the fix (2026-12-19).
+Of the 170 samples, 52 sit at a `calcofi_bottle` cast of the same station
+within 24 h of the provider's time, and all 52 match that cast's UTC time
+**exactly** (0 minutes) when the provider's time is read as UTC; with the 8
+hours added every one is 8 hours after its cast. Sample 27 of
+`2002-11-10-C-32NM`, station 090.0 110.0, reads `07:14` in the source, the
+bottle cast there is 2002-11-14 07:14 UTC. The column label is the provider's
+and stays as it is; questions.csv Q02 asks them to confirm the column is UTC.
 
 One source row (line 80 of the real CSV) is entirely blank apart from
 `studyName` and is dropped explicitly below, with a reported count, rather
@@ -235,8 +239,9 @@ d_clean <- d_raw |>
     study_name    = studyName,
     event_number  = suppressWarnings(as.numeric(na_sentinel(`Event Number`))),
     index_number  = suppressWarnings(as.integer(`Index Number`)),
-    # fixed UTC-8: see Q02 above — the source column is literally "Datetime PST"
-    datetime_start_utc = suppressWarnings(as_datetime(`Datetime PST`)) + hours(8),
+    # the provider's time unchanged: "Datetime PST" already holds UTC (52 of 52
+    # samples at a bottle cast match its UTC time exactly; Q02). Never add 8 h.
+    datetime_start_utc = suppressWarnings(as_datetime(`Datetime PST`, tz = "UTC")),
     latitude      = suppressWarnings(as.numeric(`Latitude (º)`)),
     longitude     = suppressWarnings(as.numeric(`Longitude (º)`)),
     line          = suppressWarnings(as.numeric(Line)),
@@ -257,6 +262,16 @@ d_clean <- d_raw |>
   mutate(sample_id = row_number())
 
 stopifnot(
+  # regression (download audit 2026-12-16, finding 59): v2026.12.09 and earlier
+  # added 8 hours to every time. The provider's time is published as given.
+  "datetime_start_utc must equal the provider's Datetime PST, unshifted" =
+    identical(format(d_clean$datetime_start_utc, "%Y-%m-%d %H:%M"),
+              format(as_datetime(d_raw$`Datetime PST`, tz = "UTC")[
+                match(d_clean$sample_key_id,
+                      paste0(d_raw$studyName, "-", d_raw$`Index Number`))], "%Y-%m-%d %H:%M")),
+  "sample 2002-11-10-C-32NM-27 (station 090.0 110.0) must read 2002-11-14 07:14 UTC, the time of its bottle cast" =
+    format(d_clean$datetime_start_utc[d_clean$sample_key_id == "2002-11-10-C-32NM-27"],
+           "%Y-%m-%d %H:%M") == "2002-11-14 07:14",
   "index_number must parse for every row" = !anyNA(d_clean$index_number),
   "(study_name, index_number) must be unique: it is the sample key" =
     !anyDuplicated(d_clean$sample_key_id))
