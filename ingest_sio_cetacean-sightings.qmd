@@ -1,11 +1,14 @@
 ---
 title: "Ingest SIO Cetacean Sightings (CalCOFI visual surveys)"
 calcofi:
-  # The source is the Scripps Whale Acoustics Lab's final QA/QC'd on-effort product
-  # (Michaela Alksne; the lab's GitHub repository, public since 2026-12-05 and
-  # archived on Zenodo as CalCOFI_v1.1, 10.5281/zenodo.25310974), wrangled here and
-  # projected into sample / sample_track / obs / obs_attribute / sample_measurement
-  # + the taxa refs. The earlier marmam-app copy was exploratory and is not read.
+  # Scripps Whale Acoustics Lab reviews and signs off (Simone Baumann-Pickering,
+  # 2026-10-07). The source is Michaela Alksne's final QA/QC'd on-effort product
+  # (the lab's private GitHub repository, 2026-11-13), the basis of a
+  # density-estimation manuscript still pending; the earlier marmam-app copy was
+  # keeps it out of every release; the notebook also skips every GCS upload
+  # while it is set (publish_to_gcs below).
+  # is wrangled here and projected into sample / obs / obs_attribute /
+  # sample_measurement + the taxa refs.
   target_name: ingest_sio_cetacean_sightings
   workflow_type: ingest
   dependency:
@@ -15,10 +18,14 @@ calcofi:
   dataset: cetacean-sightings
   workflow_url: https://calcofi.io/workflows/ingest_sio_cetacean-sightings.html
   questions_file: metadata/sio/cetacean-sightings/questions.csv
-  # RELEASED (Ben, 2026-12-18). Held from 2026-10-08 while the lab reviewed it in the
-  # private preview; Simone Baumann-Pickering said yes in the preview's decision form
-  # on 2026-12-17 (questions.csv Q15, which check_dataset_consent() reads at release)
-  in_release: true
+  # HELD (Ben, 2026-10-08): staged, never released or uploaded, until the
+  # exploratory and must not be used. `in_release: false`
+  # HELD AGAIN (Ben, 2026-12-19): the lab said yes in the preview's form on
+  # 2026-12-17 (Q15) and the dataset was un-held on 2026-12-18 (#317, #318). The same
+  # day Simone Baumann-Pickering asked for an embargo, with its terms to follow in
+  # January 2027 (Q35). Both merges are reverted; revert the revert when the terms
+  # are agreed.
+  in_release: false
   dataset_meta:
     dataset_name: CalCOFI Cetacean Visual Line-Transect Sightings
     dataset_name_short: "Cetacean sightings"
@@ -43,21 +50,19 @@ editor_options:
 
 ## Overview
 
-> **Released with the lab's consent.** The dataset was held out of every release
-> from 2026-10-08 while the Scripps Whale Acoustics Lab reviewed it in a private
-> preview. Simone Baumann-Pickering agreed to its publication on 2026-12-17
-> (question Q15), so it is `in_release: true` and enters the next public release.
+> **Held, not released.** This dataset is staged only (`in_release: false`) and
+> nothing from it is uploaded, until the Scripps Whale Acoustics Lab reviews and
+> signs off (Simone Baumann-Pickering, 2026-10-07). The lab agreed to publication
+> on 2026-12-17 (question Q15), then on 2026-12-18 asked for an embargo whose
+> terms it will send in January 2027 (question Q35), so the dataset stays held.
 
 **Source**: the final QA/QC'd on-effort visual-survey product of the Scripps
 Whale Acoustics Lab (Hildebrand / Baumann-Pickering), worked up by Michaela
-Alksne for a density-estimation manuscript (pending), published by her to the
-lab's GitHub repository
-[`MarineBioAcousticsRC/CalCOFI_visual_survey_data_2004_2025`](https://github.com/MarineBioAcousticsRC/CalCOFI_visual_survey_data_2004_2025)
-(private from 2026-11-13, public since 2026-12-05; release `CalCOFI_v1.1` is
-archived on Zenodo, [10.5281/zenodo.25310974](https://doi.org/10.5281/zenodo.25310974))
-and read at a pinned commit by `libs/download_sio_cetacean_sightings.R` into the
-CalCOFI Data Folder (`data-private/sio/cetacean-sightings/`, where it has been
-kept since the dataset was held):
+Alksne for a density-estimation manuscript (pending), published by her on
+2026-11-13 to the lab's **private** GitHub repository
+`MarineBioAcousticsRC/CalCOFI_visual_survey_data_2004_2025` and read at a pinned
+commit by `libs/download_sio_cetacean_sightings.R` into the CalCOFI Data Folder
+(`data-private/sio/cetacean-sightings/`, held while the lab reviews it):
 
 - `CalCOFI_cetacean_sightings_on_effort_2004-2025.csv` — one row per on-effort
   sighting: the ship's position and heading when it was seen, the sighting
@@ -154,17 +159,15 @@ dir_stage    <- cc_stage_path("parquet", dir_label, create = TRUE)
 db_path      <- here(glue("data/wrangling/{dir_label}.duckdb"))
 dir_meta     <- here(glue("metadata/{provider}/{dataset}"))
 # the lab's files sit in data-private, beside data-public in the CalCOFI Data
-# Folder: put there while the dataset was held, because a sync of data-public to
-# GCS publishes whatever it holds (Ben, 2026-10-08), and left there on release
-# (2026-12-18) so the path every machine reads does not move.
-# CALCOFI_DATA_PRIVATE_DIR overrides
+# Folder, while the dataset is held: a sync of data-public to GCS publishes
+# whatever it holds (Ben, 2026-10-08). CALCOFI_DATA_PRIVATE_DIR overrides
 dir_data_private <- Sys.getenv(
   "CALCOFI_DATA_PRIVATE_DIR", file.path(dirname(path_expand(dir_data)), "data-private"))
 dir_src      <- path_expand(glue("{dir_data_private}/{provider}/{dataset}"))
 # GCS uploads (source archive + parquet mirror) both target world-readable
-# buckets, so they run only for a released dataset (`in_release: true` since
-# 2026-12-18; `false` kept everything local while the lab reviewed it).
-# CALCOFI_SKIP_GCS=1 also skips them for a review render.
+# buckets, so they run only for a released dataset: `in_release: false` (held
+# until the lab signs off) keeps everything local. CALCOFI_SKIP_GCS=1 also skips
+# them for a review render of a released dataset.
 in_release     <- isTRUE(cc$in_release %||% TRUE)
 publish_to_gcs <- in_release && Sys.getenv("CALCOFI_SKIP_GCS") == ""
 # the sources and the inspection files (segments + sight lines as GeoJSON/CSV)
@@ -274,11 +277,10 @@ cat(glue("sightings {nrow(d_si_raw)} x {ncol(d_si_raw)}, segments {nrow(d_sg_raw
 
 ### Source files
 
-The lab's files, archived at `gs://{archive_bucket}/{archive_prefix}/` (the
-public archive for a released dataset; its private twin, readable with a Google
-account the bucket grants, while it was held) and, in a private preview, served
-beside this page under `src/`. The inspection files written in [Place sightings
-(COGO)] sit in the same places.
+The lab's files, archived privately (`gs://{archive_bucket}/{archive_prefix}/`,
+readable with a Google account the bucket grants) and, in the private preview,
+served beside this page under `src/`. The inspection files written in [Place
+sightings (COGO)] sit in the same places.
 
 ```{r}
 #| label: source-links
@@ -287,18 +289,11 @@ src_links <- function(f) tibble(
   file    = basename(f),
   size_kb = round(as.numeric(file_size(f)) / 1024),
   preview = glue("<a href='src/{basename(f)}'>src/{basename(f)}</a>"),
-  gcs     = glue("<a href='https://{gcs_host}/{archive_bucket}/{archive_prefix}/{basename(f)}'>",
-                 "gs://{archive_bucket}/{archive_prefix}/{basename(f)}</a>")) |>
-  # the src/ copies exist only beside a private preview's notebook
-  select(any_of(c("file", "size_kb", if (!in_release) "preview", "gcs")))
-# a public object opens anonymously at storage.googleapis.com; a private one needs
-# the signed-in host
-gcs_host    <- if (in_release) "storage.googleapis.com" else "storage.cloud.google.com"
-src_caption <- if (in_release) "public archive" else
-  "private: the preview link, or the bucket with a granted Google account"
+  gcs     = glue("<a href='https://storage.cloud.google.com/{archive_bucket}/{archive_prefix}/{basename(f)}'>",
+                 "gs://{archive_bucket}/{archive_prefix}/{basename(f)}</a>"))
 src_links(src_files) |>
   datatable(escape = FALSE, rownames = FALSE, options = list(dom = "t"),
-            caption = glue("The lab's source files ({src_caption})"))
+            caption = "The lab's source files (private: the preview link, or the bucket with a granted Google account)")
 ```
 
 ## Build Species Vocabulary
@@ -763,7 +758,7 @@ write_csv(st_drop_geometry(sf_sight), file.path(dir_inspect, "sightings_placed.c
 src_links(dir_ls(dir_inspect, regexp = "\\.(geojson|csv)$")) |>
   filter(!file %in% basename(src_files)) |>
   datatable(escape = FALSE, rownames = FALSE, options = list(dom = "t"),
-            caption = glue("Inspection files ({src_caption})"))
+            caption = "Inspection files (private, as the sources)")
 
 quantile(d_sighting$ship_km_from_segment, c(0.5, 0.9, 0.99, 1), na.rm = TRUE) |> round(2) |>
   enframe("quantile", "ship_km_from_segment") |>
@@ -1505,9 +1500,9 @@ build_metadata_json(
   sources = src_stamp)
 
 # the lab's files and the inspection files, archived together: to the public
-# archive for a released dataset, to its private twin while held (sync_to_gcs()
-# redirects a public bucket for a held dataset anyway, readable by a Google
-# account the bucket grants); a preview build serves them beside the notebook as src/
+# archive once released, to its private twin while held (sync_to_gcs() redirects
+# a public bucket for a held dataset anyway); readable by a Google account the
+# bucket grants, and served beside the notebook by the preview build as src/
 if (archive_src) {
   sync_to_gcs(local_dir = dir_inspect, gcs_prefix = archive_prefix, bucket = archive_bucket,
               exclude = c(".DS_Store", "*.tmp"))
@@ -1515,8 +1510,8 @@ if (archive_src) {
   cat(glue("CALCOFI_SKIP_GCS set -- sources + inspection files NOT archived to gs://{archive_bucket}/{archive_prefix}"), "\n")
 }
 
-# gs://calcofi-db is world-readable: a held dataset (in_release: false) is never
-# mirrored there
+# gs://calcofi-db is world-readable: a held dataset (in_release: false, until the
+# lab signs off) is never mirrored there
 if (publish_to_gcs) {
   sync_to_gcs(local_dir = dir_stage, sidecar_dir = dir_parquet,
               gcs_prefix = glue("ingest/{dir_label}"), bucket = "calcofi-db")

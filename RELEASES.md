@@ -13,14 +13,13 @@ empty). Conventions: `CLAUDE.md` § "Release rules" and the `release-run` skill.
 
 # Unreleased
 
-## Six fall CTD cruises, two datasets added, and the corrections from an audit of every download
+## Six fall CTD cruises, IFCB phytoplankton, and the corrections from an audit of every download
 
 The sections below are in the order a user is likely to notice them.
 
 - **Fall cruises 2021-2026.** The CTD casts of the six fall cruises are re-processed by the CalCOFI
   data team, with bottle nutrients and an estimated nitrate.
-- **Two datasets join.** The cetacean sightings (2004-2025) return with the lab's consent, and IFCB
-  phytoplankton imaging from the CalCOFI CTD casts (2022-2026) is new.
+- **A dataset joins.** IFCB phytoplankton imaging from the CalCOFI CTD casts (2022-2026) is new.
 - **Fish eggs and larvae** are rebuilt from SWFSC's export of 2026-12-19.
 - **Bottle data.** An extra bottle (record indicator 6) is averaged into the bottle it duplicates.
 - **An audit of every download against its source** (61 findings) found values that were dropped,
@@ -64,42 +63,6 @@ salinity sensor is -99 on every scan), the largest by 5.61 kg/m³, and 8 are rem
 sensor is usable. The mixed-layer depths computed from this density follow. In
 `obs_ctd_full`, `sigma_theta_1` / `sigma_theta_2` now carry the provider's 8 or 9 from a blanked
 sensor.
-
-## The cetacean sightings return, as the Scripps Whale Acoustics Lab's final 2004-2025 survey, with its consent
-
-`sio_cetacean-sightings` was withdrawn in v2026.10.08 because the copy first published was an
-exploratory one the lab had not reviewed. It has been held since then and re-ingested from the
-lab's own final product: the on-effort sightings and effort segments Michaela Alksne prepared,
-public on GitHub since 2026-12-05 and archived on Zenodo (release `CalCOFI_v1.1`,
-[10.5281/zenodo.25310974](https://doi.org/10.5281/zenodo.25310974), CC BY 4.0, seven authors).
-The lab reviewed five private previews, and Simone Baumann-Pickering agreed to publication on
-2026-12-17 (the dataset's consent question, Q15, which `check_dataset_consent()` reads). The
-dataset is `in_release: true` from this release.
-
-- **What enters.** 5,421 on-effort sightings on 3,431 effort segments, quarterly cruises 2004 to
-  2025: 8,852 `sample` rows (a `transect` per segment, a `sighting` per sighting), 5,419 `obs`
-  (`group_size`, the best estimate, per counted sighting), 47,043 `obs_attribute` rows (group-size
-  range, calves, perpendicular and radial distance, angle off the bow, Beaufort, behaviour by the
-  lab's codebook, and whether the segment was on transect) and `transect_length` for each
-  on-transect segment in `sample_measurement`.
-- **A sighting is placed at the animal.** 5,314 of the 5,421 sightings sit at the position worked
-  out from the ship's position, the angle off the bow and the reticle or recorded distance; the
-  other 107 stay at the ship's position (`position_method` says which).
-- **`sample_track` is in a public release for the first time**: 8,745 paths, one per effort segment
-  (start, middle and end in position and time, its length) and one sight line per placed sighting.
-  Line-transect density needs the effort beside the sightings, and this table is the effort.
-- **Farallon Institute's marine-mammal records are cut on the cruises this survey covers**, so a
-  group logged by both observer teams is not counted twice: 2,281 of Farallon's marine-mammal
-  observations on 36 cruises are dropped (`obs` goes from 69,572 to 67,514 rows for
-  `farallon_bird-mammal`, `obs_attribute` from 87,708 to 85,427). Its seabirds, fish and turtles,
-  its transects, and its 3,383 mammal observations on the cruises before the lab's survey began or
-  that it did not sail are unchanged (the rule is in the docs, "Two surveys of the same animals").
-- **Still open.** 80 effort segments on two surveys (CC2023-03, CC2024-07) have no `cruise_key`,
-  because the cruise reference cannot yet name those cruises (Q14).
-
-**Consumers:** a new dataset key in `sample`, `obs_bio` and `obs_attribute`; a new table
-`sample_track`; fewer `farallon_bird-mammal` mammal rows after 2004. Cite the lab's Zenodo record
-when you use the sightings.
 
 ## IFCB phytoplankton from the CalCOFI CTD (2022-2026) joins the release, with the provider's consent
 
@@ -178,12 +141,6 @@ both, so every cruise other datasets were keyed to is still there.
 `sample_measurement`, `fish` and `ichthyo_net`. Means per net over the 1970s rise wherever unsorted
 port nets were counted as zeros. 58 of the 72 SWFSC net ids the SIO Pelagic Invertebrate Collection
 records for 2024-04 now resolve to a released `ichthyo_net` row.
-
-Three cetacean survey labels (`CC2401`, `CC2404`, `CC2501`) took their `cruise_key` from
-`metadata/sio/cetacean-sightings/cruise_label_crosswalk.csv` because SWFSC's tables held no tows
-on those cruises. The export now has them, so the sightings resolve those three from the ship's
-own track like every other survey; the keys are the same (`2024-01-33UD`, `2024-04-3322`,
-`2025-01-33UD`) and the three crosswalk rows are removed.
 
 ## Bottle: extra bottles averaged into the bottle they duplicate; replicate carbon and pH, cast totals and the provider's codes restored
 
