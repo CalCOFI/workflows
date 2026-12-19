@@ -259,6 +259,13 @@ both, so every cruise other datasets were keyed to is still there.
 `sample_measurement`, `fish` and `ichthyo_net`. Means per net over the 1970s rise wherever unsorted
 port nets were counted as zeros. 58 of the 72 SWFSC net ids the SIO Pelagic Invertebrate Collection
 records for 2024-04 now resolve to a released `ichthyo_net` row.
+
+Three cetacean survey labels (`CC2401`, `CC2404`, `CC2501`) took their `cruise_key` from
+`metadata/sio/cetacean-sightings/cruise_label_crosswalk.csv` because SWFSC's tables held no tows
+on those cruises. The export now has them, so the sightings resolve those three from the ship's
+own track like every other survey; the keys are the same (`2024-01-33UD`, `2024-04-3322`,
+`2025-01-33UD`) and the three crosswalk rows are removed.
+
 ## The six fall CTD cruises 2021-2026 are re-processed, with bottle nutrients and estimated nitrate
 
 Kelsey Vogel (SIO-CalCOFI) re-processed the November cruises 2111SR, 2211SR, 2311SR, 2411SR, 2511SR
