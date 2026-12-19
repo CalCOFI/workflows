@@ -28,7 +28,9 @@ calcofi:
   # and projected into the shared core tables.
   tables_owned:
     - {table: sample, shared: true, note: "core event dimension (tow grain)"}
-    - {table: obs, shared: true, note: "core occurrence headline (bio, species x life stage)"}
+    - {table: obs, shared: true, note: "core occurrence headline (bio, species x life stage, zeros kept)"}
+    - {table: obs_attribute, shared: true, note: "the tow's ship name, region, cruise and station labels, verbatim"}
+    - {table: sample_track, shared: true, note: "tow begin and end time"}
     - {table: taxon, shared: true, note: "shared taxa reference (37 BTEDB species)"}
     - {table: dataset_taxon, shared: true, note: "BTEDB taxon_id -> taxon_key crosswalk"}
     - {table: measurement_type, shared: true, note: "shared registry across datasets"}
@@ -198,7 +200,26 @@ d_clean <- d_raw |>
     date               = as.Date(Date),
     line               = suppressWarnings(as.numeric(Line)),
     station            = suppressWarnings(as.numeric(Station)),
+    # the provider's station label verbatim: 20 tows carry a label that is not a
+    # station number ('45E', and NORPAC 1955's 'UP' / 'CL'), so they get no
+    # site_key; the label itself is released as an obs_attribute (Q16)
+    station_label      = as.character(Station),
     region             = Region,
+    # the tow's maximum depth, the provider's MaxDepth (m); was read and dropped
+    # until 2026-12-19 (download audit finding 33)
+    max_depth_m        = as.numeric(MaxDepth),
+    # the provider's own cruise designation as YYYYMM, from the 4-digit YYMM in
+    # its Cruise label ('CALCOFI 5101', '7703', 'CALCOFI P5509A', 'NORPAC CalCOFI
+    # 5508-S'), the century taken from the tow date (a December tow on a January
+    # cruise stays in its own century). resolve_cruise_key() uses it only where
+    # span containment fails, and only for a cruise the reference holds
+    cruise_ym          = {
+      yymm <- str_match(Cruise, "(\\d{2})(\\d{2})[A-Z-]*\\S*$")[, 2:3, drop = FALSE]
+      yr   <- year(as.Date(Date))
+      yy   <- as.integer(yymm[, 1]); mm <- as.integer(yymm[, 2])
+      yyyy <- (yr %/% 100) * 100 + yy
+      yyyy <- if_else(yyyy > yr + 1, yyyy - 100L, yyyy)
+      if_else(!is.na(mm) & mm >= 1 & mm <= 12, sprintf("%04d%02d", yyyy, mm), NA_character_) },
     datetime_start_utc = local_to_utc(TowBegin),    # Q07 resolved
     datetime_end_utc   = local_to_utc(TowEnd),
     latitude           = as.numeric(Latitude),
@@ -225,7 +246,14 @@ stopifnot(
   "Q05: tow_id 638 longitude should be flipped negative" =
     d_clean$longitude[d_clean$tow_id == 638L] < 0,
   "Q05: tow_id 7364 coordinates should be nulled" =
-    is.na(d_clean$latitude[d_clean$tow_id == 7364L]))
+    is.na(d_clean$latitude[d_clean$tow_id == 7364L]),
+  # download audit 2026-12-16 (finding 33): MaxDepth was dropped; every tow has one
+  "audit 33: every tow keeps the provider's MaxDepth" =
+    sum(is.na(d_clean$max_depth_m)) == sum(is.na(d_raw$MaxDepth)),
+  "audit 33: tow 193 (1953-01-09, 80/70) has MaxDepth 138 m" =
+    d_clean$max_depth_m[d_clean$tow_id == 193L] == 138,
+  "audit 34: every Cruise label yields a YYYYMM designation" =
+    all(grepl("^\\d{6}$", d_clean$cruise_ym)))
 
 cat(glue("Cleaned {nrow(d_clean)} tows; ",
          "{sum(d_clean$bad_coord, na.rm=TRUE)} coordinate(s) nulled (Q05), ",
@@ -328,9 +356,12 @@ q10 |> datatable(
 ## Pivot to Long Format
 
 Reshape the 225 wide columns into one row per tow x species x life_stage,
-dropping true zeros (a tow where a species/stage genuinely wasn't observed)
-from the fact table — same convention as `euphausiids_measurement` not
-storing NULLs before.
+**keeping the provider's zeros**. The source is a closed matrix with no blanks,
+and the EDI abstract says "each sample was screened for the same set of species,
+and zero values represent an absence of a given taxon in the sample" (Q08), so a
+zero is an observation, not a missing value. Until 2026-12-19 the ingest dropped
+all 1,582,945 of them (memo 2026-12-08 §2.2 and decision 9; download audit
+finding 33).
 
 ```{r}
 #| label: pivot-long
@@ -342,11 +373,19 @@ d_long <- d_wide |>
   pivot_longer(-tow_id, names_to = "col", values_to = "abundance") |>
   left_join(col_parts, by = "col") |>
   left_join(euph_taxon |> select(taxon_id, scientific_name), by = "scientific_name") |>
-  filter(!is.na(abundance), abundance > 0) |>
+  filter(!is.na(abundance)) |>
   select(tow_id, taxon_id, life_stage, abundance)
 
-cat(glue("Pivoted to {format(nrow(d_long), big.mark=',')} non-zero tow x species x stage rows ",
-         "(from {format(nrow(d_wide) * length(abund_cols), big.mark=',')} wide cells)"), "\n")
+n_cells <- nrow(d_wide) * length(abund_cols)
+n_na    <- sum(is.na(as.matrix(d_wide[, abund_cols])))
+stopifnot(
+  "audit 33: every non-blank source cell (zeros included) becomes one long row" =
+    nrow(d_long) == n_cells - n_na,
+  "audit 33: the provider's zeros are kept" =
+    sum(d_long$abundance == 0) == sum(as.matrix(d_wide[, abund_cols]) == 0, na.rm = TRUE))
+cat(glue("Pivoted to {format(nrow(d_long), big.mark=',')} tow x species x stage rows ",
+         "({format(sum(d_long$abundance == 0), big.mark=',')} zeros) ",
+         "from {format(n_cells, big.mark=',')} wide cells"), "\n")
 ```
 
 ## Resolve Ship and Cruise Keys
@@ -395,8 +434,17 @@ d_keys <- d_clean |>
 # cruise_key: the reference cruise whose date span holds the tow, else its month,
 # keys not in `cruise` left NULL (calcofi4db::resolve_cruise_key) — the old
 # month rule put a tow in the first days of a month on the NEXT cruise
-dbWriteTable(con, "zk", d_keys |> select(tow_id, ship_key, datetime = date), overwrite = TRUE)
-resolve_cruise_key(con, "zk", datetime_col = "datetime", require_in_cruise = TRUE) |>
+# (download audit finding 34, 2026-12-19) the provider's own designation is now
+# passed as `cruise_ym_col`: where no reference span holds a tow, its Cruise label's
+# YYMM names the cruise, and require_in_cruise = TRUE keeps only keys the reference
+# holds. That keys tows the span test misses (e.g. 8503 MYS BABUSHKINA, a few days
+# past the reference span); tows on cruises the reference lacks stay NULL, never a
+# minted key (cruise-key skill).
+n_null_before <- 349L  # v2026.12.09, measured 2026-12-19
+dbWriteTable(con, "zk", d_keys |> select(tow_id, ship_key, datetime = date, cruise_ym),
+             overwrite = TRUE)
+resolve_cruise_key(con, "zk", datetime_col = "datetime", cruise_ym_col = "cruise_ym",
+                   require_in_cruise = TRUE) |>
   datatable(caption = "cruise_key resolution method")
 d_keys <- d_keys |>
   left_join(dbGetQuery(con, "SELECT tow_id, cruise_key FROM zk"), by = "tow_id")
@@ -408,6 +456,14 @@ cat(glue("Q04: {n_raw_ships} raw vessel names -> {n_norm_ships} canonical"), "\n
 
 n_ship   <- sum(!is.na(d_keys$ship_key))
 n_cruise <- sum(!is.na(d_keys$cruise_key))
+stopifnot(
+  "audit 34: the provider's cruise designation must not lose a key the span test gave" =
+    sum(is.na(d_keys$cruise_key)) <= n_null_before)
+# the tows still without a key, by the provider's cruise label: cruises the SWFSC
+# reference does not list (NORPAC 1955, the Paolina-T / Black Douglas autumn 1955
+# surveys, the Soviet OGON / EKVATOR cruises, ...); see Q03
+d_keys |> filter(is.na(cruise_key)) |> count(cruise_orig, ship_name, sort = TRUE) |>
+  datatable(caption = "Tows with no cruise_key: cruise not in the reference (Q03)", rownames = FALSE)
 
 cat(glue(
   "Ship match: {n_ship}/{nrow(d_keys)} ({round(100*n_ship/nrow(d_keys),1)}%); ",
@@ -429,7 +485,7 @@ d_keys |>
 d_tow <- d_keys |>
   transmute(
     tow_id, cruise_key, ship_key, ship_name, cruise_orig,
-    site_key, line, station, region,
+    site_key, line, station, station_label, region, max_depth_m,
     datetime_start_utc, datetime_end_utc,
     latitude, longitude)
 
@@ -580,6 +636,32 @@ euph_types <- tibble(
 d_meas_type <- upsert_measurement_types(d_meas_type, euph_types)
 write_csv(d_meas_type, meas_type_csv, na = "")
 cat(glue("Registered euphausiid_abundance (units = {euph_types$units})"), "\n")
+
+# the tow's record-keeping fields as the provider gives them (download audit
+# findings 33/34, 2026-12-19): released as obs_attribute rows on the tow, text in
+# bin_label, count NULL, no taxon. Named generically so another net dataset can
+# carry the same field under the same type; register_measurement_types() only
+# appends, so whichever notebook runs first writes the row.
+d_meas_type <- register_measurement_types(tibble(
+  measurement_type = c("ship_name", "region", "cruise_label", "station_label"),
+  description = c(
+    paste("Ship name as the provider gives it (verbatim, obs_attribute bin_label); the",
+          "resolved vessel is on cruise.ship_key where the tow has a cruise_key"),
+    # region and cruise_label are shared with ingest_cce-lter_zoodb.qmd: the same
+    # text in both, so the registry row is the same whichever notebook runs first
+    paste("Survey region as the provider codes it (verbatim, obs_attribute bin_label);",
+          "the codes are each dataset's own (CCE-LTER nets: SC = Southern California,",
+          "CC = Central California)"),
+    paste("Cruise label as the provider gives it (verbatim, obs_attribute bin_label), e.g.",
+          "'CALCOFI 5101'; cruise_key is resolved from it and the sample date where the",
+          "cruise is in the reference"),
+    paste("Station as the provider labels it (verbatim, obs_attribute bin_label); a label",
+          "that is not a CalCOFI station number ('45E', 'UP', 'CL') leaves site_key NULL")),
+  units = NA_character_, is_canonical = FALSE,
+  `_source_column`   = c("Ship", "Region", "Cruise", "Station"),
+  `_source_table`    = "euphausiids_tow",
+  `_source_datasets` = "cce-lter_euphausiids",
+  grain = "attribute"), meas_type_csv)
 
 dbWriteTable(con, "measurement_type", d_meas_type, overwrite = TRUE)
 ```
@@ -761,9 +843,46 @@ cat(glue("vocabulary: {n_staged} species staged; taxon {n_taxon}, ",
 # crosswalk here is exactly the bug that collapsed all 37 species to
 # worms:110513 (Euphausiidae) and nulled life_stage in the old release arm.
 
+# the tow spans the surface to the provider's MaxDepth (a double-oblique tow
+# "fished nominally from 210 meters to the surface, depth permitting"). HELD
+# (2026-12-19, audit finding 33): on 46 shallow-station tows MaxDepth is 11-180 m
+# below the charted seafloor (an estimate from wire out, like ichthyo's NetDepth),
+# and release v2026.12.09 already counts 685 samples over the seafloor against the
+# DEPTH_SEAFLOOR_OVER_MAX ratchet of 694, so publishing it fails the release (731).
+# Whether this dataset joins DEPTH_NOMINAL_DATASETS with its own ratchet is Ben's
+# decision (Q18); until then depth_max_m stays NULL as in every release so far, and
+# the value is read, kept in euphausiids_tow and asserted below.
+KRILL_DEPTH_PUBLISH <- FALSE
 append_sample(con, sample_arm_self(
   ds_key, "euphausiids_tow", "tow_id", "tow", site_expr = "site_key",
-  depth_min = "NULL::DOUBLE", depth_max = "NULL::DOUBLE"))
+  depth_min = if (KRILL_DEPTH_PUBLISH) "0::DOUBLE" else "NULL::DOUBLE",
+  depth_max = if (KRILL_DEPTH_PUBLISH) "max_depth_m" else "NULL::DOUBLE"))
+
+# the tow's end time (audit finding 33): one sample_track row per tow with the
+# provider's TowBegin / TowEnd (converted from Pacific local time, Q07). BTEDB
+# gives one position per tow, so the end position stays NULL (no line, no
+# length) rather than repeat the start
+append_sample_track(con, glue("
+  SELECT {ns_key(ds_key, 'tow', 'tow_id')}, '{ds_key}', 'net_tow',
+         CAST(datetime_start_utc AS TIMESTAMP), CAST(datetime_end_utc AS TIMESTAMP),
+         longitude, latitude, NULL::DOUBLE, NULL::DOUBLE, NULL::DOUBLE
+  FROM euphausiids_tow
+  WHERE datetime_end_utc IS NOT NULL"))
+
+# the provider's record-keeping fields, verbatim (audit findings 33/34): ship
+# name, region, cruise label and station label, one obs_attribute row per tow and
+# field, text in bin_label, count NULL, no taxon (they describe the tow)
+append_obs_attribute(con, glue("
+  SELECT '{ds_key}', {ns_key(ds_key, 'tow', 'a.tow_id')},
+         NULL::VARCHAR, NULL::VARCHAR, a.measurement_type, NULL::DOUBLE,
+         a.bin_label, NULL::INTEGER, NULL::VARCHAR
+  FROM (
+    SELECT tow_id, 'ship_name' AS measurement_type, ship_name AS bin_label FROM euphausiids_tow UNION ALL
+    SELECT tow_id, 'region', region FROM euphausiids_tow UNION ALL
+    SELECT tow_id, 'cruise_label', cruise_orig FROM euphausiids_tow UNION ALL
+    SELECT tow_id, 'station_label', station_label FROM euphausiids_tow) a
+  WHERE a.bin_label IS NOT NULL
+  ORDER BY a.tow_id, a.measurement_type"))
 
 append_obs(con, glue("
   SELECT 'bio', '{ds_key}', {ns_key(ds_key, 'tow', 'tw.tow_id')},
@@ -805,6 +924,32 @@ stopifnot(
     dbGetQuery(con, "SELECT COUNT(DISTINCT taxon_key) FROM obs")[[1]] > 1)
 cat(glue("taxa resolved: ",
          "{dbGetQuery(con, 'SELECT COUNT(DISTINCT taxon_key) FROM obs')[[1]]} distinct"), "\n")
+
+# regression checks for the 2026-12-16 download audit (findings 33/34): each
+# stops the render if the dropped content goes missing again
+q1 <- function(sql) dbGetQuery(con, sql)[[1]]
+n_tow <- q1("SELECT COUNT(*) FROM euphausiids_tow")
+stopifnot(
+  "audit 33: obs keeps the provider's zeros" =
+    q1("SELECT COUNT(*) FROM obs WHERE measurement_value = 0") ==
+      q1("SELECT COUNT(*) FROM euphausiids_measurement WHERE measurement_value = 0"),
+  "audit 33: obs zeros are present at all (1,582,945 in knb-lter-cce.313.1)" =
+    q1("SELECT COUNT(*) FROM obs WHERE measurement_value = 0") > 0,
+  "audit 33: every tow's sample carries the provider's MaxDepth as depth_max_m (or NULL while held)" =
+    q1(glue("SELECT COUNT(*) FROM sample s JOIN euphausiids_tow t
+        ON s.sample_key = 'cce-lter_euphausiids:tow:' || CAST(t.tow_id AS VARCHAR)
+        WHERE s.depth_max_m IS NOT DISTINCT FROM
+              {if (KRILL_DEPTH_PUBLISH) 't.max_depth_m' else 'NULL'}")) == n_tow,
+  "audit 33: every tow with an end time has a sample_track row" =
+    q1("SELECT COUNT(*) FROM sample_track") ==
+      q1("SELECT COUNT(*) FROM euphausiids_tow WHERE datetime_end_utc IS NOT NULL"),
+  "audit 33/34: ship, region, cruise and station labels ride obs_attribute, one per tow" =
+    all(dbGetQuery(con, "SELECT COUNT(*) n FROM obs_attribute GROUP BY measurement_type")$n == n_tow) &&
+    q1("SELECT COUNT(DISTINCT measurement_type) FROM obs_attribute") == 4)
+cat(glue("audit: {format(q1('SELECT COUNT(*) FROM obs WHERE measurement_value = 0'), big.mark = ',')} ",
+         "zero rows kept; {q1('SELECT COUNT(depth_max_m) FROM sample')} tow depths; ",
+         "{q1('SELECT COUNT(*) FROM sample_track')} tow tracks; ",
+         "{format(q1('SELECT COUNT(*) FROM obs_attribute'), big.mark = ',')} label attributes"), "\n")
 ```
 
 ## Write Parquet Outputs

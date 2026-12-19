@@ -6,6 +6,21 @@
     tow x species x life stage. Supersedes the prior single-Abundance-
     column ingest, which had no taxonomic scope (Q02, now resolved) —
     units remain provisional pending provider confirmation (Q01).
+    Zeros are kept as the provider gives them: every tow was screened for
+    the same species, so a 0 is a recorded absence. Each tow carries its
+    end time (sample_track) and the provider's ship name, region, cruise label and
+    station label verbatim (obs_attribute). What is left out, and why: 325
+    tows have no cruise_key because their cruise (NORPAC 1955, the autumn
+    1955 Paolina-T and Black Douglas surveys, the Soviet cruises of 1970-77
+    and others) is not in the SWFSC cruise list, which keys every cruise in
+    the database; 20 tows have no site_key because their station label
+    ('45E', 'UP', 'CL') is not a CalCOFI station number (Q16); tow 7364
+    (2015-04-11) is recorded at 87.25 N, 34.454 W, in the Arctic, so it is
+    placed at its own station, line 86.7 station 33 (33.89 N, 118.49 W),
+    until the provider corrects it (Q15). The tow's maximum depth (the
+    provider's MaxDepth) is not yet in depth_max_m: on 46 shallow-station
+    tows it lies below the charted seafloor, and how such estimated depths
+    are checked at release is still being decided (Q18).
   # source: caloos-sheet row 21, 2026-09-05. Full EML abstract (description
   # above stays the short card-level summary).
   abstract: >

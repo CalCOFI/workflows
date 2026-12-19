@@ -49,6 +49,46 @@ dataset is `in_release: true` from this release.
 `sample_track`; fewer `farallon_bird-mammal` mammal rows after 2004. Cite the lab's Zenodo record
 when you use the sightings.
 
+## Five net-tow datasets: what the downloads dropped or mislabelled is back (download audit, part 2)
+
+Betty Huang compared every dataset download with the provider's own file (2026-12-16). For ZooDB,
+Dungeness crab, krill, lobster larvae and mesopelagic fish:
+
+- **ZooDB carbon biomass is per m², as labelled.** `zooplankton_biomass_carbon` (mg C/m²) held
+  ZooDB's per-m³ figure at one decimal, a median 177 times too small; 6,507 values change (the
+  largest by 5,004 mg C/m²) and 3,627 values that rounded to 0 where animals were counted are now
+  positive. The per-m³ figure ships as its own type, `zooplankton_biomass_carbon_volumetric`
+  (10,316 rows). ZooDB tow times were Pacific local time read as UTC: all 351 tows move 7 or 8 h
+  later. The 155 pooled composites are `sample_type = 'region_pool'` (their `sample_key` changes
+  from `…:tow:N` to `…:region_pool:N`) and carry their tow count (`tows_pooled`), region, cruise
+  label and date.
+- **Dungeness crab megalopae: one row per tow, the provider's count.** The 14 sorting-log tows the
+  2015 time series re-examined no longer appear twice; the false 0 at 2009-04-16, 63.3/52 is gone,
+  2006-04-19 at 21.6/39.7 reads 1, and the 1991-04-06 crab at 66.7/70 is added: *Metacarcinus
+  magister* goes from 24 to 26 (`sample` 526 → 514, `obs` 1,456 → 1,446). `obs_attribute` gains the
+  sorter's 455 notes on other larvae, 169 sample comments and the 5 CDFW specimen checks, verbatim.
+- **Krill zeros are kept.** The provider screened every tow for the same species, so its 1,582,945
+  zeros are recorded absences: `obs` for `cce-lter_euphausiids` goes from 100,505 to 1,683,450 rows.
+  Each tow gains its end time (`sample_track`, 7,481 tows) and the provider's ship, region, cruise
+  and station labels (`obs_attribute`); 24 more tows reach a `cruise_key` through their own cruise
+  label (325 stay without one: their cruises are not in the SWFSC cruise list). The tow's maximum
+  depth is not published yet (Q18).
+- **Lobster larvae (phyllosoma) keep the provider's counts and effort.** Tow 679's stages 1 and 2
+  read 6.55 and 1.09 again (they were rounded to 7 and 1): a count the provider scaled to a
+  fraction is a `stage_count_scaled` row, the value in `bin_value` and the stage in `bin_label`;
+  `obs_attribute.count` stays a whole number for every dataset. Each tow carries the volume of water it filtered (`volume_sampled`, m³, 1,859
+  tows; the source labels it ml/1000 m³, Q05), its aliquot (`aliquot_pct`) and, on 84 tows, the
+  factor the counts were scaled by (`aliquot_adjustment`), plus its sorting lab, study flag and ship
+  code. The counts are already scaled to the whole sample, so per-1000 m³ densities need no further
+  sorting correction.
+- **Mesopelagic fish carry their effort.** All 102 tows gain `volume_sampled` (15,777–59,846 m³), the
+  provider's fish per m³ and per m² (`fish_density_total`, `fish_abundance_areal_total`, 0 on the 24
+  tows that caught none) and the net's target depth (`net_target_depth`, 150 or 500 m).
+- **`abundance` no longer says to multiply by a haul factor** for every dataset: only the SWFSC fish
+  egg and larva tows carry one.
+
+**Consumers:** 19 new measurement types; ZooDB region-pool
+`sample_key`s change; phyllosoma and mesopelagic counts gain per-1000 m³ densities in `obs_bio`.
 ## Farallon birds and mammals: every animal is named, at the rank the observer could name it, and behaviour labels match their codes
 
 Betty Huang's download audit (2026-12-16) found four Farallon naming errors of ours. No count,

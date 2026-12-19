@@ -242,7 +242,9 @@ read_dungeness_notes <- function(path,
 #' Read the specimen-verification sheet (5 megalopae mailed for ID, 2012-05-10)
 #'
 #' Emily Jones mailed five archived megalopae to CDFW so the identifications
-#' could be confirmed; two were verified as Dungeness. This is the taxonomic
+#' could be confirmed; two were verified as Dungeness (2006-04-19 021.6 039.7,
+#' a tow the sorting log lists as sorted; 1991-04-06 066.7 070.0, a jar it lists
+#' as unsorted). Both are counted in the core since 2026-12-19. This is the taxonomic
 #' evidence behind the dataset's central caveat — most "Cancer magister"
 #' megalopae in the historic Reilly-era labels are probably *C. productus*.
 #'
@@ -261,8 +263,13 @@ read_dungeness_specimens <- function(path) {
       line               = .num(ls[, 2]),
       station            = .num(ls[, 3]),
       date               = as.Date(date),
-      time_sec           = parse_daytime_sec(
-        str_replace(str_trim(time_txt), "^(\\d{2})(\\d{2})$", "\\1:\\2")),
+      # the Time cell is a 24-h clock typed as a number ("1931.0", "0325"): drop a
+      # trailing ".0", pad to four digits, then read HHMM. Until 2026-12-19 the
+      # ".0" defeated the HHMM pattern and the number was read as a day fraction
+      # (1931 days of seconds), harmless only while no specimen reached the core.
+      time_sec           = parse_daytime_sec(str_replace(
+        str_pad(str_remove(str_trim(as.character(time_txt)), "\\.0+$"), 4, pad = "0"),
+        "^(\\d{2})(\\d{2})$", "\\1:\\2")),
       is_magister        = str_to_lower(str_trim(is_magister_txt)) == "yes",
       carapace_length_mm = .num(carapace_mm_txt),
       notes              = str_trim(notes)) |>

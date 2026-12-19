@@ -29,7 +29,8 @@ calcofi:
   tables_owned:
     - {table: sample, shared: true, note: "core event dimension (tow grain)"}
     - {table: obs, shared: true, note: "core occurrence headline (total phyllosoma per tow)"}
-    - {table: obs_attribute, shared: true, note: "stage distribution within each occurrence"}
+    - {table: obs_attribute, shared: true, note: "stage distribution within each occurrence; the tow's sorting lab, study flag and provider ship code"}
+    - {table: sample_measurement, shared: true, note: "tow effort: volume_sampled (m3), aliquot_pct, aliquot_adjustment"}
     - {table: taxon, shared: true, note: "shared taxa reference"}
     - {table: dataset_taxon, shared: true, note: "stage-type -> taxon_key crosswalk"}
     - {table: measurement_type, shared: true}
@@ -108,6 +109,10 @@ d <- d_raw |>
     line      = suppressWarnings(as.numeric(station_line)),
     station   = suppressWarnings(as.numeric(station_number)),
     site_key  = if_else(is.na(line)|is.na(station), NA_character_, sprintf("%05.1f %05.1f", line, station)),
+    # the source gives a Pacific date with no time of day (EML: "Tow Collection
+    # Day: Pacific Standard Time date"). `sample.datetime` is a timestamp, so the
+    # date is stored at 00:00 as given, never shifted to UTC; the field docs and
+    # the README say the time of day is unknown (download audit 2026-12-16, item 50)
     datetime_start_utc = as_datetime(date))
 
 d_tow <- d |>
@@ -115,9 +120,15 @@ d_tow <- d |>
     tow_id, cruise_orig = year_month_of_tow, ship_name = ship, sorting_lab,
     date, datetime_start_utc, line, station, site_key, latitude, longitude,
     max_tow_depth_m = suppressWarnings(as.numeric(max_tow_depth_m)),
+    # "Volume Water Filtered": the EML calls it biomass in ml/1000 m3, but the
+    # values are the net's water volume in m3 -- they equal swfsc_ichthyo's
+    # volume_sampled on the same station and day (asserted in emit_core; Q02)
     volume_filtered = suppressWarnings(as.numeric(volume_water_filtered_ml_1000m3)),
     aliquot_pct = suppressWarnings(as.numeric(aliquot_percent)),
-    aliquot_adjustment = aliquot_adjustment_value, study_flag)
+    aliquot_adjustment = aliquot_adjustment_value,
+    # numeric where the provider gives a factor; "No Adjustment" stays text only
+    aliquot_adjustment_num = suppressWarnings(as.numeric(aliquot_adjustment_value)),
+    study_flag)
 dbWriteTable(con, "phyllosoma_tow", d_tow, overwrite = TRUE)
 
 stage_cols <- c("total_phyllosoma", paste0("stage_", 1:11))
@@ -239,15 +250,111 @@ append_obs(con, glue("
 # obs_attribute — stage frequency: phyllosoma_stage_N -> ('stage', bin_value=N,
 # count). Zero-count stages are dropped: a stage column of 0 within a tow that
 # did catch phyllosoma is an absence already implied by the headline.
+# The count is the provider's value as given, never rounded: tow 679 (aliquot
+# adjustment 1.0917) reports stages 1-2 as 6.55 and 1.09, a subsample count scaled
+# to the whole sample, which a CAST to INTEGER published as 7 and 1 (download audit
+# 2026-12-16, item 49). `obs_attribute.count` stays INTEGER for every dataset (a
+# DOUBLE would re-hash and retype every dataset's attribute table), so a whole
+# value is a `stage` row (bin_value = stage, count = the value) and a fractional
+# one is a `stage_count_scaled` row: the provider's value in bin_value, the stage
+# in bin_label, count NULL -- the measured-quantity-on-an-attribute shape of
+# sighting_angle / perp_distance. calcofi4db's append_obs_attribute() refuses a
+# fractional count rather than rounding it.
+d_meas_type <- register_measurement_types(tibble(
+  measurement_type = "stage_count_scaled",
+  description = paste(
+    "Number of individuals of one developmental stage when the provider's count is",
+    "fractional, because it scaled a subsample count to the whole sample (obs_attribute:",
+    "the count in bin_value, the stage number in bin_label, count NULL); a whole count is",
+    "a 'stage' row"),
+  units = "count", valid_min = 0, is_canonical = TRUE,
+  `_source_column` = paste0("stage_", 1:11, collapse = "; "),
+  `_source_table` = "phyllosoma_measurement", `_source_datasets` = ds_key,
+  grain = "attribute"), path = meas_type_csv)
+
 append_obs_attribute(con, glue("
   SELECT '{ds_key}', {ns_key(ds_key, 'tow', 'tw.tow_id')},
-         mx.taxon_key, mx.life_stage, mx.measurement_type, mx.bin_value,
-         NULL::VARCHAR, CAST(m.measurement_value AS INTEGER), NULL::VARCHAR
+         mx.taxon_key, mx.life_stage,
+         CASE WHEN m.measurement_value = round(m.measurement_value)
+              THEN mx.measurement_type ELSE 'stage_count_scaled' END,
+         CASE WHEN m.measurement_value = round(m.measurement_value)
+              THEN mx.bin_value ELSE m.measurement_value END,
+         CASE WHEN m.measurement_value = round(m.measurement_value)
+              THEN NULL::VARCHAR ELSE CAST(CAST(mx.bin_value AS INTEGER) AS VARCHAR) END,
+         CASE WHEN m.measurement_value = round(m.measurement_value)
+              THEN CAST(m.measurement_value AS INTEGER) END,
+         NULL::VARCHAR
   FROM phyllosoma_measurement m JOIN phyllosoma_tow tw USING (tow_id)
   JOIN _measurement_taxon mx ON mx.dataset_key = '{ds_key}'
                             AND mx.raw_measurement_type = m.measurement_type
                             AND mx.target = 'attribute'
   WHERE m.measurement_value > 0"))
+
+# tow effort and record-keeping the source carries (download audit 2026-12-16,
+# item 48). Numbers go to sample_measurement, one row per tow and type where the
+# source has a value; text codes go to obs_attribute as a label on the tow's
+# headline occurrence (count NULL), the cetacean-sightings effort_status pattern.
+#   volume_sampled     "Volume Water Filtered", m3 (see the build chunk and Q02)
+#   aliquot_pct        "Aliquot %", percent of the sample preserved (EML wording)
+#   aliquot_adjustment "Aliquot Adjustment Value" where numeric (84 tows); the
+#                      other 1,775 say "No Adjustment" and get no row
+#   sorting_lab / study_flag / ship_code: the provider's codes, verbatim
+d_meas_type <- register_measurement_types(tibble(
+  measurement_type = c("aliquot_pct", "aliquot_adjustment", "sorting_lab", "study_flag", "ship_code"),
+  description = c(
+    paste("Percentage of the sample preserved out of 100% collected (provider's",
+          "'Aliquot %'; event-level effort)"),
+    paste("Correction factor the provider applied to a tow's counts (provider's",
+          "'Aliquot Adjustment Value'; event-level). No row where the provider wrote",
+          "'No Adjustment'"),
+    "Laboratory that sorted the sample, as the provider codes it (obs_attribute bin_label)",
+    paste("Provider's study flag: 'the certainty of the study of origination for these",
+          "data', a code 1-6 kept verbatim (obs_attribute bin_label); its meanings are",
+          "asked of the provider"),
+    paste("Ship as the provider gives it (verbatim code, obs_attribute bin_label); the",
+          "resolved vessel is on cruise.ship_key where the tow has a cruise_key")),
+  units = c("percent", "dimensionless", NA, NA, NA),
+  valid_min = c(0, 0, NA, NA, NA),
+  valid_max = c(100, NA, NA, NA, NA),
+  is_canonical = TRUE,
+  `_source_column` = c("aliquot_percent", "aliquot_adjustment_value", "sorting_lab",
+                       "study_flag", "ship"),
+  `_source_table` = "phyllosoma_tow",
+  `_source_datasets` = ds_key,
+  grain = c("sample", "sample", "attribute", "attribute", "attribute")),
+  path = meas_type_csv)
+
+append_sample_measurement(con, glue("
+  SELECT {ns_key(ds_key, 'tow', 'tow_id')}, '{ds_key}', measurement_type,
+         measurement_value, NULL::VARCHAR
+  FROM (
+    SELECT tow_id, 'volume_sampled' AS measurement_type, volume_filtered AS measurement_value
+      FROM phyllosoma_tow WHERE volume_filtered IS NOT NULL
+    UNION ALL
+    SELECT tow_id, 'aliquot_pct', aliquot_pct
+      FROM phyllosoma_tow WHERE aliquot_pct IS NOT NULL
+    UNION ALL
+    SELECT tow_id, 'aliquot_adjustment', aliquot_adjustment_num
+      FROM phyllosoma_tow WHERE aliquot_adjustment_num IS NOT NULL)
+  ORDER BY tow_id, measurement_type"))
+
+append_obs_attribute(con, glue("
+  SELECT '{ds_key}', {ns_key(ds_key, 'tow', 'a.tow_id')},
+         mx.taxon_key, mx.life_stage, a.measurement_type, NULL::DOUBLE,
+         a.label, NULL::DOUBLE, NULL::VARCHAR
+  FROM (
+    SELECT tow_id, 'sorting_lab' AS measurement_type, sorting_lab AS label
+      FROM phyllosoma_tow WHERE sorting_lab IS NOT NULL
+    UNION ALL
+    SELECT tow_id, 'study_flag', study_flag
+      FROM phyllosoma_tow WHERE study_flag IS NOT NULL
+    UNION ALL
+    SELECT tow_id, 'ship_code', ship_name
+      FROM phyllosoma_tow WHERE ship_name IS NOT NULL) a
+  JOIN _measurement_taxon mx ON mx.dataset_key = '{ds_key}'
+                            AND mx.raw_measurement_type = 'total_phyllosoma'
+                            AND mx.target = 'obs'
+  ORDER BY a.tow_id, a.measurement_type"))
 
 core <- list(
   sample        = dbGetQuery(con, "SELECT COUNT(*) FROM sample")[[1]],
@@ -284,8 +391,96 @@ stopifnot(
     dbGetQuery(con, "SELECT COUNT(*) FROM obs o LEFT JOIN sample s USING (sample_key)
                      WHERE s.sample_key IS NULL")[[1]] == 0)
 cat(glue("obs parity: {format(n_obs, big.mark = ',')} headline rows; ",
-         "{format(core$obs_attribute, big.mark = ',')} stage bins ",
+         "{format(core$obs_attribute, big.mark = ',')} attribute rows ",
          "across {d_bins$n} stages ({d_bins$lo}-{d_bins$hi})"), "\n")
+
+# regressions from the download audit (2026-12-16) ----
+# item 49: every stage value reaches the core exactly as given (no rounding): a
+# whole one as a `stage` row's count, a fractional one as stage_count_scaled's bin_value
+n_stage_diff <- dbGetQuery(con, glue("
+  SELECT COUNT(*) FROM phyllosoma_measurement m
+  JOIN _measurement_taxon mx ON mx.dataset_key = '{ds_key}'
+   AND mx.raw_measurement_type = m.measurement_type AND mx.target = 'attribute'
+  LEFT JOIN obs_attribute a
+    ON a.sample_key = {ns_key(ds_key, 'tow', 'm.tow_id')}
+   AND ((a.measurement_type = 'stage' AND a.bin_value = mx.bin_value)
+     OR (a.measurement_type = 'stage_count_scaled'
+         AND a.bin_label = CAST(CAST(mx.bin_value AS INTEGER) AS VARCHAR)))
+  WHERE m.measurement_value > 0
+    AND (a.sample_key IS NULL OR abs(COALESCE(CAST(a.count AS DOUBLE), a.bin_value)
+                                     - m.measurement_value) > 1e-9)"))[[1]]
+d_679 <- dbGetQuery(con, glue("
+  SELECT bin_label, bin_value FROM obs_attribute
+  WHERE sample_key = {ns_key(ds_key, 'tow', '679')} AND measurement_type = 'stage_count_scaled'
+  ORDER BY bin_label"))
+# item 48: effort and record-keeping fields reach the core, one row per tow that has them
+d_eff <- dbGetQuery(con, glue("
+  SELECT
+    (SELECT COUNT(*) FROM sample_measurement WHERE dataset_key = '{ds_key}' AND measurement_type = 'volume_sampled') AS n_vol,
+    (SELECT COUNT(*) FROM phyllosoma_tow WHERE volume_filtered IS NOT NULL)                                       AS n_vol_src,
+    (SELECT COUNT(*) FROM sample_measurement WHERE dataset_key = '{ds_key}' AND measurement_type = 'aliquot_pct')    AS n_ali,
+    (SELECT COUNT(*) FROM phyllosoma_tow WHERE aliquot_pct IS NOT NULL)                                           AS n_ali_src,
+    (SELECT COUNT(*) FROM obs_attribute WHERE dataset_key = '{ds_key}' AND measurement_type = 'ship_code')        AS n_ship,
+    (SELECT COUNT(*) FROM obs_attribute WHERE dataset_key = '{ds_key}' AND measurement_type = 'sorting_lab')      AS n_lab,
+    (SELECT COUNT(*) FROM obs_attribute WHERE dataset_key = '{ds_key}' AND measurement_type = 'study_flag')       AS n_flag,
+    (SELECT COUNT(*) FROM phyllosoma_tow)                                                                         AS n_tow"))
+# "Volume Water Filtered" is m3 of water, not ml/1000 m3 of biomass: where an
+# ichthyo net sampled the same station on the same day, its volume_sampled equals
+# this column, to the provider's rounding (Q05). Measured 2026-12-19: 810 of 853
+# paired tows within 1% (762 to 0.05 m3; from 1984 the provider rounds to whole m3);
+# the rest pair with a different net of the same station-day.
+ich_dir <- cc_stage_path("parquet", "swfsc_ichthyo")
+d_vol <- dbGetQuery(con, glue("
+  WITH ich AS (
+    SELECT s.site_key, CAST(s.datetime AS DATE) AS d, m.measurement_value AS v
+    FROM read_parquet('{ich_dir}/sample.parquet') s
+    JOIN read_parquet('{ich_dir}/sample_measurement.parquet') m USING (sample_key)
+    WHERE m.measurement_type = 'volume_sampled')
+  SELECT COUNT(DISTINCT tw.tow_id) AS n_paired,
+         COUNT(DISTINCT tw.tow_id) FILTER (WHERE abs(ich.v - tw.volume_filtered) <= 0.01 * tw.volume_filtered) AS n_equal
+  FROM phyllosoma_tow tw JOIN ich ON ich.site_key = tw.site_key AND ich.d = tw.date
+  WHERE tw.volume_filtered IS NOT NULL"))
+cat(glue("volume check: {d_vol$n_equal} of {d_vol$n_paired} tows paired with an ichthyo net ",
+         "on the same station and day carry its volume_sampled (m3) within 1%"), "\n")
+# the counts are already scaled to the whole sample, so NO prop_sorted is emitted
+# (the release would divide by it a second time): every adjusted tow's factor is
+# 100 / aliquot %, and no tow with a partial aliquot and no adjustment caught any
+# phyllosoma (measured 2026-12-19: 84 of 84 adjusted; 341 unadjusted partial
+# aliquots, all with total 0). density_per_1000m3 = count / volume_sampled x 1000.
+d_scale <- dbGetQuery(con, "
+  SELECT
+    COUNT(*) FILTER (WHERE aliquot_adjustment_num IS NOT NULL)                                      AS n_adj,
+    COUNT(*) FILTER (WHERE aliquot_adjustment_num IS NOT NULL
+                       AND abs(aliquot_adjustment_num - 100 / aliquot_pct) < 0.01)                  AS n_adj_ok,
+    COUNT(*) FILTER (WHERE aliquot_adjustment_num IS NULL AND aliquot_pct < 100
+                       AND tow_id IN (SELECT tow_id FROM phyllosoma_measurement
+                                      WHERE measurement_type = 'total_phyllosoma' AND measurement_value > 0)) AS n_unscaled_catch
+  FROM phyllosoma_tow")
+stopifnot(
+  "stage counts are the provider's values, never rounded (audit item 49)" = n_stage_diff == 0,
+  "tow 679 keeps its scaled stage counts 6.55 and 1.09 (audit item 49)" =
+    identical(d_679$bin_label, c("1", "2")) && isTRUE(all.equal(d_679$bin_value, c(6.55, 1.09))),
+  "every tow with a volume carries volume_sampled (audit item 48)" = d_eff$n_vol == d_eff$n_vol_src,
+  "every tow with an aliquot % carries aliquot_pct (audit item 48)" = d_eff$n_ali == d_eff$n_ali_src,
+  "every tow carries its provider ship code, sorting lab and study flag (audit item 48)" =
+    d_eff$n_ship == d_eff$n_tow && d_eff$n_lab == d_eff$n_tow && d_eff$n_flag == d_eff$n_tow,
+  "'Volume Water Filtered' is the net's m3: it matches ichthyo volume_sampled within 1% on >= 90% of paired tows" =
+    d_vol$n_paired > 0 && d_vol$n_equal / d_vol$n_paired >= 0.90,
+  "counts are scaled to the whole sample (adjustment = 100 / aliquot %), so no prop_sorted is emitted" =
+    d_scale$n_adj == d_scale$n_adj_ok && d_scale$n_unscaled_catch == 0,
+  "no prop_sorted for phyllosoma: the counts are already scaled" =
+    dbGetQuery(con, glue("SELECT COUNT(*) FROM sample_measurement WHERE dataset_key = '{ds_key}'
+                          AND measurement_type = 'prop_sorted'"))[[1]] == 0)
+
+# a volume of water is never negative; no ceiling is declared (none is defensible)
+d_meas_type <- declare_measurement_bounds(
+  tibble(measurement_type = "volume_sampled", valid_min = 0), path = meas_type_csv)
+bounds <- bind_rows(
+  check_measurement_bounds(con, "obs",                mt = d_meas_type, dataset_key = ds_key),
+  check_measurement_bounds(con, "sample_measurement", mt = d_meas_type, dataset_key = ds_key))
+bounds_datatable(bounds)
+stopifnot("every calcofi_phyllosoma effort type must be declared and in bounds" =
+            all(bounds$status == "ok"))
 # serve the retired per-dataset table names as VIEWs over the core, so
 # in-notebook consumers and ad-hoc queries keep working against the old names
 # (exact for every column the core models)
