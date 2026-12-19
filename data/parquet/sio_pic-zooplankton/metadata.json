@@ -8,6 +8,10 @@
       "name_long": "Sample",
       "description_md": "One row per physical sampling event at its native grain (site, tow, net, subsample, cast, bottle, water, filter, underway, transect, sighting, deployment, scan, region pool). An adjacency list: `parent_sample_key` points at the containing event and `root_sample_key` at the top of the chain, so counting distinct events at any level is a single `GROUP BY`."
     },
+    "sample_measurement": {
+      "name_long": "Sample Measurement",
+      "description_md": "Event-level (effort) measurements: quantities that describe the sampling event itself rather than anything observed in it — net volume filtered, standard haul factor, proportion sorted, bottle cast conditions. Kept apart from `obs` so effort is never mistaken for an observation."
+    },
     "dataset": {
       "name_long": "Dataset",
       "description_md": ""
@@ -195,11 +199,40 @@
       "name_long": "Source Uuid",
       "units": null,
       "description_md": ""
+    },
+    "sample_measurement.sample_measurement_id": {
+      "name_long": "Sample Measurement ID",
+      "description_md": "Surrogate key."
+    },
+    "sample_measurement.sample_key": {
+      "name_long": "Sample Key",
+      "description_md": "The sampling event this effort measurement describes; joins `sample`."
+    },
+    "sample_measurement.dataset_key": {
+      "name_long": "Dataset Key",
+      "description_md": "Provenance stamp: `provider_dataset`."
+    },
+    "sample_measurement.measurement_type": {
+      "name_long": "Measurement Type",
+      "description_md": "Measured quantity; joins the `measurement_type` vocabulary."
+    },
+    "sample_measurement.measurement_value": {
+      "name_long": "Measurement Value",
+      "description_md": "The measured value, in the units `measurement_type` declares."
+    },
+    "sample_measurement.measurement_qual": {
+      "name_long": "Measurement Qualifier",
+      "description_md": "Source quality flag, verbatim."
     }
   },
   "contributions": {
     "sample": {
       "rows": 82343,
+      "owned": true,
+      "shared": true
+    },
+    "sample_measurement": {
+      "rows": 177602,
       "owned": true,
       "shared": true
     }

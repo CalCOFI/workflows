@@ -13,6 +13,58 @@ empty). Conventions: `CLAUDE.md` § "Release rules" and the `release-run` skill.
 
 # Unreleased
 
+## Six fall CTD cruises, two datasets added, and the corrections from an audit of every download
+
+The sections below are in the order a user is likely to notice them.
+
+- **Fall cruises 2021-2026.** The CTD casts of the six fall cruises are re-processed by the CalCOFI
+  data team, with bottle nutrients and an estimated nitrate.
+- **Two datasets join.** The cetacean sightings (2004-2025) return with the lab's consent, and IFCB
+  phytoplankton imaging from the CalCOFI CTD casts (2022-2026) is new.
+- **Fish eggs and larvae** are rebuilt from SWFSC's export of 2026-12-19.
+- **Bottle data.** An extra bottle (record indicator 6) is averaged into the bottle it duplicates.
+- **An audit of every download against its source** (61 findings) found values that were dropped,
+  mislabelled or shifted in time. Each dataset's section says what changed, with counts. Sample
+  times change in the underway (METS), iron, PIC, ZooDB and ZooScan datasets, and ZooDB carbon
+  biomass, which was per cubic metre under a per square metre label, is now what its label says.
+- **Names and downloads.** The bottle and CTD datasets are renamed, and every download zip is a
+  Frictionless Data Package with the dataset's methods.
+
+## The six fall CTD cruises 2021-2026 are re-processed, with bottle nutrients and estimated nitrate
+
+Kelsey Vogel (SIO-CalCOFI) re-processed the November cruises 2111SR, 2211SR, 2311SR, 2411SR, 2511SR
+and 2611SR and posted them on 2026-12-18, each as one `20-{cruise}_CTDPrelim.zip` holding the
+downcast and upcast 1 m-binned files. They replace the archives this database read before. All six
+are preliminary with bottle corrections (`sample.data_stage = 'preliminary_with_bottle'`), and all
+now carry the provider's quality code on every corrected and averaged series. Counted in the
+downcast files, which feed `obs`:
+
+- **2511SR moves up a tier**, from sensor-only to bottle-corrected: its 47 casts gain
+  bottle-corrected salinity (17,945 bins) and oxygen (17,948), the station-corrected nitrate
+  estimate (16,342) and its first bottle values (492 bottle depths, 460 with nitrate).
+- **Bottle nutrients arrive** for 2211SR (1,061 bottles with nitrate), 2411SR (430) and 2611SR
+  (859), and grow for 2311SR (734 to 1,120). Nitrite, phosphate, silicate and ammonium come with
+  them.
+- **The station-corrected nitrate estimate arrives** for 2311SR (13,879 bins), 2411SR (17,784) and
+  2611SR (17,119). 2211SR has none in the new files either.
+- **More casts:** 2311SR goes from 71 to 75 casts and 2411SR from 47 to 48. 2111SR (75), 2211SR
+  (73), 2511SR (47) and 2611SR (53) keep their counts, with re-processed values throughout.
+- **2611SR is read once.** The in-cruise drop `20-2611_CTDCast.zip` that v2026.11.18 read is
+  superseded by the packaged archive and is no longer read.
+
+## A density average no longer includes a sensor the provider blanked
+
+`sigma_theta_ave` (calcofi_ctd-derived) averaged in a sensor whose temperature or salinity the
+provider had blanked and flagged bad, or that the ingest removed as the -99 missing marker, because
+the file still wrote that sensor's own density unflagged (Betty Huang's audit, item 17: cast
+0511_066d, 85 m, 26.223 is now sensor 1's 25.738). Such a sensor now counts as bad, as it already
+did for temperature, salinity and oxygen. Measured against the staged data: 5,085 published
+`sigma_theta_ave` values change on 124 casts in 20 cruises (4,890 on 2003-04-33RR, whose second
+salinity sensor is -99 on every scan), the largest by 5.61 kg/m³, and 8 are removed where neither
+sensor is usable. The mixed-layer depths computed from this density follow. In
+`obs_ctd_full`, `sigma_theta_1` / `sigma_theta_2` now carry the provider's 8 or 9 from a blanked
+sensor.
+
 ## The cetacean sightings return, as the Scripps Whale Acoustics Lab's final 2004-2025 survey, with its consent
 
 `sio_cetacean-sightings` was withdrawn in v2026.10.08 because the copy first published was an
@@ -49,179 +101,46 @@ dataset is `in_release: true` from this release.
 `sample_track`; fewer `farallon_bird-mammal` mammal rows after 2004. Cite the lab's Zenodo record
 when you use the sightings.
 
-## Five net-tow datasets: what the downloads dropped or mislabelled is back (download audit, part 2)
+## IFCB phytoplankton from the CalCOFI CTD (2022-2026) joins the release, with the provider's consent
 
-Betty Huang compared every dataset download with the provider's own file (2026-12-16). For ZooDB,
-Dungeness crab, krill, lobster larvae and mesopelagic fish:
+`sccoos_ifcb-ctd` has been staged but held since 2026-10-23 (`in_release: false`) while its provider
+reviewed it in a private preview. Vivian (Lin) Hou, who prepared the summary for Andy Allen's
+Imaging FlowCytobot (IFCB) program (JCVI / SIO), agreed to its publication in the preview's decision
+form on 2026-12-08 (the dataset's consent question, Q17, which `check_dataset_consent()` reads). The
+dataset is `in_release: true` from this release. The v2026.11.04 entry that says it was held out was
+true when written and is not rewritten.
 
-- **ZooDB carbon biomass is per m², as labelled.** `zooplankton_biomass_carbon` (mg C/m²) held
-  ZooDB's per-m³ figure at one decimal, a median 177 times too small; 6,507 values change (the
-  largest by 5,004 mg C/m²) and 3,627 values that rounded to 0 where animals were counted are now
-  positive. The per-m³ figure ships as its own type, `zooplankton_biomass_carbon_volumetric`
-  (10,316 rows). ZooDB tow times were Pacific local time read as UTC: all 351 tows move 7 or 8 h
-  later. The 155 pooled composites are `sample_type = 'region_pool'` (their `sample_key` changes
-  from `…:tow:N` to `…:region_pool:N`) and carry their tow count (`tows_pooled`), region, cruise
-  label and date.
-- **Dungeness crab megalopae: one row per tow, the provider's count.** The 14 sorting-log tows the
-  2015 time series re-examined no longer appear twice; the false 0 at 2009-04-16, 63.3/52 is gone,
-  2006-04-19 at 21.6/39.7 reads 1, and the 1991-04-06 crab at 66.7/70 is added: *Metacarcinus
-  magister* goes from 24 to 26 (`sample` 526 → 514, `obs` 1,456 → 1,446). `obs_attribute` gains the
-  sorter's 455 notes on other larvae, 169 sample comments and the 5 CDFW specimen checks, verbatim.
-- **Krill zeros are kept.** The provider screened every tow for the same species, so its 1,582,945
-  zeros are recorded absences: `obs` for `cce-lter_euphausiids` goes from 100,505 to 1,683,450 rows.
-  Each tow gains its end time (`sample_track`, 7,481 tows) and the provider's ship, region, cruise
-  and station labels (`obs_attribute`); 24 more tows reach a `cruise_key` through their own cruise
-  label (325 stay without one: their cruises are not in the SWFSC cruise list). Every tow now
-  carries its maximum depth (`depth_max_m`, the provider's MaxDepth, 0–1,200 m on 7,482 tows; it was
-  blank). It reads like a target from the wire paid out, not a measured depth: on 46 tows at shelf
-  and island stations it lies 11–180 m below the charted seafloor (median 45 m). Those tows are kept
-  as given, the release counts them apart from measured depths with a ratchet of their own (46),
-  and they are listed by cruise for review in workflows#332 (krill Q19).
-- **Lobster larvae (phyllosoma) keep the provider's counts and effort.** Tow 679's stages 1 and 2
-  read 6.55 and 1.09 again (they were rounded to 7 and 1): a count the provider scaled to a
-  fraction is a `stage_count_scaled` row, the value in `bin_value` and the stage in `bin_label`;
-  `obs_attribute.count` stays a whole number for every dataset. Each tow carries the volume of water it filtered (`volume_sampled`, m³, 1,859
-  tows; the source labels it ml/1000 m³, Q05), its aliquot (`aliquot_pct`) and, on 84 tows, the
-  factor the counts were scaled by (`aliquot_adjustment`), plus its sorting lab, study flag and ship
-  code. The counts are already scaled to the whole sample, so per-1000 m³ densities need no further
-  sorting correction.
-- **Mesopelagic fish carry their effort.** All 102 tows gain `volume_sampled` (15,777–59,846 m³), the
-  provider's fish per m³ and per m² (`fish_density_total`, `fish_abundance_areal_total`, 0 on the 24
-  tows that caught none) and the net's target depth (`net_target_depth`, 150 or 500 m).
-- **`abundance` no longer says to multiply by a haul factor** for every dataset: only the SWFSC fish
-  egg and larva tows carry one.
+- **What enters.** 671 IFCB samples (Surface and deep-chlorophyll-maximum bottles) on 10 cruises,
+  2022-08-14 to 2026-07-12, as 671 `sample` rows (one per IFCB bin, 19 to 132 per cruise); 37,468
+  `obs` rows, `ifcb_abundance` (images per ml) and `ifcb_biovolume` (um3 per ml) for each taxon seen in
+  each bin (18,734 of each; 103 taxa, 102 keyed to WoRMS, 39 of them also in other datasets'
+  vocabularies); 29,658 `obs_attribute` rows that split each headline by the four
+  equivalent-spherical-diameter classes (`ifcb_size_class`, `bin_label` the class, `count` the images);
+  and 671 `sample_measurement` rows, `ifcb_volume_analyzed` (ml), the denominator of the abundance.
+  Detections only: a taxon absent from a bin has no row, and no zero is written (Q09).
+- **License is CC BY 4.0, the DOI's registered one; the provider has not yet confirmed it for the
+  summary table.** The CalOOS dataset sheet says CC0 and the DOI 10.6075/J05Q4WFB's DataCite record
+  says CC BY 4.0 (and cites Allen, 2025); the dataset is published under the stricter, registered CC BY
+  4.0, which requires attribution, until the provider says otherwise. Q01 (do the DOI and that license
+  cover the summary table?) and Q02 (authors, citation, funders) are asked and unanswered. The citation
+  text ("CalCOFI - Scripps Institution of Oceanography") carries no year;
+  `check_dataset_citation()` exempts that while Q02 is open and reports the citation differing from
+  DataCite's as a warning.
+- **Still open.** Q03: "unidentified cells" (four classifier classes with no taxon) are 197,900 of
+  530,927 images (37%) and a dataset-local class in 668 of 671 bins (1,336 `obs` rows), kept as the
+  provider has it. Q04: 120 cells of the kingdom Animalia (zooplankton and nauplii classes) in 101 bins
+  (202 `obs` rows). Q10: the provider's Hemiaulus resolves to Eucampia in WoRMS and is summed into it in
+  26 bins. Q11: `Count` is images, not cells, so a chain of diatoms counts once. Q15: two bins were
+  analysed in under 2 ml (1.376 and 1.647 ml) and seven in under 3 ml; none is dropped. Q16: two bins
+  with blank positions took them from the provider's metadata file, and one bin has no depth (Q05).
+  The bins are not linked to their bottle samples (Q08).
 
-**Consumers:** 19 new measurement types; ZooDB region-pool
-`sample_key`s change; phyllosoma and mesopelagic counts gain per-1000 m³ densities in `obs_bio`.
-## Farallon birds and mammals: every animal is named, at the rank the observer could name it, and behaviour labels match their codes
-
-Betty Huang's download audit (2026-12-16) found four Farallon naming errors of ours. No count,
-transect or position changes; only the names and labels attached to them do.
-
-- **An unidentified group is named for the group, never for one member.** The 21 "Unidentified …"
-  bird codes all keyed the class Aves, which the release then called "Unidentified Albatross"
-  (41,423 animals); the 9 mammal codes keyed Mammalia, called "Unidentified Balaenoptera". Each
-  code now keys the lowest rank its name covers: Unidentified Shearwater, Petrel and Procellarid
-  the family Procellariidae, Unidentified Gull and Tern the family Laridae, Unidentified Murrelet
-  and Auklet the family Alcidae, Unidentified Dolphin the family Delphinidae, Unidentified Whale
-  and Cetacean the infraorder Cetacea, and so on (37 codes onto 26 taxa). Aves keeps 184 animals
-  (Unidentified Bird and raptor) and is called "birds"; Mammalia keeps 210 and is called
-  "mammals". Rows naming one taxon twice on a transect fall from 592 pairs to 80.
-- **Common Dolphin (CODO) is the genus *Delphinus*,** as the provider's code list ("Delphinus sp.")
-  says, not the species *D. delphis*: 714 observations, 43,068 animals move from `worms:137094` to
-  `worms:137015`. Short-beaked Common Dolphin (SBCD) stays the species.
-- **Every species code the observations use is named.** 48 codes (land and shore birds, sharks,
-  turtles, *Velella*, unidentified fish) had no taxon, so 759 observations of 2,251 animals had a
-  NULL `taxon_key`. All are named now except CRAB, which records a crab pot (4 observations).
-- **Behaviour labels are read from the code, not the row number of the code list.** Code 3 is
-  Feeding (2,372 observations, 54,110 animals, unlabelled until now) and code 4 Following (3,726,
-  which read Feeding); codes 5, 6 and 7 are not in the provider's list and read "not defined by
-  provider (code N)" until the Farallon Institute says (Q15). `obs_attribute.bin_value` now carries
-  the code.
-- **Left out by the provider's rule, and now said so:** transect bins shorter than 1 km (274 bins,
-  607 animals), which the Farallon Institute leaves out of its analyses, as the dataset
-  description now states.
-
-**Consumers:** `taxon_key` changes for 37 unidentified codes and CODO; 48 codes gain a taxon;
-`obs_attribute.bin_label` and `bin_value` change for `behavior`.
-
-## Underway (METS) data: 23 cruises move back 8 hours to where the ship was, two cruises return, and the calibrated series reach `obs`
-
-Betty Huang's download audit (2026-12-16) found the underway times on the 2016-2022 cruises
-shifted by our ingest, two workbooks never read, and the provider's calibrated series left out.
-No measured value changes: of 937,959 records matched before and after (cruise, type and time), none differs.
-
-- **Times are UTC, as recorded.** The ingest added 8 hours to the 22 workbook cruises (2016-01 to
-  2022-11) and to 2009-03 (0903JD, whose columns say PST), so each record sat 8 hours from where
-  the ship was: a median 74 to 96 km from the same cruise's own net tows, bottle casts and CTD
-  casts. Read as UTC, the ship is a median 0.0 to 1.9 km from them, as on every other cruise. The
-  ingest now checks every cruise against its tows (40 cruises; the worst median is 1.7 km) and stops
-  if one drifts.
-- **2018-04 and 2018-06 return**: their workbooks open on a Notes sheet and were never read.
-  4,006 more `sample` rows and 1.49 million more `obs_mets_full` records.
-- **The calibrated series are in `obs`.** `pred_temp_c`, `pred_sal_psu` and `pred_chl` (TSG
-  temperature and salinity and fluorescence calibrated against CalCOFI's near-surface bottles, per
-  the provider's processing notes) were only in `obs_mets_full`; `obs` now carries 39,323, 40,175
-  and 40,639 of them on 23 to 29 cruises. `obs` goes from 511,943 to 684,416 rows.
-- **Fluorometer volts are no longer called chlorophyll.** In the 2016-2022 workbooks `ChlFluor` is
-  raw sensor output in volts, per the provider's notes: it is now `chl_fluor_v` (V; 472,113 records,
-  31,064 in `obs`). `chl_fluor` (µg/L) keeps the 2010-2015 files (16 cruises). For chlorophyll in
-  µg/L on the later cruises use `pred_chl`.
-- **Units the provider's notes give** are now stated: `par_surf` µE/m²/s, `oxygen` mL/L, and °C,
-  PSU and µg/L for the calibrated series.
-- **Two sentinels removed**: 24 `pred_temp_c` of 65,535 (2022-04) and one `pred_chl` of -34.8
-  (2015-04), outside the bounds now declared for those series.
-- **The description is corrected**: the calibrated values sit beside the raw readings, which are
-  kept; they never replaced them.
-
-**Consumers:** `datetime` moves 8 hours earlier on 23 cruises (positions and values do not change); new
-`measurement_type` `chl_fluor_v`; `chl_fluor` ends at 2015; `pred_temp_c`, `pred_sal_psu`,
-`pred_chl` appear in `obs`. Questions mets_02, 05, 06, 07, 08 and 19 carry the evidence for the
-provider to confirm.
-## DIC, dissolved iron, picoplankton and 2022 eDNA: fixes from the download audit
-
-Betty Huang's audit of the download (2026-12-16) found places where these four datasets showed
-something other than what their providers gave. No measured value changes.
-
-- **Dissolved iron times are no longer shifted by 8 hours.** The source column is labelled PST
-  but holds UTC: read as UTC, all 52 iron samples taken at a bottle-cast station fall on the cast's
-  own time. Through v2026.12.09 we added 8 hours. All 170 `cce-lter_iron` samples and
-  observations now show the provider's time, 8 hours earlier than before (question Q02).
-- **7,216 picoplankton and bacteria samples on 34 cruises now carry a `cruise_key`.** Their cruise
-  ids use five ship codes the cruise reference does not use (325S, 33SR, 33RL, 31OS, 32BH for
-  Shimada, Sally Ride, Reuben Lasker, Ocean Starr and BH). These are now translated through
-  `metadata/ship_renames.csv`, and the provider's own `Cruise` month names the cruise. All 16,017
-  samples are now keyed (27,782 more observations), and no key that was set before changes.
-- **DIC samples are linked to their bottle cast by cruise and station.** 3,895 of the 4,391 DIC
-  rows are dated the 1st or the 20th of the month, which stands in for the cruise, so the
-  date match found a cast for only 1,086. A row with no date match is now matched to the bottle
-  cast of its cruise at its station: 3,169 more rows find a cast and 3,149 a Niskin. The CTD
-  temperature in the DIC file agrees with that Niskin's temperature within 0.05 °C on 99.3% of
-  them. Their values now sit on the shared bottle sample, so 3,130 DIC-only `sample` rows
-  go (3,263 → 133), and 15,841 of the 16,391 DIC observations share a bottle sample (up from
-  3,659). The date shown stays the provider's.
-- **DIC times are the provider's `Time_UTC`** where it gives one: 574 observations on 144
-  source rows from 1984 to 2001, which were all shown at 00:00 before. A `0:00:00` in the source
-  means no time was recorded, and such a row still shows 00:00.
-- **DIC keeps the samples the source gives no depth.** 3 samples' 6 alkalinity and DIC values are
-  published with an empty depth; 2 of them were left out before.
-- **DIC quality flags have meanings.** `metadata/measurement_qual.csv` now carries the WOCE
-  bottle codes for DIC (2 acceptable, 3 questionable, 4 bad, 9 not sampled), which the NCEI
-  record names (question Q05, proposed).
-- **2022 eDNA filters carry their station and more of their water.** All 47 filters now have the
-  `site_key` the provider names (`locationID`, e.g. `082.7 046.1`). Each also gets 4 new
-  `sample_measurement` rows (188 in all): `temperature`, `salinity`, and the new types
-  `edna_volume_collected` and `edna_volume_extracted` (ml).
-- **Left out, on purpose.** The 22 "Chla response to Fe+" values in the iron source stay out
-  until the provider says what the number is (iron Q01). The dataset's description now says so.
-
-**Consumers:** `cce-lter_iron` times move 8 h earlier. DIC values move from `calcofi_dic:bottle:…`
-keys onto `calcofi_bottle:bottle:…` keys, so a query by DIC `sample_key` finds fewer rows; query by
-`dataset_key`. There are two new measurement types.
-## ZooScan: each tow's time and day or night, and the 2025-2026 cruises
-
-Things the ZooScan zooplankton (`cce-lter_zooscan`) download lacked, found in Betty Huang's audit
-of the download against the provider's file (2026-12-16). No abundance, biomass or size value
-changes.
-
-- **Tow times.** Through v2026.12.09 all 1,483 tows were published at 00:00 on their date: the
-  provider's `local_time_pst` was read as a clock type that the time parser then failed on. Each
-  tow now carries its time, converted to UTC (+8 h, because the provider's time is Pacific Standard
-  Time all year: the nearest CTD cast at the same station precedes the tow by a median 7.27 h in
-  winter and 7.20 h in summer, where a daylight-saving clock would differ by an hour). 499 tows
-  move to the next UTC day; none changes year. Every `obs` row of the dataset (126,692) carries the
-  new time.
-- **Day or night.** The provider's call for each tow is a new per-sample measurement, `day_night`
-  in `sample_measurement` (1 = day, 0 = night): 796 day and 687 night tows.
-- **46 tows gain a `cruise_key`.** The tows of the provider's cruises 202511SR, 202601RL and
-  202604SH had none, because the ingest accepted only cruises in SWFSC's cruise list, which ends
-  in 2025-07. They now take the provider's own designation: `2025-11-33P4` (20 tows),
-  `2026-01-33UD` (20) and `2026-04-3322` (6), cruises the release already lists. The newer 2026
-  tows on the ZooScan portal are not in this release (the source file is the 2026-06-26 scrape).
-
-**Consumers:** `sample.datetime` and `obs_bio.datetime` change for every ZooScan row (time of day;
-499 dates); a new `measurement_type` `day_night`; `cruise_key` filled on 46 tows (1,058 `obs`
-rows of abundance and biomass, 977 of size and individual carbon).
+**Consumers:** a new dataset key `sccoos_ifcb-ctd` in `sample`, `obs_bio` (realm `bio`) and
+`obs_attribute`; four new measurement types (`ifcb_abundance`, `ifcb_biovolume`, `ifcb_size_class`,
+`ifcb_volume_analyzed`); `taxon` and `dataset_taxon` rows for the 103 taxa, one of them
+(`sccoos_ifcb-ctd:unidentified_cells`) a dataset-local key with no `worms_id`. Abundance counts
+images, so for chain-forming diatoms it is not cells per ml (Q11). The license is CC BY 4.0: cite the provider's DOI
+10.6075/J05Q4WFB (Q01 asks whether the DOI and license cover this summary table).
 
 ## Fish eggs and larvae from SWFSC's export of 2026-12-19: three recent cruises added, unsorted port nets gone
 
@@ -265,81 +184,6 @@ Three cetacean survey labels (`CC2401`, `CC2404`, `CC2501`) took their `cruise_k
 on those cruises. The export now has them, so the sightings resolve those three from the ship's
 own track like every other survey; the keys are the same (`2024-01-33UD`, `2024-04-3322`,
 `2025-01-33UD`) and the three crosswalk rows are removed.
-
-## The six fall CTD cruises 2021-2026 are re-processed, with bottle nutrients and estimated nitrate
-
-Kelsey Vogel (SIO-CalCOFI) re-processed the November cruises 2111SR, 2211SR, 2311SR, 2411SR, 2511SR
-and 2611SR and posted them on 2026-12-18, each as one `20-{cruise}_CTDPrelim.zip` holding the
-downcast and upcast 1 m-binned files. They replace the archives this database read before. All six
-are preliminary with bottle corrections (`sample.data_stage = 'preliminary_with_bottle'`), and all
-now carry the provider's quality code on every corrected and averaged series. Counted in the
-downcast files, which feed `obs`:
-
-- **2511SR moves up a tier**, from sensor-only to bottle-corrected: its 47 casts gain
-  bottle-corrected salinity (17,945 bins) and oxygen (17,948), the station-corrected nitrate
-  estimate (16,342) and its first bottle values (492 bottle depths, 460 with nitrate).
-- **Bottle nutrients arrive** for 2211SR (1,061 bottles with nitrate), 2411SR (430) and 2611SR
-  (859), and grow for 2311SR (734 to 1,120). Nitrite, phosphate, silicate and ammonium come with
-  them.
-- **The station-corrected nitrate estimate arrives** for 2311SR (13,879 bins), 2411SR (17,784) and
-  2611SR (17,119). 2211SR has none in the new files either.
-- **More casts:** 2311SR goes from 71 to 75 casts and 2411SR from 47 to 48. 2111SR (75), 2211SR
-  (73), 2511SR (47) and 2611SR (53) keep their counts, with re-processed values throughout.
-- **2611SR is read once.** The in-cruise drop `20-2611_CTDCast.zip` that v2026.11.18 read is
-  superseded by the packaged archive and is no longer read.
-
-## A density average no longer includes a sensor the provider blanked
-
-`sigma_theta_ave` (calcofi_ctd-derived) averaged in a sensor whose temperature or salinity the
-provider had blanked and flagged bad, or that the ingest removed as the -99 missing marker, because
-the file still wrote that sensor's own density unflagged (Betty Huang's audit, item 17: cast
-0511_066d, 85 m, 26.223 is now sensor 1's 25.738). Such a sensor now counts as bad, as it already
-did for temperature, salinity and oxygen. Measured against the staged data: 5,085 published
-`sigma_theta_ave` values change on 124 casts in 20 cruises (4,890 on 2003-04-33RR, whose second
-salinity sensor is -99 on every scan), the largest by 5.61 kg/m³, and 8 are removed where neither
-sensor is usable. The mixed-layer depths computed from this density follow. In
-`obs_ctd_full`, `sigma_theta_1` / `sigma_theta_2` now carry the provider's 8 or 9 from a blanked
-sensor.
-## IFCB phytoplankton from the CalCOFI CTD (2022-2026) joins the release, with the provider's consent
-
-`sccoos_ifcb-ctd` has been staged but held since 2026-10-23 (`in_release: false`) while its provider
-reviewed it in a private preview. Vivian (Lin) Hou, who prepared the summary for Andy Allen's
-Imaging FlowCytobot (IFCB) program (JCVI / SIO), agreed to its publication in the preview's decision
-form on 2026-12-08 (the dataset's consent question, Q17, which `check_dataset_consent()` reads). The
-dataset is `in_release: true` from this release. The v2026.11.04 entry that says it was held out was
-true when written and is not rewritten.
-
-- **What enters.** 671 IFCB samples (Surface and deep-chlorophyll-maximum bottles) on 10 cruises,
-  2022-08-14 to 2026-07-12, as 671 `sample` rows (one per IFCB bin, 19 to 132 per cruise); 37,468
-  `obs` rows, `ifcb_abundance` (images per ml) and `ifcb_biovolume` (um3 per ml) for each taxon seen in
-  each bin (18,734 of each; 103 taxa, 102 keyed to WoRMS, 39 of them also in other datasets'
-  vocabularies); 29,658 `obs_attribute` rows that split each headline by the four
-  equivalent-spherical-diameter classes (`ifcb_size_class`, `bin_label` the class, `count` the images);
-  and 671 `sample_measurement` rows, `ifcb_volume_analyzed` (ml), the denominator of the abundance.
-  Detections only: a taxon absent from a bin has no row, and no zero is written (Q09).
-- **License is CC BY 4.0, the DOI's registered one; the provider has not yet confirmed it for the
-  summary table.** The CalOOS dataset sheet says CC0 and the DOI 10.6075/J05Q4WFB's DataCite record
-  says CC BY 4.0 (and cites Allen, 2025); the dataset is published under the stricter, registered CC BY
-  4.0, which requires attribution, until the provider says otherwise. Q01 (do the DOI and that license
-  cover the summary table?) and Q02 (authors, citation, funders) are asked and unanswered. The citation
-  text ("CalCOFI - Scripps Institution of Oceanography") carries no year;
-  `check_dataset_citation()` exempts that while Q02 is open and reports the citation differing from
-  DataCite's as a warning.
-- **Still open.** Q03: "unidentified cells" (four classifier classes with no taxon) are 197,900 of
-  530,927 images (37%) and a dataset-local class in 668 of 671 bins (1,336 `obs` rows), kept as the
-  provider has it. Q04: 120 cells of the kingdom Animalia (zooplankton and nauplii classes) in 101 bins
-  (202 `obs` rows). Q10: the provider's Hemiaulus resolves to Eucampia in WoRMS and is summed into it in
-  26 bins. Q11: `Count` is images, not cells, so a chain of diatoms counts once. Q15: two bins were
-  analysed in under 2 ml (1.376 and 1.647 ml) and seven in under 3 ml; none is dropped. Q16: two bins
-  with blank positions took them from the provider's metadata file, and one bin has no depth (Q05).
-  The bins are not linked to their bottle samples (Q08).
-
-**Consumers:** a new dataset key `sccoos_ifcb-ctd` in `sample`, `obs_bio` (realm `bio`) and
-`obs_attribute`; four new measurement types (`ifcb_abundance`, `ifcb_biovolume`, `ifcb_size_class`,
-`ifcb_volume_analyzed`); `taxon` and `dataset_taxon` rows for the 103 taxa, one of them
-(`sccoos_ifcb-ctd:unidentified_cells`) a dataset-local key with no `worms_id`. Abundance counts
-images, so for chain-forming diatoms it is not cells per ml (Q11). The license is CC BY 4.0: cite the provider's DOI
-10.6075/J05Q4WFB (Q01 asks whether the DOI and license cover this summary table).
 
 ## Bottle: extra bottles averaged into the bottle they duplicate; replicate carbon and pH, cast totals and the provider's codes restored
 
@@ -414,6 +258,7 @@ the same.
 **Consumers:** `dataset.dataset_name` / `dataset_name_short` and `datasets.json` carry the new names,
 so calcofi.io, the Explorer and the apps show them from this release; a script matching a dataset by
 its old name should match `dataset_key` instead.
+
 ## Every download zip is a Frictionless Data Package, with the dataset's methods
 
 Each dataset's download zips (CSV, Excel, Parquet) now carry `datapackage.json`, a Frictionless
@@ -489,6 +334,183 @@ changes value, except the PIC times.
 `bucket_temperature`, `mesh_size`, `wire_out`, `tow_duration`) and `obs_attribute`
 (`species_code`); a query that sums `obs_attribute.count` should filter on `measurement_type`.
 PIC `sample.datetime` is 8 hours later than in v2026.12.09.
+
+## Five net-tow datasets: what the downloads dropped or mislabelled is back (download audit, part 2)
+
+Betty Huang compared every dataset download with the provider's own file (2026-12-16). For ZooDB,
+Dungeness crab, krill, lobster larvae and mesopelagic fish:
+
+- **ZooDB carbon biomass is per m², as labelled.** `zooplankton_biomass_carbon` (mg C/m²) held
+  ZooDB's per-m³ figure at one decimal, a median 177 times too small; 6,507 values change (the
+  largest by 5,004 mg C/m²) and 3,627 values that rounded to 0 where animals were counted are now
+  positive. The per-m³ figure ships as its own type, `zooplankton_biomass_carbon_volumetric`
+  (10,316 rows). ZooDB tow times were Pacific local time read as UTC: all 351 tows move 7 or 8 h
+  later. The 155 pooled composites are `sample_type = 'region_pool'` (their `sample_key` changes
+  from `…:tow:N` to `…:region_pool:N`) and carry their tow count (`tows_pooled`), region, cruise
+  label and date.
+- **Dungeness crab megalopae: one row per tow, the provider's count.** The 14 sorting-log tows the
+  2015 time series re-examined no longer appear twice; the false 0 at 2009-04-16, 63.3/52 is gone,
+  2006-04-19 at 21.6/39.7 reads 1, and the 1991-04-06 crab at 66.7/70 is added: *Metacarcinus
+  magister* goes from 24 to 26 (`sample` 526 → 514, `obs` 1,456 → 1,446). `obs_attribute` gains the
+  sorter's 455 notes on other larvae, 169 sample comments and the 5 CDFW specimen checks, verbatim.
+- **Krill zeros are kept.** The provider screened every tow for the same species, so its 1,582,945
+  zeros are recorded absences: `obs` for `cce-lter_euphausiids` goes from 100,505 to 1,683,450 rows.
+  Each tow gains its end time (`sample_track`, 7,481 tows) and the provider's ship, region, cruise
+  and station labels (`obs_attribute`); 24 more tows reach a `cruise_key` through their own cruise
+  label (325 stay without one: their cruises are not in the SWFSC cruise list). Every tow now
+  carries its maximum depth (`depth_max_m`, the provider's MaxDepth, 0–1,200 m on 7,482 tows; it was
+  blank). It reads like a target from the wire paid out, not a measured depth: on 46 tows at shelf
+  and island stations it lies 11–180 m below the charted seafloor (median 45 m). Those tows are kept
+  as given, the release counts them apart from measured depths with a ratchet of their own (46),
+  and they are listed by cruise for review in workflows#332 (krill Q19).
+- **Lobster larvae (phyllosoma) keep the provider's counts and effort.** Tow 679's stages 1 and 2
+  read 6.55 and 1.09 again (they were rounded to 7 and 1): a count the provider scaled to a
+  fraction is a `stage_count_scaled` row, the value in `bin_value` and the stage in `bin_label`;
+  `obs_attribute.count` stays a whole number for every dataset. Each tow carries the volume of water it filtered (`volume_sampled`, m³, 1,859
+  tows; the source labels it ml/1000 m³, Q05), its aliquot (`aliquot_pct`) and, on 84 tows, the
+  factor the counts were scaled by (`aliquot_adjustment`), plus its sorting lab, study flag and ship
+  code. The counts are already scaled to the whole sample, so per-1000 m³ densities need no further
+  sorting correction.
+- **Mesopelagic fish carry their effort.** All 102 tows gain `volume_sampled` (15,777–59,846 m³), the
+  provider's fish per m³ and per m² (`fish_density_total`, `fish_abundance_areal_total`, 0 on the 24
+  tows that caught none) and the net's target depth (`net_target_depth`, 150 or 500 m).
+- **`abundance` no longer says to multiply by a haul factor** for every dataset: only the SWFSC fish
+  egg and larva tows carry one.
+
+**Consumers:** 19 new measurement types; ZooDB region-pool
+`sample_key`s change; phyllosoma and mesopelagic counts gain per-1000 m³ densities in `obs_bio`.
+
+## Underway (METS) data: 23 cruises move back 8 hours to where the ship was, two cruises return, and the calibrated series reach `obs`
+
+Betty Huang's download audit (2026-12-16) found the underway times on the 2016-2022 cruises
+shifted by our ingest, two workbooks never read, and the provider's calibrated series left out.
+No measured value changes: of 937,959 records matched before and after (cruise, type and time), none differs.
+
+- **Times are UTC, as recorded.** The ingest added 8 hours to the 22 workbook cruises (2016-01 to
+  2022-11) and to 2009-03 (0903JD, whose columns say PST), so each record sat 8 hours from where
+  the ship was: a median 74 to 96 km from the same cruise's own net tows, bottle casts and CTD
+  casts. Read as UTC, the ship is a median 0.0 to 1.9 km from them, as on every other cruise. The
+  ingest now checks every cruise against its tows (40 cruises; the worst median is 1.7 km) and stops
+  if one drifts.
+- **2018-04 and 2018-06 return**: their workbooks open on a Notes sheet and were never read.
+  4,006 more `sample` rows and 1.49 million more `obs_mets_full` records.
+- **The calibrated series are in `obs`.** `pred_temp_c`, `pred_sal_psu` and `pred_chl` (TSG
+  temperature and salinity and fluorescence calibrated against CalCOFI's near-surface bottles, per
+  the provider's processing notes) were only in `obs_mets_full`; `obs` now carries 39,323, 40,175
+  and 40,639 of them on 23 to 29 cruises. `obs` goes from 511,943 to 684,416 rows.
+- **Fluorometer volts are no longer called chlorophyll.** In the 2016-2022 workbooks `ChlFluor` is
+  raw sensor output in volts, per the provider's notes: it is now `chl_fluor_v` (V; 472,113 records,
+  31,064 in `obs`). `chl_fluor` (µg/L) keeps the 2010-2015 files (16 cruises). For chlorophyll in
+  µg/L on the later cruises use `pred_chl`.
+- **Units the provider's notes give** are now stated: `par_surf` µE/m²/s, `oxygen` mL/L, and °C,
+  PSU and µg/L for the calibrated series.
+- **Two sentinels removed**: 24 `pred_temp_c` of 65,535 (2022-04) and one `pred_chl` of -34.8
+  (2015-04), outside the bounds now declared for those series.
+- **The description is corrected**: the calibrated values sit beside the raw readings, which are
+  kept; they never replaced them.
+
+**Consumers:** `datetime` moves 8 hours earlier on 23 cruises (positions and values do not change); new
+`measurement_type` `chl_fluor_v`; `chl_fluor` ends at 2015; `pred_temp_c`, `pred_sal_psu`,
+`pred_chl` appear in `obs`. Questions mets_02, 05, 06, 07, 08 and 19 carry the evidence for the
+provider to confirm.
+
+## Farallon birds and mammals: every animal is named, at the rank the observer could name it, and behaviour labels match their codes
+
+Betty Huang's download audit (2026-12-16) found four Farallon naming errors of ours. No count,
+transect or position changes; only the names and labels attached to them do.
+
+- **An unidentified group is named for the group, never for one member.** The 21 "Unidentified …"
+  bird codes all keyed the class Aves, which the release then called "Unidentified Albatross"
+  (41,423 animals); the 9 mammal codes keyed Mammalia, called "Unidentified Balaenoptera". Each
+  code now keys the lowest rank its name covers: Unidentified Shearwater, Petrel and Procellarid
+  the family Procellariidae, Unidentified Gull and Tern the family Laridae, Unidentified Murrelet
+  and Auklet the family Alcidae, Unidentified Dolphin the family Delphinidae, Unidentified Whale
+  and Cetacean the infraorder Cetacea, and so on (37 codes onto 26 taxa). Aves keeps 184 animals
+  (Unidentified Bird and raptor) and is called "birds"; Mammalia keeps 210 and is called
+  "mammals". Rows naming one taxon twice on a transect fall from 592 pairs to 80.
+- **Common Dolphin (CODO) is the genus *Delphinus*,** as the provider's code list ("Delphinus sp.")
+  says, not the species *D. delphis*: 714 observations, 43,068 animals move from `worms:137094` to
+  `worms:137015`. Short-beaked Common Dolphin (SBCD) stays the species.
+- **Every species code the observations use is named.** 48 codes (land and shore birds, sharks,
+  turtles, *Velella*, unidentified fish) had no taxon, so 759 observations of 2,251 animals had a
+  NULL `taxon_key`. All are named now except CRAB, which records a crab pot (4 observations).
+- **Behaviour labels are read from the code, not the row number of the code list.** Code 3 is
+  Feeding (2,372 observations, 54,110 animals, unlabelled until now) and code 4 Following (3,726,
+  which read Feeding); codes 5, 6 and 7 are not in the provider's list and read "not defined by
+  provider (code N)" until the Farallon Institute says (Q15). `obs_attribute.bin_value` now carries
+  the code.
+- **Left out by the provider's rule, and now said so:** transect bins shorter than 1 km (274 bins,
+  607 animals), which the Farallon Institute leaves out of its analyses, as the dataset
+  description now states.
+
+**Consumers:** `taxon_key` changes for 37 unidentified codes and CODO; 48 codes gain a taxon;
+`obs_attribute.bin_label` and `bin_value` change for `behavior`.
+
+## DIC, dissolved iron, picoplankton and 2022 eDNA: fixes from the download audit
+
+Betty Huang's audit of the download (2026-12-16) found places where these four datasets showed
+something other than what their providers gave. No measured value changes.
+
+- **Dissolved iron times are no longer shifted by 8 hours.** The source column is labelled PST
+  but holds UTC: read as UTC, all 52 iron samples taken at a bottle-cast station fall on the cast's
+  own time. Through v2026.12.09 we added 8 hours. All 170 `cce-lter_iron` samples and
+  observations now show the provider's time, 8 hours earlier than before (question Q02).
+- **7,216 picoplankton and bacteria samples on 34 cruises now carry a `cruise_key`.** Their cruise
+  ids use five ship codes the cruise reference does not use (325S, 33SR, 33RL, 31OS, 32BH for
+  Shimada, Sally Ride, Reuben Lasker, Ocean Starr and BH). These are now translated through
+  `metadata/ship_renames.csv`, and the provider's own `Cruise` month names the cruise. All 16,017
+  samples are now keyed (27,782 more observations), and no key that was set before changes.
+- **DIC samples are linked to their bottle cast by cruise and station.** 3,895 of the 4,391 DIC
+  rows are dated the 1st or the 20th of the month, which stands in for the cruise, so the
+  date match found a cast for only 1,086. A row with no date match is now matched to the bottle
+  cast of its cruise at its station: 3,169 more rows find a cast and 3,149 a Niskin. The CTD
+  temperature in the DIC file agrees with that Niskin's temperature within 0.05 °C on 99.3% of
+  them. Their values now sit on the shared bottle sample, so 3,130 DIC-only `sample` rows
+  go (3,263 → 133), and 15,841 of the 16,391 DIC observations share a bottle sample (up from
+  3,659). The date shown stays the provider's.
+- **DIC times are the provider's `Time_UTC`** where it gives one: 574 observations on 144
+  source rows from 1984 to 2001, which were all shown at 00:00 before. A `0:00:00` in the source
+  means no time was recorded, and such a row still shows 00:00.
+- **DIC keeps the samples the source gives no depth.** 3 samples' 6 alkalinity and DIC values are
+  published with an empty depth; 2 of them were left out before.
+- **DIC quality flags have meanings.** `metadata/measurement_qual.csv` now carries the WOCE
+  bottle codes for DIC (2 acceptable, 3 questionable, 4 bad, 9 not sampled), which the NCEI
+  record names (question Q05, proposed).
+- **2022 eDNA filters carry their station and more of their water.** All 47 filters now have the
+  `site_key` the provider names (`locationID`, e.g. `082.7 046.1`). Each also gets 4 new
+  `sample_measurement` rows (188 in all): `temperature`, `salinity`, and the new types
+  `edna_volume_collected` and `edna_volume_extracted` (ml).
+- **Left out, on purpose.** The 22 "Chla response to Fe+" values in the iron source stay out
+  until the provider says what the number is (iron Q01). The dataset's description now says so.
+
+**Consumers:** `cce-lter_iron` times move 8 h earlier. DIC values move from `calcofi_dic:bottle:…`
+keys onto `calcofi_bottle:bottle:…` keys, so a query by DIC `sample_key` finds fewer rows; query by
+`dataset_key`. There are two new measurement types.
+
+## ZooScan: each tow's time and day or night, and the 2025-2026 cruises
+
+Things the ZooScan zooplankton (`cce-lter_zooscan`) download lacked, found in Betty Huang's audit
+of the download against the provider's file (2026-12-16). No abundance, biomass or size value
+changes.
+
+- **Tow times.** Through v2026.12.09 all 1,483 tows were published at 00:00 on their date: the
+  provider's `local_time_pst` was read as a clock type that the time parser then failed on. Each
+  tow now carries its time, converted to UTC (+8 h, because the provider's time is Pacific Standard
+  Time all year: the nearest CTD cast at the same station precedes the tow by a median 7.27 h in
+  winter and 7.20 h in summer, where a daylight-saving clock would differ by an hour). 499 tows
+  move to the next UTC day; none changes year. Every `obs` row of the dataset (126,692) carries the
+  new time.
+- **Day or night.** The provider's call for each tow is a new per-sample measurement, `day_night`
+  in `sample_measurement` (1 = day, 0 = night): 796 day and 687 night tows.
+- **46 tows gain a `cruise_key`.** The tows of the provider's cruises 202511SR, 202601RL and
+  202604SH had none, because the ingest accepted only cruises in SWFSC's cruise list, which ends
+  in 2025-07. They now take the provider's own designation: `2025-11-33P4` (20 tows),
+  `2026-01-33UD` (20) and `2026-04-3322` (6), cruises the release already lists. The newer 2026
+  tows on the ZooScan portal are not in this release (the source file is the 2026-06-26 scrape).
+
+**Consumers:** `sample.datetime` and `obs_bio.datetime` change for every ZooScan row (time of day;
+499 dates); a new `measurement_type` `day_night`; `cruise_key` filled on 46 tows (1,058 `obs`
+rows of abundance and biomass, 977 of size and individual carbon).
 
 # v2026.12.09
 

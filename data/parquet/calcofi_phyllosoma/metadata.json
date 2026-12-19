@@ -14,7 +14,11 @@
     },
     "obs_attribute": {
       "name_long": "Observation Attribute",
-      "description_md": "Sub-occurrence attribution: the breakdown *within* an `obs` headline row. Covers numeric frequency distributions (length bins, stage numbers) and categorical breakdowns (seabird behavior). Counts here sum to the headline where the source is internally consistent."
+      "description_md": "Sub-occurrence attribution: the breakdown *within* an `obs` headline row. Covers numeric frequency distributions (length bins, stage numbers) and categorical breakdowns (seabird behavior). Counts here sum to the headline where the source is internally consistent. For `calcofi_bottle` it marks an `obs` value that is not the source's own: `bin_label` `mean_with_duplicate_bottle` (the value is the mean of the bottle and its RecInd 6 duplicate; `bin_value` = the bottle's own value, `count` = the bottles in the mean) and `qual_before_override` (the provider's quality code, in `measurement_qual`, that an answer to a provider question replaced)."
+    },
+    "sample_measurement": {
+      "name_long": "Sample Measurement",
+      "description_md": "Event-level (effort) measurements: quantities that describe the sampling event itself rather than anything observed in it — net volume filtered, standard haul factor, proportion sorted, bottle cast conditions. Kept apart from `obs` so effort is never mistaken for an observation."
     },
     "taxon": {
       "name_long": "Taxon",
@@ -270,7 +274,7 @@
     },
     "obs.obs_id": {
       "name_long": "Observation ID",
-      "description_md": "Surrogate key, renumbered globally when the release concatenates the per-dataset shards."
+      "description_md": "Surrogate key, numbered inside its dataset's block (`metadata/id_block.csv`) when the release concatenates the per-dataset shards: it changes only when its own dataset's rows change."
     },
     "obs.realm": {
       "name_long": "Realm",
@@ -462,6 +466,30 @@
       "units": null,
       "description_md": ""
     },
+    "sample_measurement.sample_measurement_id": {
+      "name_long": "Sample Measurement ID",
+      "description_md": "Surrogate key."
+    },
+    "sample_measurement.sample_key": {
+      "name_long": "Sample Key",
+      "description_md": "The sampling event this effort measurement describes; joins `sample`."
+    },
+    "sample_measurement.dataset_key": {
+      "name_long": "Dataset Key",
+      "description_md": "Provenance stamp: `provider_dataset`."
+    },
+    "sample_measurement.measurement_type": {
+      "name_long": "Measurement Type",
+      "description_md": "Measured quantity; joins the `measurement_type` vocabulary."
+    },
+    "sample_measurement.measurement_value": {
+      "name_long": "Measurement Value",
+      "description_md": "The measured value, in the units `measurement_type` declares."
+    },
+    "sample_measurement.measurement_qual": {
+      "name_long": "Measurement Qualifier",
+      "description_md": "Source quality flag, verbatim."
+    },
     "taxon.taxon_key": {
       "name_long": "Taxon Key",
       "description_md": "Global taxon key: lowercase authority prefix plus id, `worms:127023` or `itis:176754`."
@@ -551,7 +579,12 @@
       "shared": true
     },
     "obs_attribute": {
-      "rows": 369,
+      "rows": 5946,
+      "owned": true,
+      "shared": true
+    },
+    "sample_measurement": {
+      "rows": 3802,
       "owned": true,
       "shared": true
     },
@@ -566,7 +599,7 @@
       "shared": true
     },
     "measurement_type": {
-      "rows": 232,
+      "rows": 352,
       "owned": true,
       "shared": true
     }

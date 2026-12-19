@@ -5,6 +5,7 @@
   "primary_keys": {
     "sample": "sample_key",
     "obs": "obs_id",
+    "sample_measurement": "sample_measurement_id",
     "taxon": "taxon_key",
     "dataset_taxon": "ds_taxon_key",
     "measurement_type": "measurement_type",
@@ -37,6 +38,18 @@
     },
     {
       "table": "obs",
+      "column": "measurement_type",
+      "ref_table": "measurement_type",
+      "ref_column": "measurement_type"
+    },
+    {
+      "table": "sample_measurement",
+      "column": "sample_key",
+      "ref_table": "sample",
+      "ref_column": "sample_key"
+    },
+    {
+      "table": "sample_measurement",
       "column": "measurement_type",
       "ref_table": "measurement_type",
       "ref_column": "measurement_type"

@@ -4,6 +4,7 @@
   "dataset": "pic-zooplankton",
   "primary_keys": {
     "sample": "sample_key",
+    "sample_measurement": "sample_measurement_id",
     "dataset": "dataset_key"
   },
   "foreign_keys": [
@@ -16,6 +17,12 @@
     {
       "table": "sample",
       "column": "root_sample_key",
+      "ref_table": "sample",
+      "ref_column": "sample_key"
+    },
+    {
+      "table": "sample_measurement",
+      "column": "sample_key",
       "ref_table": "sample",
       "ref_column": "sample_key"
     }
