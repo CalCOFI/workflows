@@ -71,8 +71,12 @@ Dungeness crab, krill, lobster larvae and mesopelagic fish:
   zeros are recorded absences: `obs` for `cce-lter_euphausiids` goes from 100,505 to 1,683,450 rows.
   Each tow gains its end time (`sample_track`, 7,481 tows) and the provider's ship, region, cruise
   and station labels (`obs_attribute`); 24 more tows reach a `cruise_key` through their own cruise
-  label (325 stay without one: their cruises are not in the SWFSC cruise list). The tow's maximum
-  depth is not published yet (Q18).
+  label (325 stay without one: their cruises are not in the SWFSC cruise list). Every tow now
+  carries its maximum depth (`depth_max_m`, the provider's MaxDepth, 0–1,200 m on 7,482 tows; it was
+  blank). It reads like a target from the wire paid out, not a measured depth: on 46 tows at shelf
+  and island stations it lies 11–180 m below the charted seafloor (median 45 m). Those tows are kept
+  as given, the release counts them apart from measured depths with a ratchet of their own (46),
+  and they are listed by cruise for review in workflows#332 (krill Q19).
 - **Lobster larvae (phyllosoma) keep the provider's counts and effort.** Tow 679's stages 1 and 2
   read 6.55 and 1.09 again (they were rounded to 7 and 1): a count the provider scaled to a
   fraction is a `stage_count_scaled` row, the value in `bin_value` and the stage in `bin_label`;
