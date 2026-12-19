@@ -427,6 +427,22 @@ uploads every dataset's zips once, under new content-addressed paths; `datasets.
   what they are, and the cruise, `measurement_type` and `sample` columns that showed only their own
   title (`Date Min`, `Units`) are described. They reach `metadata.json`, `columns.csv` and
   `datapackage.json` from the first release built with calcofi4db 4.46.0.
+- **What `obs.csv` was missing** (Betty Huang's download audit of 2026-12-16; calcofi4db 4.47.0,
+  in the same zip format 2):
+  - *Standard counts* (finding 40). The zips read the catalog's `obs` view, which carries only
+    the columns every observation shares, so `obs_bio`'s own columns never reached a zip. They
+    now do, where the dataset fills them: `density_per_10m2`, `density_per_1000m3`,
+    `std_haul_factor`, `prop_sorted`, `volume_sampled_m3`, `tow_type`. Fish eggs and larvae
+    (`swfsc_ichthyo`) gain all six, ZooScan and krill (`cce-lter_euphausiids`) the per-10 m²
+    count, ZooDB both counts, Dungeness crab `tow_type` and `prop_sorted`.
+  - *Preliminary or final* (finding 18): `obs.csv` gains `data_stage` wherever its rows sit on a
+    staged event, so a preliminary CTD value says so in the file you open first (CTD derived:
+    262,583 of 2,026,530 rows preliminary).
+  - *A name on every row* (findings 37 and 46): `obs.csv` gains `source_label`, the provider's own
+    name for the row's taxon or class. A size or trophic class is not a taxon, so its rows keep an
+    empty `scientific_name` and `common_name`, and the label sits in its own column: the 32,011
+    bacteria and picoeukaryote rows and the 23,380 ZooScan egg, nauplius, multiple and other rows
+    are now named.
 
 ## Fish eggs, CUFES and PIC net tows: what the ingest dropped is back, and PIC times are UTC
 

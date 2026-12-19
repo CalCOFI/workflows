@@ -139,8 +139,8 @@ options(readr.show_col_types = FALSE)
 # worktree's render at that worktree's calcofi4db
 PKG_DIR <- Sys.getenv("CALCOFI4DB_DIR", here("../calcofi4db"))
 devtools::load_all(PKG_DIR)
-stopifnot("calcofi4db >= 4.46.0 (bundle_datapackage, read_dataset_methods) is required" =
-            exists("bundle_datapackage") && exists("read_dataset_methods"))
+stopifnot("calcofi4db >= 4.47.0 (bundle_datapackage, read_dataset_methods, bundle_obs_borrow) is required" =
+            exists("bundle_datapackage") && exists("read_dataset_methods") && exists("bundle_obs_borrow"))
 METHODS_DIR <- here("metadata")   # metadata/{provider}/{dataset}/METHODS.md, one per dataset
 
 # the promoted release by default; a STAGING run (CALCOFI_RELEASE_PREFIX=ducklake-staging/releases)
@@ -314,6 +314,11 @@ from_sql <- setNames(vapply(want, function(tb) {
 }, ""), want)
 from_sql <- from_sql[!is.na(from_sql)]
 table_columns <- lapply(from_sql, function(f) dbGetQuery(con, glue("DESCRIBE SELECT * FROM {f}"))$column_name)
+# the obs view leaves the standard counts and their effort on obs_bio: a bundle borrows them
+# back by obs_id, each only where the dataset fills it (calcofi4db::BUNDLE_OBS_BORROW)
+stores     <- intersect(c("obs_bio", "obs_env"), vapply(cat_tables, `[[`, "", "name"))
+obs_borrow <- if ("obs" %in% names(views) && length(stores))
+  bundle_obs_borrow(setNames(vapply(stores, rp, ""), stores)) else list()
 cat(glue("{length(from_sql)} tables resolved and cached in {round(difftime(Sys.time(), t0, units = 'secs'))} s ",
          "({round(sum(file.size(list.files(OBJ_CACHE, recursive = TRUE, full.names = TRUE))) / 1e6)} MB in the object cache)"), "\n")
 ```
@@ -347,7 +352,7 @@ read_prior <- function() {
 }
 prior_all  <- read_prior()
 code_parts <- publish_code_parts(CODE_FILES)
-cols_meta  <- meta$columns %||% list()
+cols_meta  <- bundle_borrow_meta(meta$columns %||% list(), obs_borrow)
 tbls_meta  <- meta$tables %||% list()
 entries <- list(); runs <- list(); key_checks <- list()
 # the release's keys that can touch a bundle of these tables: part of what its datapackage.json says
@@ -359,7 +364,7 @@ for (k in keys) {
   t0   <- Sys.time()
   rec  <- records[[k]]
   plan <- plans[[k]]
-  built <- bundle_build_tables(con, plan, k, from_sql)
+  built <- bundle_build_tables(con, plan, k, from_sql, borrow = obs_borrow)
   # the identity, decided BEFORE anything is written: the bundle's own rows (the release's
   # row signatures), the metadata its documents carry and the pinned format, never the code
   # or the release version (calcofi4db::publish_fingerprint(), the release tables' scheme)
