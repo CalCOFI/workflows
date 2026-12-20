@@ -498,11 +498,11 @@ rows of abundance and biomass, 977 of size and individual carbon).
 
 **Validation:** 206 pass / 0 fail / 4 skip (consumer-contract suite, 2026-12-19T21:54:01Z).
 
-**Software:** calcofi4db 4.47.0, calcofi4r 1.35.1.
+**Software:** calcofi4db 4.47.0, calcofi4r 1.36.0.
 
 ## How to cite
 
-> CalCOFI (2026). CalCOFI Integrated Database, release v2026.12.19 [Data set]. Scripps Institution of Oceanography, NOAA Fisheries, and California Department of Fish and Wildlife. https://calcofi.io/db-schema/?v=v2026.12.19
+> CalCOFI (2026). CalCOFI Integrated Database, release v2026.12.19 [Data set]. Scripps Institution of Oceanography, NOAA Fisheries, and California Department of Fish and Wildlife. https://doi.org/10.5281/zenodo.25434902
 
 Cite the source datasets you use alongside the release:
 
