@@ -29,7 +29,7 @@ holds the engineering rule, then the code.
 | Providing a dataset; `dataset_meta.yml`; questions; the ingest loop; registries | `provide.qmd`, `metadata.qmd`, `ingest-loop.qmd` | `metadata-registries`, `explore-dataset` → `validate-ingest` |
 | Portals (ERDDAP, OBIS, EDI, STAC, NCEI …), `distribution.csv`, `portal.csv`, publish policy | `portals.qmd` | `metadata-registries`, `publish-template` |
 | A product, its card, brand, uptime, deploy | `products.qmd` | `brand-contract`, `deploy-consumers` |
-| The CTD boundary (the team's files, flags, the PostgreSQL working store, `flag_accepted.parquet`) | `ctd-qaqc.qmd`, `server-access.qmd` | `pipeline-targets` |
+| The CTD boundary (the team's files, its flags, `flag_overrides.csv`; the PostgreSQL working store was retired 2026-12-19) | `ctd-qaqc.qmd` | `pipeline-targets`, `measurement-bounds` |
 | The system figure, hosts, repos, the 2022 → 2026 architecture | `architecture.qmd`, `diagrams/system.mmd` | — |
 | The SoW / DMP tasks and their status | `dmp.qmd`, `status.qmd` | — |
 | Terms | `glossary.qmd` | — |
@@ -104,6 +104,6 @@ Rscript libs/check_links.R       # what CI's link check does (ranged GET; 404/41
   audience parts, "Start here" by audience, keys stated and measured (`integrity.json`), SVG
   diagrams with a pan/zoom viewer, Chrome out of CI. The same day: the CTD PostgreSQL working
   store left the system figure (the team has not adopted it) and got its own figure in
-  `ctd-qaqc.qmd`; De Pooter et al. (2017) became a real reference; every figure and table was
+  `ctd-qaqc.qmd` (the store itself was retired on 2026-12-19); De Pooter et al. (2017) became a real reference; every figure and table was
   labelled; the book was registered as a release consumer; this skill and the `CLAUDE.md`
   block were written so later sessions treat the book as authoritative.

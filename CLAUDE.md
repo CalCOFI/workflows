@@ -95,8 +95,6 @@ Rscript scripts/build_workflows_index.R
 - **`mermaid-format: png` stays disabled** in `_quarto.yml`; headless Chrome hangs
   renders indefinitely. If a render hangs, check parentage, `kill -9`, then clear
   the targets lock and the orphaned `rmd.R`.
-- **Never depend on the CTD team's live PostgreSQL in a pipeline run.** The
-  bridge is the nightly `gs://calcofi-db/qc/ctd/flag_accepted.parquet` snapshot.
 - **EDI (PASTA) refuses anonymous calls since 2026-07-30.** Every EDI acquisition goes
   through `libs/download_edi.R`, which swaps the access key in
   `~/.config/calcofi/edi_access_key.txt` (or `EDI_ACCESS_KEY`) for a session token carried
@@ -196,11 +194,11 @@ Rscript scripts/build_workflows_index.R
   (`metadata/measurement_qual.csv`); a flag reaches a user only if the consumer
   applies `cc_qual_ok_sql()` / `qual_ok_sql()` / `qualOkSQL()`.
 - **A provider's quality flag outranks a physical bound.** A value its provider
-  flags questionable or bad (CTD 8/9, an accepted `flag_accepted.parquet` flag)
+  flags questionable or bad (CTD 8/9, a `flag_overrides.csv` row)
   never enters anything we derive — an average, a climatology, an anomaly, a
   published statistic; a bound is only a sentinel guard, never the test of
   "valid". CTD sensor pairs are rebuilt with `combine_sensor_pair_sql()` (Rasmus,
-  2026-09-09) after the accepted flags, never taken from the file's own average; a
+  2026-09-09) after the flag overrides, never taken from the file's own average; a
   corrected series carries its sensor's flag; the ingest asserts no average
   includes a flagged sensor (`measurement-bounds` skill).
 - **A data fix is diffed against the release before it is re-staged**: per

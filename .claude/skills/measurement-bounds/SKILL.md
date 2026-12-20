@@ -96,8 +96,9 @@ Swalethorp set for this project (thread "Next Two Weeks Tasks", 2026-09-09): dro
 sensor flagged **8** (questionable) or **9** (bad); a **1**/**2** selects the
 primary/secondary alone; otherwise the mean, one alone when the other is missing,
 nothing when neither survives. The order matters: `-99` sentinels and out-of-bounds
-values are removed first (an absent sensor reads like a 9), then the CTD team's
-accepted flags (`flag_accepted.parquet`) are written onto the sensor rows, then the
+values are removed first (an absent sensor reads like a 9), then any
+`metadata/calcofi/ctd-cast/flag_overrides.csv` rows (a flag the provider has not yet put in
+its files, reviewed and signed off) are written onto the sensor rows, then the
 pairs are combined, then the ingest asserts that no average includes a flagged
 sensor. The file's own averages are never kept where a sensor exists — they are not
 trustworthy (below) — and a corrected series inherits its sensor's flag column
@@ -109,8 +110,9 @@ changes the value, not the sensor's health.
 the registry bounds alone (question Q21's proposed answer): a sensor counted as valid
 whenever its value was physically possible. So a sensor the source flagged 8 or 9 was
 averaged in whenever it stayed within −2…40 °C or 0…45 PSU — 1,425 temperature and
-6,001 salinity averages in v2026.09.10 — and the accepted flags were applied *after*
-the averaging, so they never reached it. Neither was noticed because the rule looked
+6,001 salinity averages in v2026.09.10 — and the CTD team's accepted flags (from its
+PostgreSQL ledger, retired 2026-12-19 without ever accepting one) were applied *after*
+the averaging, so they could never have reached it. Neither was noticed because the rule looked
 enforced: it had bounds, a report and a `stopifnot`. The same day a second repair
 ("recompute where the shipped average disagrees with its in-bounds sensors") was
 extended from temperature/salinity to oxygen by a dry run whose per-cruise breakdown
@@ -135,7 +137,7 @@ changed / 238 filled / 1,434 removed; salinity 39,276 / 811 / 1,141; oxygen ml/L
 `sigma_theta_ave` and the sigma mixed-layer depths read only the sigma flags, so a bad sensor's sigma entered
 them. `ingest_calcofi_ctd-cast.qmd` § Inherit Flags Into Sigma-Theta now writes the sensor's 8/9 onto the
 sigma (`inherit_sensor_flags()` in `libs/ctd_flags.R`, tested in `tests/testthat/test-ctd_flags.R`), after
-the provider's flags, the accepted ledger and the overrides; `ingest_calcofi_ctd-derived.qmd` § Assert the Flag
+the provider's flags and the overrides; `ingest_calcofi_ctd-derived.qmd` § Assert the Flag
 Rule asserts the average itself. Any new series computed from flagged sensors takes the same step. The dry
 run is `scripts/ctd_2607_override_diff/` (it reproduces the released `sigma_theta_ave` and `climatology`
 exactly before changing anything).
@@ -146,7 +148,7 @@ per-sensor series) and missed every failure the averages hid (the halved salinit
 the 35–40 °C surface bins). Rebuilding the averages from the sensors is what fixes
 those, not the flags; single-sensor faults that stay in bounds and unflagged (a
 corrected salinity sensor reading 19 PSU down to 509 m on one 2007-11 cast) are the
-CTD team's to flag in the ledger. `build_measurements_catalog()`'s `observed{}`
+CTD team's to flag, in its files or as a reviewed `flag_overrides.csv` row. `build_measurements_catalog()`'s `observed{}`
 quantiles are still computed over flagged values too (within bounds only) — the
 measurement-faces plan's WS-MF3 moves them inside `qual_ok`.
 

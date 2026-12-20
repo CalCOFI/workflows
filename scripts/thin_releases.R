@@ -16,8 +16,9 @@
 # removes content-store objects no remaining version references.
 #
 # Refuses (even with --execute) to touch a version that is pinned as a literal
-# in docs/, db-query/_config.yml or server/postgis/init/50_release_views.sql —
-# those readers do not resolve latest.txt, so deleting under them breaks a page.
+# in docs/ or db-query/_config.yml — those readers do not resolve latest.txt, so
+# deleting under them breaks a page. (server/postgis/init/50_release_views.sql left
+# this list on 2026-12-19, when the CTD team's PostgreSQL database was retired.)
 suppressMessages({library(calcofi4db); library(glue); library(jsonlite); library(here)})
 args    <- commandArgs(trailingOnly = TRUE)
 opt     <- function(flag, default) { i <- match(flag, args); if (is.na(i)) default else args[i + 1] }
@@ -54,7 +55,7 @@ if (length(withdraw)) {
 # pinned-version guard --------------------------------------------------------
 pin_files <- c(
   list.files(here("../docs"), pattern = "[.](qmd|md|R|py|yml)$", recursive = TRUE, full.names = TRUE),
-  here("../db-query/_config.yml"), here("../server/postgis/init/50_release_views.sql"))
+  here("../db-query/_config.yml"))
 pin_files <- pin_files[file.exists(pin_files) & !grepl("/_site/|/_freeze/|/node_modules/", pin_files)]
 # A version NAME in prose ("released v2026.06.08 … 44 tables") is not a data
 # dependency: thinning keeps every version's catalog.json / metadata.json /

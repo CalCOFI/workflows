@@ -1,6 +1,6 @@
 ---
 name: pipeline-targets
-description: "Running the workflows targets pipeline safely — single-file target outputs, invalidating a rendered .qmd, the tidyselect/Rscript loop traps, tar_invalidate on never-run targets, in_release: false, the no-Working-DuckLake fact, staging bulk inputs under cc_stage_dir() (never unzip into Drive), get_duckdb_con(), the mermaid-png Chrome hang, and the CTD team's PostgreSQL boundary. Load before running or debugging tar_make(), adding a target, or when a target looks permanently outdated."
+description: "Running the workflows targets pipeline safely — single-file target outputs, invalidating a rendered .qmd, the tidyselect/Rscript loop traps, tar_invalidate on never-run targets, in_release: false, the no-Working-DuckLake fact, staging bulk inputs under cc_stage_dir() (never unzip into Drive), get_duckdb_con(), and the mermaid-png Chrome hang. Load before running or debugging tar_make(), adding a target, or when a target looks permanently outdated."
 ---
 
 # Running the pipeline
@@ -129,26 +129,16 @@ Two things do **not** follow automatically, so handle them in the notebook:
   relying on `in_release: false`, which only governs the release.
 
 
-## The CTD team's PostgreSQL database (working store, not the release)
+## The CTD team's PostgreSQL database (retired 2026-12-19)
 
-Since 2026-08-19 a multi-user **PostgreSQL 18 + PostGIS + pg_duckdb** database `calcofi` runs on
-the CalCOFI server for the CTD team's QA/QC (plan: `.claude/plans/2026-08-17 CTD team
-PostgreSQL — …`). It is a *working* store beside the frozen releases, never a consumer of-record:
-
-- Schema `ctd` holds the **entire db-CSV cast archive verbatim** — `ctd.file` / `ctd.scan`
-  (10.8 M scans, all 82 source columns, `-99` sentinels included) are **immutable by trigger**;
-  untypable source cells live verbatim in `ctd.scan_issue`; problems/fixes are rows in the
-  `ctd.flag` ledger (IODE codes, RLS: writers propose, curators accept), presented through the
-  generated `ctd.v_scan_qc` / `ctd.v_scan_clean`. DDL: `CalCOFI/server` `postgis/init/*.sql`;
-  loader: `libs/pg_ctd.R` + `load_pg_ctd.qmd` (idempotent on `(archive, path)` — sha256 is NOT
-  unique, JRW and calcofi.org ship byte-identical files).
-- **This ingest repo must never depend on a live PG during a pipeline run.** The bridge is the
-  nightly snapshot `gs://calcofi-db/qc/ctd/flag_accepted.parquet` (server cron
-  `pg_flag_snapshot.sh`); when the team starts accepting flags, `ingest_calcofi_ctd-cast.qmd`
-  applies that file as `measurement_qual` — read it, do not `cc_pg_connect()` from a notebook
-  that `targets` runs.
-- Access for humans: https://calcofi.io/docs/server-access.html (SSH tunnel; `calcofi4r::
-  cc_pg_connect()` / `cc_pg_tunnel()` / `cc_pg_attach()`).
+From 2026-08-19 a multi-user PostgreSQL + pg_duckdb database held the CTD cast archive verbatim
+and a flag ledger for the CTD team's QA/QC; a nightly `gs://calcofi-db/qc/ctd/flag_accepted.parquet`
+snapshot bridged accepted flags into `ingest_calcofi_ctd-cast.qmd` so no pipeline run touched a
+live database. The ledger gathered 575 proposed flags and **never accepted one**, and at the
+2026-12-17 call the team said the database was not needed; it was retired on 2026-12-19 with its
+loader (`load_pg_ctd.qmd`, `libs/pg_ctd.R`), the ingest's flag-snapshot chunk and the release's
+pending-flags report. A flag the provider has not yet put in its files now reaches the ingest only
+as a reviewed row of `metadata/calcofi/ctd-cast/flag_overrides.csv` (`measurement-bounds` skill).
 
 
 ## Notebook inputs, DuckDB and rendering

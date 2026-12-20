@@ -29,10 +29,9 @@ copy only for the promoted and consolidated versions (`metadata/release_policy.y
   `read_parquet_sql()` (0.4.0) — both tested against the same fixture catalogs
   (`calcofi4r/tests/testthat/fixtures/catalog_{canonical,legacy}.json`, copied into
   `calcofi4py/tests/fixtures/`; keep them byte-identical). In this repo `libs/publish_netcdf.R`
-  `cc_release_table()`/`cc_release_partitions()`/`cc_release_parquet(table, version)`,
-  `scripts/render_release_views.R` (the PostgreSQL `release.*` views, replacing a `sed` on the
-  version string), and `libs/erddap_deploy.R` (manifest-driven copy into the server's layout)
-  all go through the catalog. A partitioned table is an explicit https file list with
+  `cc_release_table()`/`cc_release_partitions()`/`cc_release_parquet(table, version)` and
+  `libs/erddap_deploy.R` (manifest-driven copy into the server's layout) both go through the
+  catalog. A partitioned table is an explicit https file list with
   `hive_partitioning = true` — no anonymous-S3 glob needed.
 - **Default layout is `canonical` since 2026-09-05** (`CALCOFI_RELEASE_LAYOUT`); v2026.09.04 shipped
   `compat` because the default was, so its 372 objects sit only under `releases/v2026.09.04/parquet/`
@@ -59,7 +58,6 @@ copy only for the promoted and consolidated versions (`metadata/release_policy.y
   `retired.json`, removes `parquet/`), sweeps `tables/` objects no kept catalog references,
   rebuilds `versions.json` (`build_versions_json()`, which stamps `consolidated`/`retired` and is
   what `release_database.qmd` calls too, so a re-run cannot drop them) and the index pages. It
-  refuses a version pinned as a literal in `docs/`, `db-query/_config.yml` or
-  `server/postgis/init/50_release_views.sql`.
+  refuses a version pinned as a literal in `docs/` or `db-query/_config.yml`.
 
 > Moved out of the root `CLAUDE.md` on 2026-09-03 so it loads on demand; the hard rules stay resident there. Edit this file, not both.

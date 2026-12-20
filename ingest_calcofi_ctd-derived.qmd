@@ -812,8 +812,9 @@ stopifnot(
 
 Values inside the generous bounds that no ocean water can have are **not deleted**:
 a bound catches the impossible, and these are unflagged in the source, so they are
-the CTD team's to flag in the ledger (`flag_accepted.parquet`), after which the next
-render drops them. Spice below −3 kg m⁻³ means a practical salinity near 20, which is
+the CTD team's to flag, in its own files or as a reviewed row of
+`metadata/calcofi/ctd-cast/flag_overrides.csv`, after which the next ctd-cast and
+ctd-derived renders drop them. Spice below −3 kg m⁻³ means a practical salinity near 20, which is
 a salinity fault the flags missed (the same class as the corrected sensor reading
 19 PSU the measurement-bounds skill records); a geostrophic velocity above
 0.5 m s⁻¹ between two casts that both reach 500 dbar is almost always one bad

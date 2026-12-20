@@ -122,21 +122,6 @@ echo "==> 3/6 reopening the h3t database + flushing tiles"
 sshq "cd $GH/server && sudo docker compose restart h3t_api_py" | tail -1
 sshq "sudo docker exec varnish varnishadm ban 'obj.http.X-Url ~ \"^/h3t/\"'" | tail -1
 
-# 3b. PostgreSQL release.* views -------------------------------------------
-# The CTD team's calcofi database exposes the release through pg_duckdb views
-# (server/postgis/init/50_release_views.sql). The repo file stays pinned to the
-# release it was last authored against; scripts/render_release_views.R rewrites
-# every read_parquet() URL THROUGH THE CATALOG of $RELEASE (content-addressed
-# since v2026.09) and fails loudly if a table cannot be resolved. The previous
-# `sed` on the version string would have matched nothing once the path shape
-# changed and left the live views silently frozen.
-echo "==> 3b/6 re-pointing PostgreSQL release.* views at $RELEASE"
-VIEWS_SQL=$(Rscript scripts/render_release_views.R "$RELEASE" ../server/postgis/init/50_release_views.sql) || {
-  echo "    render_release_views.R failed" >&2; exit 1; }
-printf '%s\n' "$VIEWS_SQL" | ssh "$HOST" "sudo docker exec -i postgis psql -U admin -d calcofi -v ON_ERROR_STOP=1 -q -f - >/dev/null" 2>/dev/null || {
-  echo "    applying release views failed" >&2; exit 1; }
-sshq "sudo docker exec postgis psql -U admin -d calcofi -tAc 'SELECT count(*) FROM release.cruise' | sed 's/^/    release.cruise rows: /'" | tail -1
-
 # 4. shiny apps ------------------------------------------------------------
 echo "==> 4/6 restarting apps"
 sshq "touch $GH/db-viz-hex/app/restart.txt $GH/apps/db-viz-cruise/restart.txt $GH/apps/ctd-viz/restart.txt $GH/apps/ctd-qaqc/restart.txt && echo ok" | tail -1
