@@ -39,7 +39,9 @@ the embargo's length.
   (start, middle and end in position and time, its length) and one sight line per placed sighting.
   Line-transect density needs the effort beside the sightings, and this table is the effort.
 - **Farallon Institute's cetacean records are cut on the cruises this survey covers**, so a whale
-  or dolphin group logged by both observer teams is not counted twice: FARALLON_CUT. Its seals,
+  or dolphin group logged by both observer teams is not counted twice: 1,508 of Farallon's cetacean
+  observations on 34 cruises are dropped (`obs` goes from 69,572 to 68,233 rows for
+  `farallon_bird-mammal`, `obs_attribute` from 87,708 to 86,200). Its seals,
   sea lions and sea otters (which the SIO survey does not target), its seabirds, fish and turtles,
   its transects, and its cetaceans on the cruises before the lab's survey began or that it did not
   sail are unchanged (the rule is in the docs, "Two surveys of the same animals").
