@@ -3,7 +3,7 @@
 # Reproducible acquisition of the Scripps Whale Acoustics Lab's final QA/QC'd
 # CalCOFI cetacean visual-survey product read by ingest_sio_cetacean-sightings.qmd.
 #
-# Source: the lab's PRIVATE GitHub repository
+# Source: the lab's GitHub repository (private until 2026-12-05, public since)
 # MarineBioAcousticsRC/CalCOFI_visual_survey_data_2004_2025 (Michaela Alksne,
 # 2026-11-13; Ben has read access), at a pinned commit so a re-render reads the
 # same bytes. Six files: the on-effort sightings and effort segments (CSV), the

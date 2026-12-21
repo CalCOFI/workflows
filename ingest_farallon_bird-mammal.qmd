@@ -6,8 +6,8 @@ calcofi:
   dependency:
     - ingest_swfsc_ichthyo
     - ingest_calcofi_ctd_cast
-    # the SIO survey's effort segments decide which cruises' marine mammals are
-    # cut (see "Marine mammals on cruises with a dedicated cetacean survey")
+    # the SIO survey's effort segments decide which cruises' cetaceans are
+    # cut (see "Cetaceans on cruises with a dedicated cetacean survey")
     - ingest_sio_cetacean_sightings
   output: data/parquet/farallon_bird-mammal/manifest.json
   provider: farallon
@@ -71,11 +71,12 @@ served, not patched from DataZoo.
   `bird_mammal_species` (**ERDDAP** `_sp`, with the ITIS TSN and include /
   unidentified flags joined back from the committed DataZoo list — see Build
   Lookups) and `bird_mammal_behavior` (**local**) lookups.
-- **Marine mammals**: on the cruises the Scripps Whale Acoustics Lab's dedicated
-  cetacean survey (`sio_cetacean-sightings`) covers, Farallon's marine-mammal
-  observations are cut so a cetacean group is not counted twice, but only once
-  that survey is in the release; birds, fish and turtles are never cut (see
-  Marine mammals on cruises with a dedicated cetacean survey).
+- **Cetaceans**: on the cruises the Scripps Whale Acoustics Lab's dedicated
+  cetacean survey (`sio_cetacean-sightings`) covers, Farallon's cetacean
+  observations are cut so a whale or dolphin group is not counted twice, but only
+  once that survey is in the release; seals, sea lions, sea otters, birds, fish
+  and turtles are never cut (see Cetaceans on cruises with a dedicated cetacean
+  survey).
 - **Taxonomy**: the species vocabulary is *declared* here with
   `calcofi4db::append_dataset_taxon()` and *resolved* by the package against
   WoRMS/ITIS (taxon plan D1–D3, calcofi4db ≥ 3.29.0); see Emit Core Tables.
@@ -523,27 +524,30 @@ The unresolved label is correct as NULL, not a gap to be filled:
 `CAC2021_7` (2021-07-33P4) and `CAC2022_8` (2022-08-39C2) were NULL until the
 track took in the CTD casts; both cruises sailed without an ichthyo tow.
 
-## Marine mammals on cruises with a dedicated cetacean survey
+## Cetaceans on cruises with a dedicated cetacean survey
 
 From 2004-07 the Scripps Whale Acoustics Lab runs its own line-transect cetacean
 survey (`sio_cetacean-sightings`) on the same CalCOFI cruises Farallon's
 observers ride, with an independent observer team. A whale or dolphin group can
 then be logged by both teams, and summing the two datasets counts it twice. Ben
 decided on 2026-11-06 (after the 2026-11-05 meeting with the lab) to cut
-**Farallon's marine-mammal observations on the cruises the SIO survey covers**
-(the distinct `cruise_key` of its effort segments), whole cruises and only
-those: Farallon's birds, fish and turtles are untouched, and its mammals on a
-cruise the survey did not sail (every cruise before the survey begins, and the
-few it missed after) stay. The transects (`sample`) stay too, so effort is
-unchanged.
+Farallon's records on the cruises the SIO survey covers (the distinct
+`cruise_key` of its effort segments), whole cruises and only those, and on
+2026-12-21 narrowed the cut to **Farallon's cetacean observations** (whales,
+dolphins, porpoises; `CETACEAN_CODES` below), the animals the SIO survey
+records. Farallon's seals, sea lions and sea otters (the SIO survey logs no
+pinnipeds, and its one sea otter is not a survey target), its "Unidentified
+Mammal", birds, fish and turtles are untouched, and its cetaceans on a cruise
+the survey did not sail (every cruise before the survey begins, and the few it
+missed after) stay. The transects (`sample`) stay too, so effort is unchanged.
 
 The cut is gated on the replacement being public: it applies when
 `sio_cetacean-sightings` is `in_release: true` in its notebook's `calcofi:`
 block, and otherwise the observations are unchanged, so the release never loses
-Farallon's mammals while the SIO dataset is held. `CALCOFI_FARALLON_CUT_COVERED=1`
+Farallon's cetaceans while the SIO dataset is held. `CALCOFI_FARALLON_CUT_COVERED=1`
 applies the cut regardless, for a review render or a private preview candidate.
-The table below lists every Farallon cruise with marine-mammal observations
-since the SIO survey began, covered or not, and which were cut.
+The table below lists every Farallon cruise with cetacean observations since the
+SIO survey began, covered or not, and which were cut.
 
 ```{r}
 #| label: mammal-sio-cut
@@ -568,29 +572,57 @@ d_sio <- dbGetQuery(con, glue("
 covered      <- sort(d_sio$cruise_key)
 first_survey <- min(d_sio$dt_min)
 
-# marine mammal = a species whose ERDDAP type is 'mammal'
+# the cut is cetaceans only (Ben, 2026-12-21): every code of ERDDAP type
+# 'mammal' is named either a cetacean (Cetacea: whales, dolphins, porpoises, from
+# species to "Unidentified Cetacean") or not, so a new mammal code stops the
+# render here instead of being silently kept or cut
+CETACEAN_CODES <- c(
+  "BBWH", "BLWH", "BODO", "BRWH", "CBWH", "CODO", "DAPO", "FIWH", "FKWH", "GRWH",
+  "HAPO", "HUWH", "KIWH", "LBCD", "MIWH", "NRWD", "PIWH", "PSWH", "PWSD", "RIDO",
+  "RWDO", "SBCD", "SEWH", "SFPW", "SPDO", "SPWH", "STDO", "UNBA", "UNBE", "UNCE",
+  "UNDO", "UNLW", "UNWH")
+# pinnipeds, sea otter, and the unidentified mammal (which may be a pinniped)
+NONCETACEAN_MAMMAL_CODES <- c(
+  "CASL", "GFSE", "HASE", "NESE", "NFSE", "SEOT", "STSL", "UMAM", "UNFS", "UNPI",
+  "UNSE", "UNSL")
+mam_codes <- dbGetQuery(con, "
+  SELECT DISTINCT species_code FROM bird_mammal_species WHERE is_mammal
+  UNION
+  SELECT DISTINCT o.species_code FROM bird_mammal_observation o
+  JOIN bird_mammal_species s USING (species_code) WHERE s.is_mammal")$species_code
+stopifnot(
+  "every mammal code is classed as cetacean or not (CETACEAN_CODES / NONCETACEAN_MAMMAL_CODES)" =
+    all(mam_codes %in% c(CETACEAN_CODES, NONCETACEAN_MAMMAL_CODES)),
+  "no code is classed both ways" =
+    !any(CETACEAN_CODES %in% NONCETACEAN_MAMMAL_CODES),
+  "every listed cetacean code is a mammal code of this source" =
+    all(CETACEAN_CODES %in% mam_codes))
+dbWriteTable(con, "tmp_cetacean_code", tibble(species_code = CETACEAN_CODES),
+             temporary = TRUE, overwrite = TRUE)
+
+# the cetacean observations
 q_mam <- "
   SELECT o.gis_key, o.species_code, tr.cruise_key, tr.cruise_label,
          tr.datetime_start_utc AS datetime
   FROM bird_mammal_observation o
   JOIN bird_mammal_transect tr USING (gis_key)
-  JOIN bird_mammal_species  s  USING (species_code)
-  WHERE s.is_mammal"
+  WHERE o.species_code IN (SELECT species_code FROM tmp_cetacean_code)"
 n_obs_0    <- dbGetQuery(con, "SELECT COUNT(*) FROM bird_mammal_observation")[[1]]
-n_nonmam_0 <- dbGetQuery(con, "
-  SELECT COUNT(*) FROM bird_mammal_observation o
-  LEFT JOIN bird_mammal_species s USING (species_code)
-  WHERE NOT coalesce(s.is_mammal, FALSE)")[[1]]
+q_noncet   <- "
+  SELECT COUNT(*) FROM bird_mammal_observation
+  WHERE species_code IS NULL
+     OR species_code NOT IN (SELECT species_code FROM tmp_cetacean_code)"
+n_nonmam_0 <- dbGetQuery(con, q_noncet)[[1]]
 d_mam_0 <- dbGetQuery(con, q_mam) |>
   mutate(
     covered  = !is.na(cruise_key) & cruise_key %in% covered,
     post     = !is.na(datetime) & datetime >= first_survey,
-    # the cut is by whole cruise (Ben, 2026-11-06): a covered cruise's mammal
+    # the cut is by whole cruise (Ben, 2026-11-06): a covered cruise's cetacean
     # rows go, the day or two before its first SIO segment included
     to_cut   = cut_covered & covered)
 n_uncov_0 <- sum(!d_mam_0$covered)
 
-# the cut: the mammal rows on the cut transects; transects and every other
+# the cut: the cetacean rows on the cut transects; transects and every other
 # species stay
 gis_cut <- unique(d_mam_0$gis_key[d_mam_0$to_cut])
 if (cut_covered && length(gis_cut) > 0) {
@@ -599,16 +631,13 @@ if (cut_covered && length(gis_cut) > 0) {
   dbExecute(con, "
     DELETE FROM bird_mammal_observation
     WHERE gis_key IN (SELECT gis_key FROM tmp_gis_cut)
-      AND species_code IN (SELECT species_code FROM bird_mammal_species WHERE is_mammal)")
+      AND species_code IN (SELECT species_code FROM tmp_cetacean_code)")
   dbExecute(con, "DROP TABLE tmp_gis_cut")
 }
 
 # what is left ----
 n_obs_1    <- dbGetQuery(con, "SELECT COUNT(*) FROM bird_mammal_observation")[[1]]
-n_nonmam_1 <- dbGetQuery(con, "
-  SELECT COUNT(*) FROM bird_mammal_observation o
-  LEFT JOIN bird_mammal_species s USING (species_code)
-  WHERE NOT coalesce(s.is_mammal, FALSE)")[[1]]
+n_nonmam_1 <- dbGetQuery(con, q_noncet)[[1]]
 d_mam_1 <- dbGetQuery(con, q_mam) |>
   mutate(
     covered = !is.na(cruise_key) & cruise_key %in% covered,
@@ -616,20 +645,22 @@ d_mam_1 <- dbGetQuery(con, q_mam) |>
 n_cut <- sum(d_mam_0$to_cut)
 
 stopifnot(
-  "when cutting, no mammal observation remains on a covered cruise" =
+  "when cutting, no cetacean observation remains on a covered cruise" =
     !cut_covered || !any(d_mam_1$covered),
   "when not cutting, the observation row count is unchanged" =
     cut_covered || n_obs_1 == n_obs_0,
-  "the rows removed are exactly the mammal rows marked to cut" =
+  "the rows removed are exactly the cetacean rows marked to cut" =
     n_obs_0 - n_obs_1 == n_cut,
-  "the cut never removes a non-mammal row" =
+  "the cut never removes a non-cetacean row (pinnipeds, sea otter, birds, ...)" =
     n_nonmam_1 == n_nonmam_0,
-  "no mammal observation on an uncovered cruise is removed" =
+  "no cetacean observation on an uncovered cruise is removed" =
     sum(!d_mam_1$covered) == n_uncov_0,
   "every covered cruise key is a YYYY-MM-NODC key" =
     all(grepl("^\\d{4}-(0[1-9]|1[0-2])-[A-Za-z0-9]{4}$", covered)))
 
-# every Farallon cruise with mammals that is covered or sailed since the SIO survey began ----
+dbExecute(con, "DROP TABLE tmp_cetacean_code")
+
+# every Farallon cruise with cetaceans that is covered or sailed since the SIO survey began ----
 d_span <- dbGetQuery(con, "
   SELECT cruise_label, MIN(date) AS date_start, MAX(date) AS date_end
   FROM bird_mammal_transect GROUP BY cruise_label")
@@ -637,7 +668,7 @@ d_mam_cruise <- d_mam_0 |>
   filter(covered | post) |>
   group_by(cruise_key, cruise_label) |>
   summarize(
-    n_mammal_obs = n(), covered = any(covered), cut = any(to_cut),
+    n_cetacean_obs = n(), covered = any(covered), cut = any(to_cut),
     .groups = "drop") |>
   left_join(d_span, by = "cruise_label") |>
   relocate(date_start, date_end, .after = cruise_label) |>
@@ -646,9 +677,9 @@ d_mam_cruise <- d_mam_0 |>
 d_mam_cruise |>
   datatable(
     caption  = glue(
-      "Farallon cruises with marine-mammal observations since the SIO cetacean ",
+      "Farallon cruises with cetacean observations since the SIO cetacean ",
       "survey began ({format(first_survey, '%Y-%m-%d')}): covered = the SIO survey ",
-      "has effort on the cruise; cut = every Farallon mammal on it is dropped"),
+      "has effort on the cruise; cut = every Farallon cetacean on it is dropped"),
     rownames = FALSE, filter = "top")
 
 n_cruise_cut <- sum(d_mam_cruise$cut)
@@ -657,8 +688,8 @@ cat(glue(
   "SIO survey begins {format(first_survey, '%Y-%m-%d')}, effort on ",
   "{length(covered)} cruises; ",
   "{if (cut_covered) 'CUT' else 'NOT cut (sio_cetacean-sightings is held)'}: ",
-  "{format(n_cut, big.mark = ',')} mammal obs dropped on {n_cruise_cut} cruises; ",
-  "{format(nrow(d_mam_1), big.mark = ',')} mammal obs remain ",
+  "{format(n_cut, big.mark = ',')} cetacean obs dropped on {n_cruise_cut} cruises; ",
+  "{format(nrow(d_mam_1), big.mark = ',')} cetacean obs remain ",
   "({format(sum(!d_mam_1$post & !d_mam_1$covered), big.mark = ',')} on cruises before the survey, ",
   "{format(n_uncov, big.mark = ',')} on {sum(!d_mam_cruise$covered)} uncovered cruises since",
   "{if (cut_covered) '' else glue(', ', format(sum(d_mam_1$covered), big.mark = ','), ' on covered cruises')})"), "\n")
