@@ -13,6 +13,12 @@ empty). Conventions: `CLAUDE.md` § "Release rules" and the `release-run` skill.
 
 # Unreleased
 
+## The ZooScan download includes whether each tow was made by day or night
+
+The provider's day or night call for each of the 1,483 ZooScan tows has been in the database since
+v2026.12.19, but the download zips left it out because the dataset did not list the table that holds
+it. The zips now carry it as `sample_measurement`. No value changes. Betty Huang found the gap.
+
 # v2026.12.22
 
 ## The cetacean sightings join, as the Scripps Whale Acoustics Lab's final 2004-2025 survey, with its consent
