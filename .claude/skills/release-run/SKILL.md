@@ -37,6 +37,24 @@ trap. The committed `manifest.json` came from a render in another checkout, so
 (64,421 transects where the manifest says 64,147). Check (1) catches that one; check (2) the first.
 The fix for stale bytes is to move the stage files aside and render again.
 
+## One build is the rehearsal and the release
+
+Since 2026-12-22 (workflows#341, calcofi4db >= 4.49.0) a release is built **once**. The real run writes
+to `ducklake/releases/<version>/` and to content-addressed objects, which nothing reads until
+`latest.txt` names the version; `test_release.qmd` tests it there and then promotes it. The three files
+every release shares (the `stac/` catalog, `versions.json`, `RELEASES.md`) are published by
+`publish_release_shared()` right after the promotion, never by `release_database.qmd` in a real run. If
+the tests fail nothing public has changed: fix the cause and run again under the same date (the upload
+prunes what the new build no longer has).
+
+**A staging run is for changes to the release code itself** (`release_database.qmd`,
+`test_release.qmd`, calcofi4db's release functions), not a step of every release. v2026.12.22 took
+two builds and one restart, over 13 hours.
+
+**The full-resolution tables are views, one parquet file per cruise.** `assemble_core()` never holds
+`obs_ctd_full` whole: as one table its 3 GB of parquet became ~100 GB of spill. Never
+`CREATE TABLE ... AS SELECT * FROM obs_ctd_full` in the release, and never `ALTER` or `UPDATE` it.
+
 ## Staging runs and promotion
 
 There is no test suite or linter in this repo; correctness is enforced by the
@@ -121,6 +139,10 @@ sixteen shipped and named tables retired months earlier.
   empty `<a id>` beside it). Link a release that way — never the raw `.md` on
   `storage.googleapis.com`. A version that appears only in a section's prose, and not in a
   heading, has no anchor.
+- **Every release renders the page itself**: `test_release.qmd`'s `promote` chunk runs
+  `scripts/render_md_on_storage.R` on `RELEASES.md` and `{v}/RELEASE_NOTES.md` after promotion,
+  and stops if the page has no heading for the version. Until 2026-12-22 only
+  `publish_release_notes.R` did, so the page stayed at v2026.12.19 after v2026.12.22 was public.
 - **The rendered page differs from the source in two ways, both generated**
   (`calcofi4db::release_notes_page()`, which `scripts/render_md_on_storage.R` calls for
   `RELEASES.md` and nothing else). An `# Unreleased` section with no entries is left off

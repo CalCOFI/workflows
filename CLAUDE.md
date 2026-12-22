@@ -131,6 +131,10 @@ Rscript scripts/build_workflows_index.R
   the next release" without naming that version and having queued it. A change that must wait (a
   provider's answer, a promise made to someone) does not sit merged: revert it out of `main` and
   re-apply it (revert the revert) when it can go out.
+- **A release is built once and tested where it sits.** Nothing reads
+  `releases/<version>/` until `latest.txt` names it; the shared files (`stac/`,
+  `versions.json`, `RELEASES.md`) are published only after promotion. Run staging
+  first only when the release code itself changed.
 - **A staging run is a staging run everywhere.** Set
   `CALCOFI_RELEASE_PREFIX=ducklake-staging/releases` **and**
   `CALCOFI_TABLES_PREFIX=ducklake-staging/tables`; before it,
