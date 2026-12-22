@@ -139,6 +139,10 @@ sixteen shipped and named tables retired months earlier.
   empty `<a id>` beside it). Link a release that way — never the raw `.md` on
   `storage.googleapis.com`. A version that appears only in a section's prose, and not in a
   heading, has no anchor.
+- **Every release renders the page itself**: `test_release.qmd`'s `promote` chunk runs
+  `scripts/render_md_on_storage.R` on `RELEASES.md` and `{v}/RELEASE_NOTES.md` after promotion,
+  and stops if the page has no heading for the version. Until 2026-12-22 only
+  `publish_release_notes.R` did, so the page stayed at v2026.12.19 after v2026.12.22 was public.
 - **The rendered page differs from the source in two ways, both generated**
   (`calcofi4db::release_notes_page()`, which `scripts/render_md_on_storage.R` calls for
   `RELEASES.md` and nothing else). An `# Unreleased` section with no entries is left off

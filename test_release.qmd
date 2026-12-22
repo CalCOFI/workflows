@@ -1268,11 +1268,28 @@ if (!staging) {
 tryCatch(
   publish_release_notes(
     release_version, here::here("RELEASES.md"), releases_dir,
-    bucket = gcs_bucket,
+    bucket = gcs_bucket, prefix = release_prefix,   # without it a staging run wrote the real folder
     pkg_versions = c(
       calcofi4db = as.character(packageVersion("calcofi4db")),
       calcofi4r  = as.character(packageVersion("calcofi4r")))),
   error = function(e) warning(glue("release notes not re-published: {conditionMessage(e)}")))
+
+# the page people read, RELEASES.html, is rendered from the RELEASES.md just published, and nothing
+# in a release rendered it: v2026.12.22 was public for three hours while the page ended at
+# v2026.12.19. Before the dispatches below, because calcofi.io reads its changelog anchors off it.
+# A staging run renders its own copy under its own prefix. Checked at the end of this chunk, so a
+# failure stops the run without holding back the index or the consumers.
+notes_uri  <- glue("gs://{gcs_bucket}/{release_prefix}/")
+notes_page <- glue("https://storage.googleapis.com/{gcs_bucket}/{release_prefix}/RELEASES.html")
+md_out <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  shQuote(c(here::here("scripts", "render_md_on_storage.R"),
+            glue("{notes_uri}{c('RELEASES.md', file.path(release_version, 'RELEASE_NOTES.md'))}"))),
+  stdout = TRUE, stderr = TRUE)
+cat(tail(md_out, 4), sep = "\n")
+notes_current <- any(grepl(
+  glue('id="{release_version}"'),
+  tryCatch(readLines(notes_page, warn = FALSE), error = function(e) ""), fixed = TRUE))
 
 # regenerate the browsable release index so the public listing cannot lag the
 # bucket. `versions.json` and `latest.txt` are written by the release itself and
@@ -1353,6 +1370,10 @@ if (staging) {
 # suite. The dispatches above stay here because they are instantaneous and target
 # GitHub-hosted consumers that redeploy themselves.
 
+
+if (!notes_current)
+  stop(glue("{release_version} is promoted, but {notes_page} has no section for it. ",
+            "Run: Rscript scripts/render_md_on_storage.R {notes_uri}RELEASES.md"))
 ```
 
 ## Cleanup
