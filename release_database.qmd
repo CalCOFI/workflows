@@ -1711,9 +1711,10 @@ d_cki <- check_cruise_key_integrity(
       # bottle: 49 -> 11 (download audit 2026-12): 34 David Phillip Dolphin (33DP,
       # 1973-05) + 4 Argo (31AR, 1962-01) casts were NULL only because a ship
       # that ship_renames.csv accepts was never added to `ship` (calcofi4db
-      # derive_cruise_key_on_casts() step 2b); the 11 left are Westwind (1983-04),
-      # whose source code 32WC is Wecoma's -- a question, not a guess
-      calcofi_bottle        = 11L,
+      # derive_cruise_key_on_casts() step 2b); 11 -> 0 once the 1983-04 casts keep
+      # the provider's code 32WC (RV Wecoma, per Scripps' 1983 Line 90 report)
+      # instead of the old re-code to WESTWIND 31WE
+      calcofi_bottle        = 0L,
       # crab: was 1639 over the 2,011 sorting-log tows; the core now holds the
       # 216 examined ones only (WS-C), 97 of whose log entries resolved no
       # cruise; 97 -> 1 once the ingest keys them by station occupation + span
@@ -1736,7 +1737,11 @@ d_cki <- check_cruise_key_integrity(
       # holds the row again (swfsc_ichthyo Q23, answered 2026-10-14).
       "cce-lter_euphausiids"          = 420L,
       "cce-lter_picoplankton-bacteria" = 7216L,
-      "cce-lter_zoodb"                = 111L,
+      # zoodb: 163 = the 155 pooled composites (ZooDB's Ship is N/A, so no cruise is
+      # derived; the year-month guess that filled 53 of them was removed in the
+      # download audit 2026-12) + 8 unpooled R/V Ekvator "7402" tows (Feb 1974, a
+      # cruise missing from the cruise list). Up because guesses were removed, not data.
+      "cce-lter_zoodb"                = 163L,
       # zooscan: 421 at the 2026-09-04 baseline, 46 at v2026.12.09 (the 202511SR, 202601RL,
       # 202604SH tows); 0 once the ingest keys them by their own designation (2026-12-19,
       # require_in_cruise = FALSE; measured on a private-stage render)

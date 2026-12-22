@@ -66,12 +66,24 @@ when you use the sightings.
   BioSample accession of each sequencing library. The provider's notes on each filter are in
   `obs_attribute`, and the two lab warnings (one possible contamination) are the `measurement_qual` of
   that filter's detections.
-- **CTD times on 45 cruises are local, not UTC, in the original files** (1993-2000 and 2004-2007), 8 hours
-  early. The values are unchanged; the column's description now says so, and the data team is asked.
+- **11 bottle casts of April 1983 (cruise 8304) are credited to RV Wecoma** and gain their cruise. The
+  file's ship code is Wecoma's and its ship name, Westwind, is not; Scripps' 1983 data report lists Wecoma.
+- **53 pooled ZooDB samples lose a cruise that was guessed from the month.** ZooDB gives no ship for a
+  sample pooled from several tows, so none of the 155 has a cruise now. ZooDB's own cruise label stays.
 
-The last three come from Betty Huang's audit of the downloads.
+The last four come from Betty Huang's audit of the downloads.
 
-**Consumers:** a new table `edna_library`; `measurement_qual` is no longer always NULL for
+## CTD times on 45 cruises are now UTC, like every other dataset
+
+On 45 cruises (August 1993 to July 2000, and November 2004 to January 2007) the original CTD files give the
+ship's local time under a UTC heading. We now add 8 hours (7 on June 1998). Before, those casts sat 8 hours
+before the bottle casts and net tows made at the same stations, and many carried the previous day's date;
+now 5,172 of them match their bottle cast to the hour. Betty Huang found the error; the data team is asked to confirm it.
+Two smaller disagreements are left as the files give them and asked about: five other cruises are about 1 or
+25 hours early, and the first days of two of the 45 are a further day early (questions Q58 and Q60).
+
+**Consumers:** `datetime` moves 8 hours later (7 on 1998-06) for 5,643 `calcofi_ctd-cast` casts in `sample`,
+`obs_env` and `obs_ctd_full`; a new table `edna_library`; `measurement_qual` is no longer always NULL for
 `calcofi_2022-edna`.
 
 # v2026.12.19

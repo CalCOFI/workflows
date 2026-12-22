@@ -534,6 +534,7 @@ fp <- input_fingerprint(
     file.path(dir_meta, "tbls_redefine.csv"),
     file.path(dir_meta, "cruise_key_corrections.csv"),
     file.path(dir_meta, "flag_overrides.csv"),
+    file.path(dir_meta, "ctd_time_offset_evidence.csv"),
     file.path(dir_meta, "metadata_derived.csv")),
   # the engine version is an input too: a change to calcofi4db's projection or
   # parsing would otherwise leave the fingerprint identical and keep outputs that
@@ -1745,18 +1746,9 @@ write_rds(d_bind, glue("{dir_tmp}/d_bind_pre_datetime.rds"), compress = "gz")
 
 ## Format Date-Time Column
 
-**Known provider error, not corrected here (download audit 2026-12, Q58).** On
-45 cruises -- 1993-08 .. 2000-07 and 2004-11 .. 2007-01, 5,643 casts -- the
-files' `Date_Time_UTC` is the ship computer's local clock (PST), 8 h before
-true UTC (7 h on 1998-06). Those casts logged no GPS (NMEA) time, and the 2016
-reprocessing used the computer clock as UTC (raw headers: 19-9804JD has only
-`System UpLoad Time`; 20-1110NH has `NMEA UTC (Time)` 8 h after it). Bottle
-casts, ichthyo tows and METS at the same stations agree with each other and sit
-8 h after these CTD times. The value is read as given, as for every cruise;
-the facts are in `metadata/calcofi/ctd-cast/questions.csv` Q58 and
-`ctd_time_offset_evidence.csv`, and the user-facing note is in
-`column_notes.csv` (published in the dataset catalog), until the provider
-re-issues the files.
+The value is parsed as the file gives it. On 45 cruises that value is the ship computer's local
+clock, not UTC; those are converted once the casts are keyed, in
+[Convert Local Clock Times to UTC](#clock-utc).
 
 ```{r}
 #| label: format_datetime
@@ -3295,6 +3287,31 @@ if (n_orphan > 0) {
   cat(glue("{format(n_orphan, big.mark = ',')} orphaned ctd_measurement ",
            "rows removed (NULL ctd_cast_uuid)"), "\n")
 }
+```
+
+## Convert Local Clock Times to UTC {#clock-utc}
+
+On 45 cruises (1993-08 to 2000-07 and 2004-11 to 2007-01) the files' `Date_Time_UTC` is the ship
+computer's local clock: 8 h before UTC, 7 h on 1998-06 (Betty Huang's download audit, 2026-12;
+questions.csv Q58). Those casts logged no GPS time, and the 2016 reprocessing took the computer clock
+as UTC (raw headers: 19-9804JD has only `System UpLoad Time`; 20-1110NH has `NMEA UTC (Time)` 8 h after
+it). Every other dataset is in UTC, so the hours are added here (Ben Best, 2026-12-22). Matched on
+station and order of occupation, 5,172 casts then agree with their bottle cast to the hour, on all 45
+cruises. The registry is `ctd_time_offset_evidence.csv` (`hours_added`), with each cruise's first cast
+as the file reads it, so a file re-issued in true UTC stops the render instead of being shifted twice.
+It runs after `ctd_cast_uuid` is assigned and linked, so the uuids are unchanged. Date errors that are
+not a clock offset are left as given and asked about (Q60).
+
+```{r}
+#| label: clock_to_utc
+source(here("libs/ctd_time.R"))
+d_clock <- read_csv(file.path(dir_meta, "ctd_time_offset_evidence.csv"), show_col_types = FALSE,
+                    col_types = cols(first_cast_as_read = col_datetime()))
+d_clock_done <- convert_ctd_clock_to_utc(con, d_clock)
+say(glue("local clock converted to UTC: {nrow(d_clock_done)} cruises, ",
+         "{format(sum(d_clock_done$n_rows), big.mark = ',')} ctd_cast rows"))
+datatable(d_clock_done, rownames = FALSE, options = list(pageLength = 10),
+          caption = "Cruises whose file times were local ship time, converted to UTC")
 ```
 
 ## Apply Flag Overrides
