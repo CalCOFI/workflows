@@ -288,6 +288,18 @@ Rscript scripts/build_workflows_index.R
 - A citation reaches a user only if a consumer shows it; the Explorer is the
   worked example and every attribution column it reads is optional at the UI.
 
+## Reading source files — `ingest-new` skill
+
+- **No value may silently become NA on read.** readr guesses a column's type
+  from its first 1,000 rows; a column blank there is guessed logical and every
+  later value is dropped with only a warning (the Bottle file lost 607 values
+  this way, download audit 2026-12). Every read of a provider or reference
+  file either sets `col_types` or passes `guess_max = Inf`, and stops when
+  `problems()` is not empty. `calcofi4db::read_csv_files()` does both; a
+  notebook that reads its own files owes the same.
+- Identifiers (ship codes, station ids, cruise ids) are read as text, so a
+  numeric guess can't drop a leading zero.
+
 ## Other contracts (each has its skill)
 
 - **Brand** (`brand-contract`): every product wears `calcofi.io/brand/v2/`,

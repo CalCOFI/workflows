@@ -52,6 +52,44 @@ the embargo's length.
 `sample_track`; fewer `farallon_bird-mammal` cetacean rows after 2004. Cite the lab's Zenodo record
 when you use the sightings.
 
+## CTD corrections from the data team, and follow-ups to the download audit
+
+- **Two CTD casts of the fall 2025 cruise return.** Casts 002 and 037 of 2511SR (both directions) were
+  labelled with the wrong stations and were left out as too far from them. The data team corrected the
+  labels on 2026-12-20: they are stations 90.0 27.7 and 80.0 60.0.
+- **An impossible nitrate estimate is flagged.** On 2611SR cast 051 the station-corrected estimate ran
+  from 53 to 397 µmol/L near the bottom (99-112 m down, 106-112 m up), where the bottles read 6 to 7.
+  Nine of those one-metre values, 53 to 189, now carry quality code 8 (questionable). The other 12 were
+  already left out as beyond the possible range.
+- **38 bottle casts gain their cruise**: 34 of the David Phillip Dolphin (May 1973) and 4 of the Argo
+  (January 1962), whose ships were missing from the ship list.
+- **2022 eDNA carries its lab notes and accession numbers.** A new table, `edna_library`, gives the NCBI
+  BioSample accession of each sequencing library. The provider's notes on each filter are in
+  `obs_attribute`, and the two lab warnings (one possible contamination) are the `measurement_qual` of
+  that filter's detections.
+- **DIC values keep the same bottle from release to release.** Where two casts or two bottles fit a DIC
+  sample equally well, the link was picked at random; it now goes to the lowest id. 34 of the DIC values
+  move to another bottle this once, and 10 samples that had none are linked to one. No value changes.
+- **11 bottle casts of April 1983 (cruise 8304) are credited to RV Wecoma** and gain their cruise. The
+  file's ship code is Wecoma's and its ship name, Westwind, is not; Scripps' 1983 data report lists Wecoma.
+- **53 pooled ZooDB samples lose a cruise that was guessed from the month.** ZooDB gives no ship for a
+  sample pooled from several tows, so none of the 155 has a cruise now. ZooDB's own cruise label stays.
+
+The bottle, eDNA and ZooDB items come from Betty Huang's audit of the downloads.
+
+## CTD times on 45 cruises are now UTC, like every other dataset
+
+On 45 cruises (August 1993 to July 2000, and November 2004 to January 2007) the original CTD files give the
+ship's local time under a UTC heading. We now add 8 hours (7 on June 1998). Before, those casts sat 8 hours
+before the bottle casts and net tows made at the same stations, and many carried the previous day's date;
+now 5,172 of them match their bottle cast to the hour. Betty Huang found the error; the data team is asked to confirm it.
+Two smaller disagreements are left as the files give them and asked about: five other cruises are about 1 or
+25 hours early, and the first days of two of the 45 are a further day early (questions Q58 and Q60).
+
+**Consumers:** `datetime` moves 8 hours later (7 on 1998-06) for 5,643 `calcofi_ctd-cast` casts in `sample`,
+`obs_env` and `obs_ctd_full`; a new table `edna_library`; `measurement_qual` is no longer always NULL for
+`calcofi_2022-edna`.
+
 # v2026.12.19
 
 ## Six fall CTD cruises, IFCB phytoplankton, and the corrections from an audit of every download

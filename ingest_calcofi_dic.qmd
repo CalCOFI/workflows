@@ -194,8 +194,14 @@ dic_csv <- glue(
 )
 stopifnot("DIC CSV not found" = file_exists(dic_csv))
 
-# read, skipping the units row (row 2)
-d_raw <- read_csv(dic_csv, skip = 2, col_names = FALSE)
+# read, skipping the units row (row 2). guess_max = Inf: guess each column's
+# type from ALL rows, not readr's first 1,000 -- a column blank in those rows
+# would be guessed logical and every later value silently become NA (the bug
+# that lost 607 Bottle values, download audit 2026-12). Any value that still
+# can't be read stops the ingest instead of becoming NA.
+d_raw <- read_csv(dic_csv, skip = 2, col_names = FALSE, guess_max = Inf)
+stopifnot("DIC CSV: some values could not be read and would become NA -- see problems(d_raw)" =
+            nrow(problems(d_raw)) == 0)
 
 # get header from row 1
 hdr <- read_csv(dic_csv, n_max = 0) |> names()
@@ -1011,8 +1017,8 @@ the values per type, the samples with no source depth. A re-delivered file that 
 stops the notebook. **Measured and reported** are what depends on another dataset: how many
 samples match a bottle cast, and how many of those share a bottle, move whenever
 `calcofi_bottle` or the `swfsc_ichthyo` reference is re-staged (v2026.10.01 had 6 minted samples
-on a cast; the 2026-10-04 re-stage had 7, because two casts of one station and date tie for the
-same DIC row and `match_by_site_datetime()` has no tie-break). They are guarded by invariants
+on a cast; the 2026-10-04 re-stage had 7, because two casts of one station and date tied for the
+same DIC row; since calcofi4db 4.48.1 a tie goes to the lowest id, so a re-render repeats the links). They are guarded by invariants
 instead of pinned: the parts add up to the whole, every sample matching no cast publishes its
 observations (with no depth where the source gives none, since 2026-12-19), no cast key is
 fabricated, and the arms hold exactly their rows.

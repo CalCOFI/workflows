@@ -303,12 +303,19 @@ d_ship <- dbGetQuery(con, "SELECT ship_key, ship_name, ship_nodc FROM ship") |>
   mutate(ship_name_norm = str_squish(str_to_upper(ship_name))) |>
   distinct(ship_name_norm, .keep_all = TRUE)
 
-# year-month -> unique cruise_key (pooled samples + fallback)
-cr_ym <- dbGetQuery(con, "SELECT cruise_key, date_ym FROM cruise") |>
-  mutate(ym = format(as.Date(date_ym), "%Y%m")) |>
-  group_by(ym) |>
-  summarize(cruise_key_ym = if (n() == 1) cruise_key[1] else NA_character_,
-            .groups = "drop")
+# No year-month fallback (download audit 2026-12; decision Betty
+# Huang 2026-12-19). A cruise_key is one ship's cruise, derived from ship +
+# date. ZooDB writes Ship = "N/A" on every pooled composite (also Line,
+# Station, TowBegin, position), so there is no ship to derive it from: pooled
+# samples keep cruise_key NULL. The old rule -- "the only cruise that month" --
+# was a guess: it filled 53 of 155 composites and put e.g. CALCOFI 6908
+# (1969-09-04) on the September cruise while the August one was still at sea;
+# checked against cruise.parquet v2026.12.09 on 114 composites, 3 got the wrong
+# cruise and 2 got one cruise where two were at sea. ZooDB's Cruise label
+# ("CALCOFI 5204") names the survey, used by several ships, so it maps to no
+# single cruise either; it is published verbatim as obs_attribute cruise_label.
+# Unpooled tows whose ship path finds no cruise also stay NULL (8: R/V Ekvator
+# "7402", Feb 1974, a cruise missing from the cruise list).
 valid_ck <- dbGetQuery(con, "SELECT DISTINCT cruise_key FROM cruise")$cruise_key
 
 d_sample <- d_sample0 |>
@@ -326,10 +333,18 @@ resolve_cruise_key(con, "zk", datetime_col = "datetime", require_in_cruise = TRU
 d_sample <- d_sample |>
   left_join(dbGetQuery(con, "SELECT sample_key, cruise_key AS cruise_key_ship FROM zk"),
             by = "sample_key") |>
-  left_join(cr_ym, by = "ym") |>
-  mutate(cruise_key = coalesce(cruise_key_ship, cruise_key_ym)) |>
+  mutate(cruise_key = cruise_key_ship) |>
   arrange(source, date, cruise_orig, region, line, station, sample_key) |>
   mutate(sample_id = row_number(), .before = 1)
+
+# guardrails: no cruise is guessed for a pooled composite
+stopifnot(
+  "ZooDB gives no ship for pooled composites (if it starts to, revisit this rule)" =
+    all(is.na(d_sample$ship_name[d_sample$source == "pooled"])),
+  "no pooled ZooDB composite may carry a cruise_key (ZooDB's Ship is N/A)" =
+    all(is.na(d_sample$cruise_key[d_sample$source == "pooled"])),
+  "every ZooDB cruise_key must come from the ship path, never the month" =
+    identical(d_sample$cruise_key, d_sample$cruise_key_ship))
 
 # id <-> key map for the measurement join, then drop the key from the table
 sample_map   <- d_sample |> select(sample_id, sample_key)

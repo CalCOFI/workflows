@@ -32,9 +32,11 @@ calcofi:
     - {table: sample, shared: true, note: "one row per water filter (sample_type filter, parentEventID grain)"}
     - {table: obs, shared: true, note: "one row per filter x taxon x measurement_type: edna_presence (headline, all assays) + edna_reads_dloop / edna_reads_12s (reads summed over ASVs and PCR replicates)"}
     - {table: sample_measurement, shared: true, note: "co-collected water chemistry, DNA concentration and the per-assay raw and filtered read totals (the normalisers for edna_reads_*)"}
+    - {table: obs_attribute, shared: true, note: "the provider's observational notes per filter, verbatim in bin_label: edna_collection_note (at sea) and edna_processing_note (in the lab); taxon_key NULL (finding 31)"}
+    - {table: edna_library, note: "one row per sequencing library (eventID: assay x PCR replicate), with its filter and the provider's NCBI BioSample accession (associatedSequences), verbatim (finding 31)"}
     - {table: taxon, shared: true}
     - {table: dataset_taxon, shared: true}
-    - {table: measurement_type, shared: true, note: "adds edna_reads_dloop, edna_reads_12s, edna_reads_raw_dloop, edna_reads_raw_12s, edna_reads_filtered_dloop, edna_reads_filtered_12s, edna_asvs_dloop, edna_asvs_12s, oxygen_mg_l, dna_concentration; reuses edna_presence (sio_cetacean-edna)"}
+    - {table: measurement_type, shared: true, note: "adds edna_collection_note, edna_processing_note, edna_reads_dloop, edna_reads_12s, edna_reads_raw_dloop, edna_reads_raw_12s, edna_reads_filtered_dloop, edna_reads_filtered_12s, edna_asvs_dloop, edna_asvs_12s, oxygen_mg_l, dna_concentration; reuses edna_presence (sio_cetacean-edna)"}
   erd:
     color: "#bbe0f0"
 editor_options:
@@ -737,12 +739,73 @@ cc_erd(
     white       = "dataset"))
 ```
 
+## Provider Notes per Filter
+
+The source carries two FAIRe user-defined note fields per water filter
+(download audit 2026-12-16, finding 31; built 2026-12-21), which no release held
+through v2026.12.19: *observational notes related to sample collection* (at sea,
+e.g. "pod of 100 common dolphins on station at the surface") and *... related to
+sample processing* (in the lab). Two processing notes bear on the detections
+themselves: filter `012_Win_2_60m_03` "filter touched the metal table,
+potentially contaminated", and `005_GEM_1_380m`, DNA too low to be read by
+Qubit. So that a reader of those detections sees the caveat, the processing note
+is the `measurement_qual` of every `obs` row of its filter (as cdfw_dungeness-crab
+carries its specimen checks), and both notes are `obs_attribute` rows per filter
+(as cdfw_dungeness-crab carries its `sample_comment`). Text is verbatim; the
+provider's "missing: not collected" means no note was taken and emits nothing.
+
+```{r}
+#| label: edna-notes
+
+src_note_coll <- "User-defined field; Observational notes related to sample collection"
+src_note_proc <- "User-defined field; Observational notes related to sample processing"
+note_missing  <- "missing: not collected"
+
+# the source repeats each note on every occurrence of its filter: a filter with
+# two different values of one field is counted before MAX() keeps one
+d_note_chk <- dbGetQuery(con, glue("
+  SELECT a.parentEventID, e.measurementType,
+         COUNT(DISTINCT e.measurementValue) AS n_value
+  FROM edna_emof e JOIN edna_assay a USING (occurrenceID)
+  WHERE e.measurementType IN ('{src_note_coll}', '{src_note_proc}')
+  GROUP BY ALL"))
+dbExecute(con, glue("
+  CREATE OR REPLACE TABLE edna_note AS
+  SELECT a.parentEventID,
+         MAX(CASE WHEN e.measurementType = '{src_note_coll}' THEN e.measurementValue END)
+           AS collection_note,
+         MAX(CASE WHEN e.measurementType = '{src_note_proc}' THEN e.measurementValue END)
+           AS processing_note
+  FROM edna_emof e JOIN edna_assay a USING (occurrenceID)
+  GROUP BY a.parentEventID"))
+
+d_note    <- dbGetQuery(con, "SELECT * FROM edna_note")
+src_notes <- d_emof$measurementValue[d_emof$measurementType %in% c(src_note_coll, src_note_proc)]
+proc_of   <- function(pe) d_note$processing_note[d_note$parentEventID == pe]
+stopifnot(
+  "a filter must not carry two different values of one note field" = all(d_note_chk$n_value == 1),
+  "one note row per filter" = nrow(d_note) == n_parent && !anyDuplicated(d_note$parentEventID),
+  "every filter carries both note fields (the provider's 'missing: not collected' included)" =
+    !anyNA(d_note$collection_note) && !anyNA(d_note$processing_note),
+  "every note is a source value, verbatim" =
+    all(c(d_note$collection_note, d_note$processing_note) %in% src_notes),
+  "012_Win_2_60m_03's processing note must read as the provider wrote it" =
+    identical(proc_of("012_Win_2_60m_03"),
+              "filter touched the metal table, potentially contaminated"))
+
+cat(glue(
+  "provider notes: {nrow(d_note)} filters, ",
+  "{sum(d_note$collection_note != note_missing)} with a collection note, ",
+  "{sum(d_note$processing_note != note_missing)} with a processing note"), "\n")
+```
+
 ## Emit Core Tables
 
 Projection lives here, in the notebook, per the no-`switch(dataset_key, ...)`
 rule -- no `calcofi4db` change needed for this dataset. `sample_key` is
 `calcofi_2022-edna:filter:<parentEventID>` (`dataset_key:sample_type:id`). There
-is no `obs_attribute`: the assay lives in the measurement type.
+assay lives in the measurement type, not an `obs_attribute` row; `obs_attribute`
+holds only the provider's per-filter notes (finding 31, above).
 
 ```{r}
 #| label: emit-core
@@ -775,18 +838,22 @@ obs_cols <- glue("
 obs_from <- glue("
   JOIN edna_sample s ON s.parent_event_id = d.parentEventID
   LEFT JOIN dataset_taxon dt ON dt.dataset_key = '{ds_key}'
-                            AND dt.ds_taxa_code = d.scientificNameID")
+                            AND dt.ds_taxa_code = d.scientificNameID
+  LEFT JOIN edna_note q ON q.parentEventID = d.parentEventID")
+# measurement_qual -- the provider's lab processing note on its filter, verbatim
+# (finding 31); NULL where the provider took none
+obs_qual <- glue("CASE WHEN q.processing_note <> '{note_missing}' THEN q.processing_note END")
 
 append_obs(con, glue("
   SELECT 'bio', {obs_cols},
-         'edna_presence', 1::DOUBLE, NULL::VARCHAR, NULL::DOUBLE
+         'edna_presence', 1::DOUBLE, {obs_qual}, NULL::DOUBLE
   FROM (SELECT DISTINCT parentEventID, scientificNameID
         FROM edna_detection WHERE reads > 0) d
   {obs_from}"))
 
 append_obs(con, glue("
   SELECT 'bio', {obs_cols},
-         'edna_reads_' || d.assay, CAST(d.reads AS DOUBLE), NULL::VARCHAR, NULL::DOUBLE
+         'edna_reads_' || d.assay, CAST(d.reads AS DOUBLE), {obs_qual}, NULL::DOUBLE
   FROM edna_detection d
   {obs_from}"))
 
@@ -798,15 +865,29 @@ append_sample_measurement(con, glue("
   FROM edna_context
   WHERE measurement_value IS NOT NULL"))
 
+# 4. obs_attribute -- the provider's notes per filter, verbatim in bin_label
+# (finding 31); taxon_key NULL because a note describes the filter
+for (nt in c("collection", "processing"))
+  append_obs_attribute(con, glue("
+    SELECT '{ds_key}', {ns_key(ds_key, 'filter', 'parentEventID')},
+           NULL::VARCHAR, NULL::VARCHAR, 'edna_{nt}_note', NULL::DOUBLE,
+           {nt}_note, NULL::BIGINT, NULL::VARCHAR
+    FROM edna_note
+    WHERE {nt}_note <> '{note_missing}'"))
+
 core <- list(
   sample             = dbGetQuery(con, glue("SELECT COUNT(*) FROM sample WHERE dataset_key = '{ds_key}'"))[[1]],
   obs                = dbGetQuery(con, glue("SELECT COUNT(*) FROM obs WHERE dataset_key = '{ds_key}'"))[[1]],
-  sample_measurement = dbGetQuery(con, glue("SELECT COUNT(*) FROM sample_measurement WHERE dataset_key = '{ds_key}'"))[[1]])
+  sample_measurement = dbGetQuery(con, glue("SELECT COUNT(*) FROM sample_measurement WHERE dataset_key = '{ds_key}'"))[[1]],
+  obs_attribute      = dbGetQuery(con, glue("SELECT COUNT(*) FROM obs_attribute WHERE dataset_key = '{ds_key}'"))[[1]])
 
 # the grain contract, asserted -------------------------------------------------
 d_obs_chk <- dbGetQuery(con, glue("
-  SELECT sample_key, taxon_key, measurement_type, measurement_value
-  FROM obs WHERE dataset_key = '{ds_key}'"))
+  SELECT sample_key, taxon_key, measurement_type, measurement_value, measurement_qual
+  FROM obs WHERE dataset_key = '{ds_key}'")) |>
+  mutate(pe = str_remove(sample_key, glue("^{ds_key}:filter:")))
+pe_proc     <- d_note$parentEventID[d_note$processing_note != note_missing]
+proc_of_vec <- function(pe) d_note$processing_note[match(pe, d_note$parentEventID)]
 n_presence <- sum(d_obs_chk$measurement_type == "edna_presence")
 stopifnot(
   "one sample row per filter" = core$sample == n_parent,
@@ -828,6 +909,22 @@ stopifnot(
     sum(d_obs_chk$measurement_value[startsWith(d_obs_chk$measurement_type, "edna_reads_")]) ==
       sum(d_assay$reads),
   "no NULL measurement_value in obs" = !anyNA(d_obs_chk$measurement_value),
+  # finding 31: the lab caveat travels on its filter's detections, and nowhere else
+  "every obs row of a filter with a processing note carries it, verbatim" =
+    all(d_obs_chk$measurement_qual[d_obs_chk$pe %in% pe_proc] ==
+          proc_of_vec(d_obs_chk$pe[d_obs_chk$pe %in% pe_proc])),
+  "no other eDNA obs row carries a measurement_qual" =
+    all(is.na(d_obs_chk$measurement_qual[!d_obs_chk$pe %in% pe_proc])),
+  "012_Win_2_60m_03's detections must carry its contamination note" =
+    sum(d_obs_chk$pe == "012_Win_2_60m_03") > 0 &&
+    all(d_obs_chk$measurement_qual[d_obs_chk$pe == "012_Win_2_60m_03"] ==
+          "filter touched the metal table, potentially contaminated"),
+  "one obs_attribute note row per note the provider took" =
+    core$obs_attribute == sum(d_note$collection_note != note_missing) +
+                          sum(d_note$processing_note != note_missing),
+  "every obs_attribute note is a source value, verbatim" =
+    all(dbGetQuery(con, glue("
+      SELECT bin_label FROM obs_attribute WHERE dataset_key = '{ds_key}'"))$bin_label %in% src_notes),
   "no NULL measurement_value in sample_measurement" =
     dbGetQuery(con, glue("
       SELECT COUNT(*) FROM sample_measurement
@@ -839,13 +936,71 @@ d_core_types <- dbGetQuery(con, glue("
   UNION ALL
   SELECT 'sample_measurement', measurement_type, COUNT(*)
   FROM sample_measurement WHERE dataset_key = '{ds_key}' GROUP BY ALL
+  UNION ALL
+  SELECT 'obs_attribute', measurement_type, COUNT(*)
+  FROM obs_attribute WHERE dataset_key = '{ds_key}' GROUP BY ALL
   ORDER BY 1, 2"))
 d_core_types |> datatable(caption = "Rows per measurement_type emitted", rownames = FALSE)
 
 cat(glue(
   "core projection -- sample={core$sample} obs={core$obs} ",
   "({n_presence} edna_presence + {core$obs - n_presence} edna_reads_*) ",
-  "sample_measurement={core$sample_measurement}; no obs_attribute"), "\n")
+  "sample_measurement={core$sample_measurement} ",
+  "obs_attribute={core$obs_attribute} (provider notes)"), "\n")
+```
+
+## Emit Library Table
+
+One table of this dataset's own (finding 31): **`edna_library`**, one row per
+sequencing library (`eventID`, the assay and PCR replicate grain below the
+filter), with its filter's `sample_key`, the assay and the provider's NCBI
+BioSample accession (`associatedSequences`, e.g. `SAMN51253255`): the link from a
+library to its raw reads in NCBI. A filter has several libraries, so the
+accessions cannot ride on the filter's `sample` or `obs` rows. The source names
+the accession twice (`associatedSequences` and the eMoF "list of identifiers of
+genetic sequence information"): the two are asserted equal.
+
+```{r}
+#| label: emit-library
+
+src_acc_emof <- paste(
+  "A list (concatenated and separated) of identifiers (publication, global unique",
+  "identifier, URI) of genetic sequence information associated with the samp_name")
+
+# DISTINCT: a library whose occurrences disagreed on the accession would yield
+# two rows and fail the guard below
+dbExecute(con, glue("
+  CREATE OR REPLACE TABLE edna_library AS
+  SELECT DISTINCT
+         a.eventID                                     AS library_id,
+         {ns_key(ds_key, 'filter', 'a.parentEventID')} AS sample_key,
+         a.assay                                       AS assay,
+         o.associatedSequences                         AS ncbi_biosample
+  FROM edna_assay a
+  JOIN edna_occurrence o USING (occurrenceID)"))
+
+d_lib <- dbGetQuery(con, "SELECT * FROM edna_library")
+d_acc_emof <- dbGetQuery(con, glue("
+  SELECT DISTINCT a.eventID AS library_id, e.measurementValue AS acc_emof
+  FROM edna_emof e JOIN edna_assay a USING (occurrenceID)
+  WHERE e.measurementType = '{src_acc_emof}'"))
+filter_keys <- dbGetQuery(con, glue(
+  "SELECT sample_key FROM sample WHERE dataset_key = '{ds_key}'"))$sample_key
+stopifnot(
+  "edna_library holds one row per sequencing library (eventID)" =
+    nrow(d_lib) == n_distinct(d_assay$eventID) && !anyDuplicated(d_lib$library_id),
+  "every library carries a non-empty NCBI BioSample accession" =
+    all(nzchar(str_trim(coalesce(d_lib$ncbi_biosample, "")))),
+  "no two libraries share an accession" = !anyDuplicated(d_lib$ncbi_biosample),
+  "associatedSequences must equal the eMoF accession on every library" =
+    nrow(d_acc_emof) == nrow(d_lib) &&
+    all(d_lib$ncbi_biosample == d_acc_emof$acc_emof[match(d_lib$library_id, d_acc_emof$library_id)]),
+  "every library's sample_key is a released filter" = all(d_lib$sample_key %in% filter_keys),
+  "001_Win_12_Chlamax_01_DL must carry SAMN51253255" =
+    identical(d_lib$ncbi_biosample[d_lib$library_id == "001_Win_12_Chlamax_01_DL"], "SAMN51253255"))
+
+cat(glue("edna_library: {nrow(d_lib)} libraries on {n_distinct(d_lib$sample_key)} filters, ",
+         "{n_distinct(d_lib$ncbi_biosample)} accessions"), "\n")
 ```
 
 ```{r}
@@ -929,6 +1084,7 @@ results <- validate_for_release(con, checks = "all", strict = FALSE)
 nullable <- tribble(
   ~table,   ~column,             ~n,  ~reason,
   "sample", "parent_sample_key", 47L, "a filter is a root event: no link yet to the bottle/cast it came from (provider question Q05)",
+  "obs_attribute", "taxon_key", as.integer(core$obs_attribute), "every row is a provider note on a filter, not on a taxon (finding 31)",
   "taxon",  "itis_id",           12L, "WoRMS links no ITIS TSN for these lineage nodes",
   "taxon",  "gbif_id",           79L, "nothing asks GBIF -- no GBIF crosswalk in the xref",
   "taxon",  "ncbi_id",           79L, "never populated by ANY dataset",
@@ -990,7 +1146,16 @@ dbGetQuery(con, "SELECT * FROM sample_measurement WHERE dataset_key = 'calcofi_2
 ```{r}
 #| label: write-parquet
 
-tbls_out <- core_output_tables(con, extra = c("measurement_type", "dataset"))
+tbls_out <- core_output_tables(con, extra = c("edna_library", "measurement_type", "dataset"))
+# finding 31: the notes ride in obs (measurement_qual) and obs_attribute; the
+# accessions in edna_library, which calcofi4db must key (core_relationships(),
+# which also gives release_sort_keys() its order): without a key the release
+# refuses to export it
+stopifnot(
+  "obs_attribute (provider notes) and edna_library must be written" =
+    all(c("obs_attribute", "edna_library") %in% tbls_out),
+  "calcofi4db must declare edna_library's key (core_relationships)" =
+    identical(core_relationships("edna_library")$primary_keys$edna_library, "library_id"))
 write_parquet_outputs(con, dir_parquet, tables = tbls_out)
 ```
 

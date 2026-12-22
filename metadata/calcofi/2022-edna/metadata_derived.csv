@@ -2,3 +2,8 @@ table,column,name_long,units,description_md
 edna_sample,geom,Geometry,,Point geometry (WGS84) from longitude/latitude via `add_point_geom()`.
 edna_sample,grid_key,Grid Key,,CalCOFI grid cell; FK to `grid`. Derived via `assign_grid_key()`.
 edna_sample,cruise_key,Cruise Key,,"Resolved with `resolve_cruise_key()` by date-span containment on the Reuben Lasker (`ship_key` RL; question Q01): every filter keys to one cruise."
+edna_library,,eDNA Library,,"One row per sequencing library (the provider's Darwin Core eventID: one assay and, for D-loop, one PCR replicate of a water filter), with the provider's NCBI BioSample accession. Copied verbatim from the GBIF Darwin Core Archive (download audit finding 31)."
+edna_library,library_id,Library ID,,"The provider's library identifier (Darwin Core eventID, e.g. `001_Win_12_Chlamax_01_DL`; suffix `_DL` = D-loop, `_MiFish` = 12S); primary key."
+edna_library,sample_key,Sample Key,,"The water filter the library was made from (`calcofi_2022-edna:filter:<parentEventID>`); FK to `sample`."
+edna_library,assay,Assay,,"The library's assay: `dloop` (mitochondrial D-loop, cetaceans) or `12s` (12S rRNA MiFish, fish), from the provider's `target_gene`."
+edna_library,ncbi_biosample,NCBI BioSample,,"The provider's NCBI BioSample accession for the library (Darwin Core `associatedSequences`, e.g. `SAMN51253255`): look it up at https://www.ncbi.nlm.nih.gov/biosample/ to reach the raw sequence reads."

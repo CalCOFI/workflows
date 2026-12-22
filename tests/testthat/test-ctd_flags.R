@@ -97,3 +97,25 @@ test_that("sensor 1 and sensor 2 do not cross, and the rule is idempotent", {
   inherit_sensor_flags(con, "sigma_theta_2", c("temperature_2", "salinity_2"))
   expect_equal(inherit_sensor_flags(con, "sigma_theta_2", c("temperature_2", "salinity_2")), 0L)
 })
+
+test_that("a flag override stays inside its cast, direction, series and depth range", {
+  con <- DBI::dbConnect(duckdb::duckdb()); withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+  DBI::dbWriteTable(con, "ctd_cast", data.frame(
+    ctd_cast_uuid = c("d51", "u51", "d52"), cruise_key = "2026-11-33P4",
+    cast_key = c("2611_051d", "2611_051u", "2611_052d"), cast_dir = c("D", "U", "D")))
+  m <- expand.grid(ctd_cast_uuid = c("d51", "u51", "d52"), depth_m = c(98, 99, 112, 113),
+                   measurement_type = c("est_nitrate_sta_corr", "salinity_1"), stringsAsFactors = FALSE)
+  m$measurement_value <- 1; m$measurement_qual <- NA_character_
+  DBI::dbWriteTable(con, "ctd_measurement", m)
+  o <- data.frame(cruise_key = "2026-11-33P4", cast_min = 51L, cast_max = 51L, cast_dir = "D",
+                  depth_min_m = 99, depth_max_m = 112,
+                  measurement_type = "est_nitrate_sta_corr", qual_code = "8")
+  expect_equal(apply_flag_overrides(con, o), 2)
+  got <- DBI::dbGetQuery(con, "SELECT ctd_cast_uuid, depth_m, measurement_type FROM ctd_measurement
+                               WHERE measurement_qual = '8' ORDER BY depth_m")
+  expect_equal(got$ctd_cast_uuid, c("d51", "d51")); expect_equal(got$depth_m, c(99, 112))
+  expect_equal(unique(got$measurement_type), "est_nitrate_sta_corr")
+  # a blank depth range means every depth, and '*' means both directions
+  o$depth_min_m <- NA_real_; o$depth_max_m <- NA_real_; o$cast_dir <- "*"
+  expect_equal(apply_flag_overrides(con, o), 8)
+})
