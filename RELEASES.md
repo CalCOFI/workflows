@@ -52,6 +52,28 @@ the embargo's length.
 `sample_track`; fewer `farallon_bird-mammal` cetacean rows after 2004. Cite the lab's Zenodo record
 when you use the sightings.
 
+## CTD corrections from the data team, and follow-ups to the download audit
+
+- **Two CTD casts of the fall 2025 cruise return.** Casts 002 and 037 of 2511SR (both directions) were
+  labelled with the wrong stations and were left out as too far from them. The data team corrected the
+  labels on 2026-12-20: they are stations 90.0 27.7 and 80.0 60.0.
+- **An impossible nitrate estimate is flagged.** On 2611SR cast 051 the station-corrected estimate ran
+  from 53 to 397 µmol/L near the bottom (99-112 m down, 106-112 m up), where the bottles read 6 to 7.
+  Those 21 one-metre values now carry quality code 8 (questionable).
+- **38 bottle casts gain their cruise**: 34 of the David Phillip Dolphin (May 1973) and 4 of the Argo
+  (January 1962), whose ships were missing from the ship list.
+- **2022 eDNA carries its lab notes and accession numbers.** A new table, `edna_library`, gives the NCBI
+  BioSample accession of each sequencing library. The provider's notes on each filter are in
+  `obs_attribute`, and the two lab warnings (one possible contamination) are the `measurement_qual` of
+  that filter's detections.
+- **CTD times on 45 cruises are local, not UTC, in the original files** (1993-2000 and 2004-2007), 8 hours
+  early. The values are unchanged; the column's description now says so, and the data team is asked.
+
+The last three come from Betty Huang's audit of the downloads.
+
+**Consumers:** a new table `edna_library`; `measurement_qual` is no longer always NULL for
+`calcofi_2022-edna`.
+
 # v2026.12.19
 
 ## Six fall CTD cruises, IFCB phytoplankton, and the corrections from an audit of every download

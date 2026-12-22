@@ -76,3 +76,40 @@ count_uninherited_flags <- function(con, derived, from, tbl = "ctd_measurement",
       ON m.ctd_cast_uuid = f.ctd_cast_uuid AND m.depth_m = f.depth_m
     WHERE m.measurement_type = '{derived}' AND NOT {own_flagged}"))$n)
 }
+
+#' Apply the committed flag overrides (metadata/calcofi/ctd-cast/flag_overrides.csv)
+#'
+#' Writes each override's `qual_code` onto the `ctd_measurement` rows it names: cruise, cast-number
+#' range, direction (`D`, `U` or `*`), measurement type and, when given, an inclusive depth range (a
+#' missing `depth_min_m` / `depth_max_m` is unbounded). Leaves the matched rows in the temp table
+#' `_override_hits` for the caller's report.
+#'
+#' @param con DuckDB connection holding `ctd_cast` and `ctd_measurement`.
+#' @param overrides data frame of the registry's rows.
+#' @return the number of matched rows, invisibly.
+apply_flag_overrides <- function(con, overrides) {
+  need <- c("cruise_key", "cast_min", "cast_max", "cast_dir", "depth_min_m", "depth_max_m",
+            "measurement_type", "qual_code")
+  stopifnot("flag_overrides.csv lacks a column" = all(need %in% names(overrides)))
+  DBI::dbWriteTable(con, "_flag_overrides", as.data.frame(overrides)[need], overwrite = TRUE)
+  on.exit(DBI::dbExecute(con, "DROP TABLE IF EXISTS _flag_overrides"))
+  DBI::dbExecute(con, "
+    CREATE OR REPLACE TEMP TABLE _override_hits AS
+    SELECT o.*, c.cast_key, m.ctd_cast_uuid, m.depth_m
+    FROM _flag_overrides o
+    JOIN ctd_cast c
+      ON c.cruise_key = o.cruise_key
+     AND (o.cast_dir = '*' OR c.cast_dir = o.cast_dir)
+     AND TRY_CAST(regexp_extract(c.cast_key, '_([0-9]{3})', 1) AS INTEGER)
+           BETWEEN o.cast_min AND o.cast_max
+    JOIN ctd_measurement m
+      ON m.ctd_cast_uuid = c.ctd_cast_uuid AND m.measurement_type = o.measurement_type
+     AND (o.depth_min_m IS NULL OR m.depth_m >= o.depth_min_m)
+     AND (o.depth_max_m IS NULL OR m.depth_m <= o.depth_max_m)")
+  DBI::dbExecute(con, "
+    UPDATE ctd_measurement m SET measurement_qual = h.qual_code
+    FROM _override_hits h
+    WHERE m.ctd_cast_uuid = h.ctd_cast_uuid AND m.depth_m = h.depth_m
+      AND m.measurement_type = h.measurement_type")
+  invisible(DBI::dbGetQuery(con, "SELECT count(*) AS n FROM _override_hits")$n)
+}

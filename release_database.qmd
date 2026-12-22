@@ -1708,7 +1708,12 @@ d_cki <- check_cruise_key_integrity(
       # samples resolve 2009-07-33MH (metadata/cruise_ship_corrections.csv, 2026-10-30)
       calcofi_dic           = 3L,
       "sio_pic-zooplankton" = 5087L,
-      calcofi_bottle        = 49L,
+      # bottle: 49 -> 11 (download audit 2026-12): 34 David Phillip Dolphin (33DP,
+      # 1973-05) + 4 Argo (31AR, 1962-01) casts were NULL only because a ship
+      # that ship_renames.csv accepts was never added to `ship` (calcofi4db
+      # derive_cruise_key_on_casts() step 2b); the 11 left are Westwind (1983-04),
+      # whose source code 32WC is Wecoma's -- a question, not a guess
+      calcofi_bottle        = 11L,
       # crab: was 1639 over the 2,011 sorting-log tows; the core now holds the
       # 216 examined ones only (WS-C), 97 of whose log entries resolved no
       # cruise; 97 -> 1 once the ingest keys them by station occupation + span
@@ -1788,7 +1793,8 @@ core_keep <- c(
   "taxon", "dataset_taxon", "taxon_group", "lookup",                         # taxa + lookups
   "spatial", "spatial_attribute",
   "fish",                                   # swfsc_ichthyo's own table (SWFSC Fish, 2026-10)
-  "ichthyo_net")                            # swfsc_ichthyo's net side + tow number per net (2026-10-20, D2)
+  "ichthyo_net",                            # swfsc_ichthyo's net side + tow number per net (2026-10-20, D2)
+  "edna_library")                           # calcofi_2022-edna's NCBI BioSample accession per library (finding 31)
 supplemental_keep <- supp_tbls                   # hosted, hidden by default (from the ingests)
 # drop by the object's actual type (DROP VIEW on a TABLE — or vice versa — errors
 # even with IF EXISTS; some are parquet VIEWs, some are temp tables like cruise_ref)

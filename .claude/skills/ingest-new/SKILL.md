@@ -92,6 +92,10 @@ The notebook includes these sections (customize based on pattern):
    on every run. For non-CSV sources (shapefiles, zips), use
    `sync_to_gcs(local_dir, gcs_prefix = "archive/{provider}/{dataset}",
    bucket = "calcofi-files-public")` instead.
+   Reading a file yourself (`read_csv()` etc.) instead: set `col_types` or
+   pass `guess_max = Inf`, read identifiers as text, and
+   `stopifnot(nrow(problems(d)) == 0)` — never let a value become NA on read
+   (CLAUDE.md, "Reading source files").
 5. **Check data integrity** — `check_data_integrity()`, `render_integrity_message()`
 6. **Show source files** — `show_source_files()`
 

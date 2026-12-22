@@ -1745,6 +1745,19 @@ write_rds(d_bind, glue("{dir_tmp}/d_bind_pre_datetime.rds"), compress = "gz")
 
 ## Format Date-Time Column
 
+**Known provider error, not corrected here (download audit 2026-12, Q58).** On
+45 cruises -- 1993-08 .. 2000-07 and 2004-11 .. 2007-01, 5,643 casts -- the
+files' `Date_Time_UTC` is the ship computer's local clock (PST), 8 h before
+true UTC (7 h on 1998-06). Those casts logged no GPS (NMEA) time, and the 2016
+reprocessing used the computer clock as UTC (raw headers: 19-9804JD has only
+`System UpLoad Time`; 20-1110NH has `NMEA UTC (Time)` 8 h after it). Bottle
+casts, ichthyo tows and METS at the same stations agree with each other and sit
+8 h after these CTD times. The value is read as given, as for every cruise;
+the facts are in `metadata/calcofi/ctd-cast/questions.csv` Q58 and
+`ctd_time_offset_evidence.csv`, and the user-facing note is in
+`column_notes.csv` (published in the dataset catalog), until the provider
+re-issues the files.
+
 ```{r}
 #| label: format_datetime
 
@@ -1928,6 +1941,39 @@ if (sum(d_sta_fix$n_scans) > 0) {
 if (any(d_sta_fix$n_scans == 0))
   say(glue("station override matched no scan (source re-issued?): ",
            "{paste(d_sta_fix$cast_base[d_sta_fix$n_scans == 0], collapse = ', ')}"))
+
+# --- a Sta_ID the provider left behind when it corrected Line and Sta ------------
+# 2511SR casts 002 and 037 (both directions) were labelled 93.3 27.7 and 90.0 60.0 but sit at
+# 90.0 27.7 and 80.0 60.0 (Kelsey Vogel, email 2026-12-20; questions.csv Q55). The file re-issued
+# that day corrects `Line` and `Sta` and still writes the old `Sta_ID`. The distance filter reads
+# Line / Sta, so the casts now pass it, while the released station is read from Sta_ID: without this
+# they would be published under the wrong station. Keyed on cruise + cast, applied only where
+# Line / Sta already hold the corrected station and the cast's median position confirms it.
+CTD_STA_ID_OVERRIDE <- tibble::tribble(
+  ~cruise_key, ~cast_base,  ~line, ~sta,  ~question,
+  "2511SR",    "2511_002",  90.0,  27.7,  "calcofi_ctd-cast_55",
+  "2511SR",    "2511_037",  80.0,  60.0,  "calcofi_ctd-cast_55")
+cast_base_all <- str_remove(d_bind$cast_id, "[dDuU]$")
+for (k in seq_len(nrow(CTD_STA_ID_OVERRIDE))) {
+  o <- CTD_STA_ID_OVERRIDE[k, ]
+  i <- which(d_bind$cruise_key == o$cruise_key & cast_base_all == o$cast_base)
+  if (!length(i)) { say(glue("Sta_ID override matched no scan: {o$cast_base}")); next }
+  ok <- d_bind$longitude[i] > -180 & d_bind$latitude[i] > -90
+  xy <- sf_project(from = "+proj=calcofi", to = "+proj=longlat +datum=WGS84",
+                   pts = cbind(o$line, o$sta))
+  km <- as.numeric(st_distance(
+    st_sfc(st_point(c(median(d_bind$longitude[i][ok]), median(d_bind$latitude[i][ok]))), crs = 4326),
+    st_sfc(st_point(xy[1, ]), crs = 4326))) / 1000
+  if (!all(near(as.numeric(d_bind$line[i]), o$line) & near(as.numeric(d_bind$sta[i]), o$sta)) ||
+      km > CTD_TRUNC_KM)
+    stop(glue("Sta_ID override {o$cast_base}: Line / Sta or the position ({round(km, 1)} km) does ",
+              "not confirm {o$line} {o$sta}. Is the corrected 2511SR archive (2026-12-20) the one read?"))
+  sta_id_was <- paste(unique(d_bind$sta_id[i]), collapse = "; ")
+  d_bind$sta_id[i] <- sprintf("%05.1f %05.1f", o$line, o$sta)
+  say(glue("Sta_ID repaired from Line / Sta: {o$cast_base} '{sta_id_was}' -> ",
+           "'{d_bind$sta_id[i[1]]}' ({length(i)} scans, {round(km, 1)} km from the station)"))
+}
+rm(cast_base_all)
 
 d_bind <- d_bind |>
   mutate(
@@ -3257,7 +3303,7 @@ The provider's own quality codes in its files are the record. A flag the provide
 in its files (most often because its cruise notes say a sensor failed, or because the CTD team
 delivers extra quality codes as a file that a person signs off) reaches this pipeline one way only:
 `metadata/calcofi/ctd-cast/flag_overrides.csv`, one committed row per (cruise, cast range,
-direction, series), each with the flag, the reason, the source it rests on and the question that
+direction, series, and optionally a depth range: blank `depth_min_m` / `depth_max_m` = every depth), each with the flag, the reason, the source it rests on and the question that
 keeps it provisional until the provider flags at source. (The CTD team's PostgreSQL QA/QC ledger,
 whose accepted flags a chunk here once applied, was retired on 2026-12-19 at the team's direction;
 it never accepted a flag.) It is applied **after** the provider's flags and **before** any average,
@@ -3284,6 +3330,7 @@ it provisional) takes effect again with no code change.
 path_overrides <- file.path(dir_meta, "flag_overrides.csv")
 d_overrides <- read_csv(path_overrides, show_col_types = FALSE, na = "",
                         col_types = cols(cast_min = "i", cast_max = "i", qual_code = "c",
+                                         depth_min_m = "d", depth_max_m = "d",
                                          .default = "c"))
 stopifnot(
   "flag_overrides.csv: every row needs a reason, a source and a question" =
@@ -3292,42 +3339,27 @@ stopifnot(
   "flag_overrides.csv: measurement_type must be a registered CTD type" =
     all(d_overrides$measurement_type %in% d_meas_ctd$measurement_type))
 
-dbWriteTable(con, "_flag_overrides", d_overrides, overwrite = TRUE)
-dbExecute(con, "
-  CREATE OR REPLACE TEMP TABLE _override_hits AS
-  SELECT o.cruise_key, o.cast_min, o.cast_max, o.cast_dir, o.measurement_type, o.qual_code,
-         c.cast_key, m.ctd_cast_uuid, m.depth_m
-  FROM _flag_overrides o
-  JOIN ctd_cast c
-    ON c.cruise_key = o.cruise_key
-   AND (o.cast_dir = '*' OR c.cast_dir = o.cast_dir)
-   AND TRY_CAST(regexp_extract(c.cast_key, '_([0-9]{3})', 1) AS INTEGER)
-         BETWEEN o.cast_min AND o.cast_max
-  JOIN ctd_measurement m
-    ON m.ctd_cast_uuid = c.ctd_cast_uuid AND m.measurement_type = o.measurement_type")
-dbExecute(con, "
-  UPDATE ctd_measurement m SET measurement_qual = h.qual_code
-  FROM _override_hits h
-  WHERE m.ctd_cast_uuid = h.ctd_cast_uuid AND m.depth_m = h.depth_m
-    AND m.measurement_type = h.measurement_type")
+source(here("libs/ctd_flags.R"))
+apply_flag_overrides(con, d_overrides)   # leaves _override_hits for the report below
 
 d_override_report <- d_overrides |>
   left_join(dbGetQuery(con, "
-    SELECT cruise_key, cast_min, cast_max, cast_dir, measurement_type,
+    SELECT cruise_key, cast_min, cast_max, cast_dir, depth_min_m, depth_max_m, measurement_type,
            COUNT(*) AS n_flagged, COUNT(DISTINCT cast_key) AS n_casts
     FROM _override_hits GROUP BY ALL"),
-    by = c("cruise_key", "cast_min", "cast_max", "cast_dir", "measurement_type")) |>
+    by = c("cruise_key", "cast_min", "cast_max", "cast_dir", "depth_min_m", "depth_max_m",
+           "measurement_type")) |>
   mutate(across(c(n_flagged, n_casts), \(x) coalesce(as.integer(x), 0L)))
 # a series the cruise's file does not carry yet (the corrected forms, before the bottle merge)
 # matches nothing, which is fine; an override whose FIRST series matches nothing is a broken
 # key, and so is an override row whose cruise has no casts at all in that range
 stopifnot("a flag override matches no cast: check cruise_key / cast range / direction" =
-  all(d_override_report |> group_by(cruise_key, cast_min, cast_max, cast_dir) |>
+  all(d_override_report |>
+        group_by(cruise_key, cast_min, cast_max, cast_dir, depth_min_m, depth_max_m) |>
         summarize(n = sum(n_flagged), .groups = "drop") |> pull(n) > 0))
-dbExecute(con, "DROP TABLE _flag_overrides")
 say(glue("flag overrides applied: {nrow(d_overrides)} rule(s), ",
          "{format(sum(d_override_report$n_flagged), big.mark = ',')} value(s) flagged"))
-datatable(d_override_report |> select(cruise_key, cast_min, cast_max, cast_dir, measurement_type,
+datatable(d_override_report |> select(cruise_key, cast_min, cast_max, cast_dir, depth_min_m, depth_max_m, measurement_type,
                                       qual_code, n_casts, n_flagged, reason, question),
           rownames = FALSE, options = list(pageLength = 12, scrollX = TRUE),
           caption = "Flag overrides (metadata/calcofi/ctd-cast/flag_overrides.csv) and what each flagged")
