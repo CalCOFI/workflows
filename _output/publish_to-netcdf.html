@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="CalCOFI">
-<meta name="dcterms.date" content="2026-12-19">
+<meta name="dcterms.date" content="2026-12-22">
 
 <title>Publish every dataset to CF NetCDF</title>
 <style>
@@ -187,7 +187,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-12-19</p>
+      <p class="date">2026-12-22</p>
     </div>
   </div>
   
@@ -285,14 +285,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">glue</span>(<span class="st">"release      : {RELEASE}</span><span class="sc">\n</span><span class="st">"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>release      : v2026.12.19</code></pre>
+<pre><code>release      : v2026.12.22</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">glue</span>(<span class="st">"parquet      : {PQ('sample')} (+ catalog-resolved siblings)</span><span class="sc">\n</span><span class="st">"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>parquet      : https://storage.googleapis.com/calcofi-db/ducklake/tables/sample/38e599805814679c997ab53f/sample.parquet (+ catalog-resolved siblings)</code></pre>
+<pre><code>parquet      : https://storage.googleapis.com/calcofi-db/ducklake/tables/sample/e657371c026571108ef5c2c9/sample.parquet (+ catalog-resolved siblings)</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
@@ -364,14 +364,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb13-39"><a href="#cb13-39" aria-hidden="true" tabindex="-1"></a><span class="st">    FROM read_parquet('{PQ('dataset')}');"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>[1] 21</code></pre>
+<pre><code>[1] 22</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">glue</span>(<span class="st">"materialized planning tables in {round(difftime(Sys.time(), t0, units='secs'))}s</span><span class="sc">\n</span><span class="st">"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>materialized planning tables in 13s</code></pre>
+<pre><code>materialized planning tables in 15s</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
@@ -382,7 +382,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">glue</span>(<span class="st">"obs partitions: {length(obs_parts)}</span><span class="sc">\n</span><span class="st">"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>obs partitions: 20</code></pre>
+<pre><code>obs partitions: 21</code></pre>
 </div>
 </div>
 <div class="cell">
@@ -397,7 +397,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>         <span class="st">"{sum(as.logical(mt$is_canonical), na.rm = TRUE)} canonical</span><span class="sc">\n</span><span class="st">"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>measurement registry: 352 types, 270 canonical</code></pre>
+<pre><code>measurement registry: 354 types, 272 canonical</code></pre>
 </div>
 </div>
 </section>
@@ -419,17 +419,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </details>
 <div class="cell-output-display">
 <table class="caption-top table table-sm table-striped small">
-<caption>netCDF plan for v2026.12.19 — 19 datasets</caption>
+<caption>netCDF plan for v2026.12.22 — 20 datasets</caption>
 <colgroup>
-<col style="width: 20%">
+<col style="width: 19%">
 <col style="width: 5%">
 <col style="width: 7%">
 <col style="width: 8%">
-<col style="width: 12%">
+<col style="width: 13%">
 <col style="width: 5%">
 <col style="width: 12%">
 <col style="width: 8%">
-<col style="width: 9%">
+<col style="width: 8%">
 <col style="width: 5%">
 <col style="width: 5%">
 </colgroup>
@@ -458,7 +458,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td style="text-align: right;">1</td>
 <td style="text-align: right;">1</td>
 <td style="text-align: right;">3</td>
-<td style="text-align: right;">0</td>
+<td style="text-align: right;">2</td>
 <td style="text-align: right;">18</td>
 <td style="text-align: right;">0</td>
 </tr>
@@ -645,6 +645,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td style="text-align: right;">0</td>
 </tr>
 <tr class="even">
+<td style="text-align: left;">sio_cetacean-sightings</td>
+<td style="text-align: left;">obs</td>
+<td style="text-align: left;">groups</td>
+<td style="text-align: left;">NA</td>
+<td style="text-align: left;">transect -&gt; sighting</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
 <td style="text-align: left;">sio_mesopelagic-fish</td>
 <td style="text-align: left;">obs</td>
 <td style="text-align: left;">point</td>
@@ -657,7 +670,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td style="text-align: right;">4</td>
 <td style="text-align: right;">0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">sio_pic-zooplankton</td>
 <td style="text-align: left;">obs</td>
 <td style="text-align: left;">point</td>
@@ -670,7 +683,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td style="text-align: right;">3</td>
 <td style="text-align: right;">0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">swfsc_cufes</td>
 <td style="text-align: left;">obs</td>
 <td style="text-align: left;">trajectory</td>
@@ -683,7 +696,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td style="text-align: right;">16</td>
 <td style="text-align: right;">0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">swfsc_ichthyo</td>
 <td style="text-align: left;">obs</td>
 <td style="text-align: left;">groups</td>
@@ -749,7 +762,7 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <td style="text-align: left;">calcofi_dic</td>
 <td style="text-align: left;">bottle</td>
 <td style="text-align: right;">0</td>
-<td style="text-align: right;">27</td>
+<td style="text-align: right;">17</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">cdfw_dungeness-crab</td>
@@ -881,7 +894,7 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <span id="cb27-32"><a href="#cb27-32" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">glue</span>(<span class="st">"fingerprinted {length(fps)} dataset(s)</span><span class="sc">\n</span><span class="st">"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>fingerprinted 19 dataset(s)</code></pre>
+<pre><code>fingerprinted 20 dataset(s)</code></pre>
 </div>
 </div>
 </section>
@@ -1260,7 +1273,7 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>}))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <ul>
-<li><code>calcofi_2022-edna</code>: rebuilding — changed: code:publish_netcdf.R, code:publish_to-netcdf.qmd, data:sample, data:sample_measurement, data:taxon, meta:plan- <strong><code>calcofi_2022-edna</code></strong> (point): 74 points, 3 measurement variables, 0 MB- <code>calcofi_bottle</code>: rebuilding — changed: data:dataset, data:obs, data:obs_attribute, data:sample_measurement, meta:meta, meta:plan, meta:var_meta- <code>calcofi_bottle</code>/ammonia: 61 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/chlorophyll_a: 155 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/nitrate: 287 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/nitrite: 210 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/oxygen_ml_l: 255 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/oxygen_saturation: 89 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/oxygen_umol_kg: 80 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/phaeopigment: 151 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/phosphate: 206 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/r_ammonium: 70 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/r_dynamic_height: 3444 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/r_oxygen_umol_kg: 80 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/r_salinity_sva: 3346 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/r_temperature: 3386 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/salinity: 4206 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/sigma_theta: 1674 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/silicate: 210 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/temperature: 3387 bin(s) with no parent occurrence, published with parent_index = -1- <strong><code>calcofi_bottle</code></strong> (groups): cast=35643 bottle=895354 occurrence=556154 ammonia=61 chlorophyll_a=155 nitrate=287 nitrite=210 oxygen_ml_l=255 oxygen_saturation=89 oxygen_umol_kg=80 phaeopigment=151 phosphate=206 r_ammonium=70 r_dynamic_height=3444 r_oxygen_umol_kg=80 r_salinity_sva=3346 r_temperature=3386 salinity=4206 sigma_theta=1674 silicate=210 temperature=3387, 352.5 MB- <code>calcofi_ctd-cast</code>: rebuilding — changed: code:publish_netcdf.R, code:publish_to-netcdf.qmd, data:dataset, data:obs, data:sample, meta:meta, meta:plan- <strong><code>calcofi_ctd-cast</code></strong> (profile): 9933 profile instances, 704318 observations, 44 measurement variables, 243.9 MB- <code>calcofi_dic</code>: rebuilding — changed: data:dataset, data:obs, data:sample, meta:meta- <code>calcofi_dic</code>: 161 grain group(s) held more rows than measurement types — duplicate values collapsed- <strong><code>calcofi_dic</code></strong> (point): 4048 points, 4 measurement variables, 1 MB- <code>calcofi_mets</code>: rebuilding — changed: data:obs, data:sample, meta:plan, meta:var_meta- <strong><code>calcofi_mets</code></strong> (trajectory): 52 trajectory instances, 81934 observations, 21 measurement variables, 20.7 MB- <code>calcofi_phyllosoma</code>: rebuilding — changed: code:publish_netcdf.R, code:publish_to-netcdf.qmd, data:dataset, data:obs_attribute, data:sample_measurement, data:taxon, meta:meta, meta:plan, meta:var_meta- <strong><code>calcofi_phyllosoma</code></strong> (point): 1859 points, 1 measurement variables, 0.8 MB- <code>calcofi_phytoplankton</code>: rebuilding — changed: data:taxon- <code>calcofi_phytoplankton</code>: 12210 grain group(s) held more rows than measurement types — duplicate values collapsed- <strong><code>calcofi_phytoplankton</code></strong> (point): 120168 points, 1 measurement variables, 33.9 MB- <code>cce-lter_euphausiids</code>: rebuilding — changed: code:publish_netcdf.R, code:publish_to-netcdf.qmd, data:dataset, data:obs, data:obs_attribute, data:sample, data:taxon, meta:meta, meta:plan- <strong><code>cce-lter_euphausiids</code></strong> (point): 1683450 points, 1 measurement variables, 667.9 MB- <code>cce-lter_iron</code>: rebuilding — changed: code:publish_netcdf.R, code:publish_to-netcdf.qmd, data:dataset, data:obs, data:sample, meta:meta- <strong><code>cce-lter_iron</code></strong> (point): 170 points, 1 measurement variables, 0.1 MB- <code>cce-lter_picoplankton-bacteria</code>: rebuilding — changed: code:publish_netcdf.R, code:publish_to-netcdf.qmd, data:obs, data:sample, data:taxon- <strong><code>cce-lter_picoplankton-bacteria</code></strong> (point): 60802 points, 1 measurement variables, 20.9 MB- <code>cce-lter_zoodb</code>: rebuilding — changed: code:publish_netcdf.R, code:publish_to-netcdf.qmd, data:dataset, data:obs, data:obs_attribute, data:sample, data:sample_measurement, data:taxon, meta:meta, meta:plan, meta:var_meta- <code>cce-lter_zoodb</code>/cruise_label: 506 bin(s) with no parent occurrence, published with parent_index = -1- <code>cce-lter_zoodb</code>/date_label: 155 bin(s) with no parent occurrence, published with parent_index = -1- <code>cce-lter_zoodb</code>/region: 506 bin(s) with no parent occurrence, published with parent_index = -1- <strong><code>cce-lter_zoodb</code></strong> (groups): region_pool=155 tow=351 occurrence=10316 cruise_label=506 date_label=155 region=506, 1.9 MB- <code>cce-lter_zooscan</code>: rebuilding — changed: code:publish_netcdf.R, code:publish_to-netcdf.qmd, data:dataset, data:obs, data:sample, data:sample_measurement, data:taxon, meta:meta, meta:plan- <strong><code>cce-lter_zooscan</code></strong> (point): 34109 points, 4 measurement variables, 12.5 MB- <code>cdfw_dungeness-crab</code>: rebuilding — changed: code:publish_netcdf.R, code:publish_to-netcdf.qmd, data:obs, data:obs_attribute, data:sample, data:taxon, meta:plan, meta:var_meta- <code>cdfw_dungeness-crab</code>/sample_comment: 169 bin(s) with no parent occurrence, published with parent_index = -1- <strong><code>cdfw_dungeness-crab</code></strong> (groups): subsample=310 tow=204 occurrence=1446 carapace_length=26 sample_comment=169 specimen_check=5 taxa_description=455, 0.6 MB- <code>farallon_bird-mammal</code>: rebuilding — changed: data:dataset, data:obs, data:obs_attribute, data:taxon, meta:meta- <code>farallon_bird-mammal</code>: 80 grain group(s) held more rows than measurement types — duplicate values collapsed- <strong><code>farallon_bird-mammal</code></strong> (point): 69492 points, 1 measurement variables, 23.9 MB- <code>sccoos_ifcb-ctd</code>: rebuilding — no previous build- <strong><code>sccoos_ifcb-ctd</code></strong> (point): 18734 points, 2 measurement variables, 6.6 MB- <code>sio_mesopelagic-fish</code>: rebuilding — changed: code:publish_netcdf.R, code:publish_to-netcdf.qmd, data:dataset, data:sample_measurement, data:taxon, meta:meta, meta:plan, meta:var_meta- <strong><code>sio_mesopelagic-fish</code></strong> (point): 1393 points, 1 measurement variables, 0.5 MB- <code>sio_pic-zooplankton</code>: rebuilding — changed: code:publish_netcdf.R, code:publish_to-netcdf.qmd, data:dataset, data:sample, data:sample_measurement, meta:meta, meta:plan- <strong><code>sio_pic-zooplankton</code></strong> (point): 82343 points, 0 measurement variables, 17.6 MB- <code>swfsc_cufes</code>: rebuilding — changed: code:publish_netcdf.R, code:publish_to-netcdf.qmd, data:dataset, data:sample_measurement, data:taxon, meta:meta, meta:plan, meta:var_meta- <strong><code>swfsc_cufes</code></strong> (trajectory): 85 trajectory instances, 275081 observations, 2 measurement variables, 79.8 MB- <code>swfsc_ichthyo</code>: rebuilding — changed: code:publish_netcdf.R, code:publish_to-netcdf.qmd, data:dataset, data:obs, data:obs_attribute, data:sample, data:sample_measurement, data:taxon, meta:meta, meta:plan, meta:var_meta- <strong><code>swfsc_ichthyo</code></strong> (groups): site=57124 tow=74495 net=76777 occurrence=489381 body_length=242800 species_code=32855 stage=122742, 226.2 MB</li>
+<li><code>calcofi_2022-edna</code>: rebuilding — changed: data:dataset, data:obs, data:obs_attribute, data:taxon, meta:meta, meta:plan- <strong><code>calcofi_2022-edna</code></strong> (point): 74 points, 3 measurement variables, 0 MB- <code>calcofi_bottle</code>: rebuilding — changed: data:obs, data:sample- <code>calcofi_bottle</code>/ammonia: 61 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/chlorophyll_a: 155 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/nitrate: 287 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/nitrite: 210 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/oxygen_ml_l: 255 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/oxygen_saturation: 89 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/oxygen_umol_kg: 80 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/phaeopigment: 151 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/phosphate: 206 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/r_ammonium: 70 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/r_dynamic_height: 3444 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/r_oxygen_umol_kg: 80 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/r_salinity_sva: 3346 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/r_temperature: 3386 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/salinity: 4206 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/sigma_theta: 1674 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/silicate: 210 bin(s) with no parent occurrence, published with parent_index = -1- <code>calcofi_bottle</code>/temperature: 3387 bin(s) with no parent occurrence, published with parent_index = -1- <strong><code>calcofi_bottle</code></strong> (groups): cast=35643 bottle=895354 occurrence=556154 ammonia=61 chlorophyll_a=155 nitrate=287 nitrite=210 oxygen_ml_l=255 oxygen_saturation=89 oxygen_umol_kg=80 phaeopigment=151 phosphate=206 r_ammonium=70 r_dynamic_height=3444 r_oxygen_umol_kg=80 r_salinity_sva=3346 r_temperature=3386 salinity=4206 sigma_theta=1674 silicate=210 temperature=3387, 352.5 MB- <code>calcofi_ctd-cast</code>: rebuilding — changed: data:obs, data:sample- <strong><code>calcofi_ctd-cast</code></strong> (profile): 9935 profile instances, 704402 observations, 44 measurement variables, 244 MB- <code>calcofi_dic</code>: rebuilding — changed: data:obs, data:sample- <code>calcofi_dic</code>: 161 grain group(s) held more rows than measurement types — duplicate values collapsed- <strong><code>calcofi_dic</code></strong> (point): 4048 points, 4 measurement variables, 1 MB- <strong><code>calcofi_mets</code></strong> (trajectory): unchanged since v2026.12.19 — reused (20.7 MB)- <code>calcofi_phyllosoma</code>: rebuilding — changed: data:taxon- <strong><code>calcofi_phyllosoma</code></strong> (point): 1859 points, 1 measurement variables, 0.8 MB- <code>calcofi_phytoplankton</code>: rebuilding — changed: data:taxon- <code>calcofi_phytoplankton</code>: 12210 grain group(s) held more rows than measurement types — duplicate values collapsed- <strong><code>calcofi_phytoplankton</code></strong> (point): 120168 points, 1 measurement variables, 33.9 MB- <code>cce-lter_euphausiids</code>: rebuilding — changed: data:taxon- <strong><code>cce-lter_euphausiids</code></strong> (point): 1683450 points, 1 measurement variables, 667.9 MB- <strong><code>cce-lter_iron</code></strong> (point): unchanged since v2026.12.19 — reused (0.1 MB)- <code>cce-lter_picoplankton-bacteria</code>: rebuilding — changed: data:taxon- <strong><code>cce-lter_picoplankton-bacteria</code></strong> (point): 60802 points, 1 measurement variables, 20.9 MB- <code>cce-lter_zoodb</code>: rebuilding — changed: data:obs, data:sample, data:taxon- <code>cce-lter_zoodb</code>/cruise_label: 506 bin(s) with no parent occurrence, published with parent_index = -1- <code>cce-lter_zoodb</code>/date_label: 155 bin(s) with no parent occurrence, published with parent_index = -1- <code>cce-lter_zoodb</code>/region: 506 bin(s) with no parent occurrence, published with parent_index = -1- <strong><code>cce-lter_zoodb</code></strong> (groups): region_pool=155 tow=351 occurrence=10316 cruise_label=506 date_label=155 region=506, 1.9 MB- <code>cce-lter_zooscan</code>: rebuilding — changed: data:taxon- <strong><code>cce-lter_zooscan</code></strong> (point): 34109 points, 4 measurement variables, 12.5 MB- <code>cdfw_dungeness-crab</code>: rebuilding — changed: data:taxon- <code>cdfw_dungeness-crab</code>/sample_comment: 169 bin(s) with no parent occurrence, published with parent_index = -1- <strong><code>cdfw_dungeness-crab</code></strong> (groups): subsample=310 tow=204 occurrence=1446 carapace_length=26 sample_comment=169 specimen_check=5 taxa_description=455, 0.6 MB- <code>farallon_bird-mammal</code>: rebuilding — changed: data:dataset, data:obs, data:obs_attribute, data:taxon, meta:meta- <code>farallon_bird-mammal</code>: 80 grain group(s) held more rows than measurement types — duplicate values collapsed- <strong><code>farallon_bird-mammal</code></strong> (point): 68153 points, 1 measurement variables, 23.4 MB- <code>sccoos_ifcb-ctd</code>: rebuilding — changed: data:taxon- <strong><code>sccoos_ifcb-ctd</code></strong> (point): 18734 points, 2 measurement variables, 6.6 MB- <code>sio_cetacean-sightings</code>: rebuilding — no previous build- <code>sio_cetacean-sightings</code>/beaufort: 5374 bin(s) with no parent occurrence, published with parent_index = -1- <code>sio_cetacean-sightings</code>/behavior: 8179 bin(s) with no parent occurrence, published with parent_index = -1- <code>sio_cetacean-sightings</code>/calf_count: 2553 bin(s) with no parent occurrence, published with parent_index = -1- <code>sio_cetacean-sightings</code>/effort_status: 5419 bin(s) with no parent occurrence, published with parent_index = -1- <code>sio_cetacean-sightings</code>/group_size_max: 4689 bin(s) with no parent occurrence, published with parent_index = -1- <code>sio_cetacean-sightings</code>/group_size_min: 4683 bin(s) with no parent occurrence, published with parent_index = -1- <code>sio_cetacean-sightings</code>/perp_distance: 5364 bin(s) with no parent occurrence, published with parent_index = -1- <code>sio_cetacean-sightings</code>/radial_distance: 5374 bin(s) with no parent occurrence, published with parent_index = -1- <code>sio_cetacean-sightings</code>/sighting_angle: 5408 bin(s) with no parent occurrence, published with parent_index = -1- <strong><code>sio_cetacean-sightings</code></strong> (groups): transect=3431 sighting=5421 occurrence=5419 beaufort=5374 behavior=8179 calf_count=2553 effort_status=5419 group_size_max=4689 group_size_min=4683 perp_distance=5364 radial_distance=5374 sighting_angle=5408, 7.2 MB- <code>sio_mesopelagic-fish</code>: rebuilding — changed: data:taxon- <strong><code>sio_mesopelagic-fish</code></strong> (point): 1393 points, 1 measurement variables, 0.5 MB- <strong><code>sio_pic-zooplankton</code></strong> (point): unchanged since v2026.12.19 — reused (17.6 MB)- <code>swfsc_cufes</code>: rebuilding — changed: data:taxon- <strong><code>swfsc_cufes</code></strong> (trajectory): 85 trajectory instances, 275081 observations, 2 measurement variables, 79.8 MB- <code>swfsc_ichthyo</code>: rebuilding — changed: data:taxon- <strong><code>swfsc_ichthyo</code></strong> (groups): site=57124 tow=74495 net=76777 occurrence=489381 body_length=242800 species_code=32855 stage=122742, 226.2 MB</li>
 </ul>
 <details class="code-fold">
 <summary>Code</summary>
@@ -1311,8 +1324,8 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <td style="text-align: left;">calcofi_ctd-cast</td>
 <td style="text-align: left;">profile</td>
 <td style="text-align: left;">profile</td>
-<td style="text-align: right;">243.9</td>
-<td style="text-align: left;">9933 profile instances, 704318 observations, 44 measurement variables</td>
+<td style="text-align: right;">244.0</td>
+<td style="text-align: left;">9935 profile instances, 704402 observations, 44 measurement variables</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">calcofi_dic</td>
@@ -1326,7 +1339,7 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <td style="text-align: left;">trajectory</td>
 <td style="text-align: left;">trajectory</td>
 <td style="text-align: right;">20.7</td>
-<td style="text-align: left;">52 trajectory instances, 81934 observations, 21 measurement variables</td>
+<td style="text-align: left;">reused (built from v2026.12.19)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">calcofi_phyllosoma</td>
@@ -1354,7 +1367,7 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <td style="text-align: left;">point</td>
 <td style="text-align: left;">point</td>
 <td style="text-align: right;">0.1</td>
-<td style="text-align: left;">170 points, 1 measurement variables</td>
+<td style="text-align: left;">reused (built from v2026.12.19)</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">cce-lter_picoplankton-bacteria</td>
@@ -1388,8 +1401,8 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <td style="text-align: left;">farallon_bird-mammal</td>
 <td style="text-align: left;">point</td>
 <td style="text-align: left;">point</td>
-<td style="text-align: right;">23.9</td>
-<td style="text-align: left;">69492 points, 1 measurement variables</td>
+<td style="text-align: right;">23.4</td>
+<td style="text-align: left;">68153 points, 1 measurement variables</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">sccoos_ifcb-ctd</td>
@@ -1399,27 +1412,34 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <td style="text-align: left;">18734 points, 2 measurement variables</td>
 </tr>
 <tr class="even">
+<td style="text-align: left;">sio_cetacean-sightings</td>
+<td style="text-align: left;">groups</td>
+<td style="text-align: left;">NA</td>
+<td style="text-align: right;">7.2</td>
+<td style="text-align: left;">transect=3431 sighting=5421 occurrence=5419 beaufort=5374 behavior=8179 calf_count=2553 effort_status=5419 group_size_max=4689 group_size_min=4683 perp_distance=5364 radial_distance=5374 sighting_angle=5408</td>
+</tr>
+<tr class="odd">
 <td style="text-align: left;">sio_mesopelagic-fish</td>
 <td style="text-align: left;">point</td>
 <td style="text-align: left;">point</td>
 <td style="text-align: right;">0.5</td>
 <td style="text-align: left;">1393 points, 1 measurement variables</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">sio_pic-zooplankton</td>
 <td style="text-align: left;">point</td>
 <td style="text-align: left;">point</td>
 <td style="text-align: right;">17.6</td>
-<td style="text-align: left;">82343 points, 0 measurement variables</td>
+<td style="text-align: left;">reused (built from v2026.12.19)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">swfsc_cufes</td>
 <td style="text-align: left;">trajectory</td>
 <td style="text-align: left;">trajectory</td>
 <td style="text-align: right;">79.8</td>
 <td style="text-align: left;">85 trajectory instances, 275081 observations, 2 measurement variables</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">swfsc_ichthyo</td>
 <td style="text-align: left;">groups</td>
 <td style="text-align: left;">NA</td>
@@ -1475,7 +1495,7 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <span id="cb36-23"><a href="#cb36-23" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> <span class="cf">if</span> (DO_SUPPLEMENTAL) <span class="fu">cat</span>(<span class="fu">glue</span>(<span class="st">"</span><span class="sc">\n</span><span class="st">- `calcofi_ctd-cast_full.nc`: rebuilding — {dec_full$reason}</span><span class="sc">\n</span><span class="st">"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <ul>
-<li><code>calcofi_ctd-cast_full.nc</code>: rebuilding — changed: data:obs_ctd_full, meta:meta, meta:var_meta</li>
+<li><code>calcofi_ctd-cast_full.nc</code>: rebuilding — changed: data:obs_ctd_full, meta:var_meta</li>
 </ul>
 <details class="code-fold">
 <summary>Code</summary>
@@ -1515,7 +1535,7 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <span id="cb39-13"><a href="#cb39-13" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">glue</span>(<span class="st">"</span><span class="sc">\n</span><span class="st">- profiles: {N_PROF}, depth levels: {N_LEV}</span><span class="sc">\n</span><span class="st">"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <ul>
-<li>profiles: 19848, depth levels: 8531617</li>
+<li>profiles: 19852, depth levels: 8532673</li>
 </ul>
 <details class="code-fold">
 <summary>Code</summary>
@@ -1570,7 +1590,7 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <span id="cb40-49"><a href="#cb40-49" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">glue</span>(<span class="st">"</span><span class="sc">\n</span><span class="st">- wrote `{basename(FULL_NC)}` ({round(file.size(FULL_NC)/1048576, 1)} MB)</span><span class="sc">\n</span><span class="st">"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <ul>
-<li>wrote <code>calcofi_ctd-cast_full.nc</code> (3648.1 MB)</li>
+<li>wrote <code>calcofi_ctd-cast_full.nc</code> (3648.6 MB)</li>
 </ul>
 <details class="code-fold">
 <summary>Code</summary>
@@ -1768,8 +1788,8 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <tr class="odd">
 <td style="text-align: left;">cce-lter_zoodb</td>
 <td style="text-align: left;">NA</td>
-<td style="text-align: right;">37</td>
-<td style="text-align: right;">12</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">11</td>
 <td style="text-align: left;">NA</td>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;">TRUE</td>
@@ -1821,6 +1841,17 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <td style="text-align: left;">TRUE</td>
 </tr>
 <tr class="even">
+<td style="text-align: left;">sio_cetacean-sightings</td>
+<td style="text-align: left;">NA</td>
+<td style="text-align: right;">75</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: left;">NA</td>
+<td style="text-align: left;">TRUE</td>
+<td style="text-align: left;">TRUE</td>
+<td style="text-align: left;">TRUE</td>
+<td style="text-align: left;">TRUE</td>
+</tr>
+<tr class="odd">
 <td style="text-align: left;">sio_mesopelagic-fish</td>
 <td style="text-align: left;">point</td>
 <td style="text-align: right;">10</td>
@@ -1831,7 +1862,7 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;">TRUE</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">sio_pic-zooplankton</td>
 <td style="text-align: left;">point</td>
 <td style="text-align: right;">7</td>
@@ -1842,7 +1873,7 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;">TRUE</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">swfsc_cufes</td>
 <td style="text-align: left;">trajectory</td>
 <td style="text-align: right;">12</td>
@@ -1853,7 +1884,7 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;">TRUE</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">swfsc_ichthyo</td>
 <td style="text-align: left;">NA</td>
 <td style="text-align: right;">67</td>
@@ -1864,7 +1895,7 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <td style="text-align: left;">TRUE</td>
 <td style="text-align: left;">TRUE</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">calcofi_ctd-cast_full</td>
 <td style="text-align: left;">profile</td>
 <td style="text-align: right;">62</td>
@@ -1934,7 +1965,7 @@ levels with unresolved or cross-dataset parents:</code></pre>
 </details>
 <div class="cell-output-display">
 <table class="caption-top table table-sm table-striped small">
-<caption>netCDF: 20 of 20 file(s) would upload for v2026.12.19</caption>
+<caption>netCDF: 18 of 21 file(s) would upload for v2026.12.22</caption>
 <colgroup>
 <col style="width: 14%">
 <col style="width: 3%">
@@ -1957,162 +1988,170 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <tr class="odd">
 <td style="text-align: left;">calcofi_2022-edna</td>
 <td style="text-align: right;">0.0</td>
-<td style="text-align: left;">3ab80a1548ef</td>
+<td style="text-align: left;">124038fecc8c</td>
 <td style="text-align: left;">upload</td>
-<td style="text-align: left;">v2026.12.19</td>
-<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_2022-edna/3ab80a1548ef59ba3c42007c/calcofi_2022-edna.nc</td>
+<td style="text-align: left;">v2026.12.22</td>
+<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_2022-edna/124038fecc8c87fdcfc9f5aa/calcofi_2022-edna.nc</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">calcofi_bottle</td>
 <td style="text-align: right;">369.6</td>
-<td style="text-align: left;">7938dd3ffba7</td>
+<td style="text-align: left;">9152b0aa5b0d</td>
 <td style="text-align: left;">upload</td>
-<td style="text-align: left;">v2026.12.19</td>
-<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_bottle/7938dd3ffba7c67aeaa1e4a3/calcofi_bottle.nc</td>
+<td style="text-align: left;">v2026.12.22</td>
+<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_bottle/9152b0aa5b0d1b09f37fd99b/calcofi_bottle.nc</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">calcofi_ctd-cast</td>
 <td style="text-align: right;">255.8</td>
-<td style="text-align: left;">fbd10d9882e6</td>
+<td style="text-align: left;">31b4e14bf99c</td>
 <td style="text-align: left;">upload</td>
-<td style="text-align: left;">v2026.12.19</td>
-<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_ctd-cast/fbd10d9882e6fdcf4376aeb1/calcofi_ctd-cast.nc</td>
+<td style="text-align: left;">v2026.12.22</td>
+<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_ctd-cast/31b4e14bf99c872a1af83342/calcofi_ctd-cast.nc</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">calcofi_dic</td>
 <td style="text-align: right;">1.1</td>
-<td style="text-align: left;">af501158ea67</td>
+<td style="text-align: left;">c6ae77e69fd2</td>
 <td style="text-align: left;">upload</td>
-<td style="text-align: left;">v2026.12.19</td>
-<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_dic/af501158ea6736403507ae9c/calcofi_dic.nc</td>
+<td style="text-align: left;">v2026.12.22</td>
+<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_dic/c6ae77e69fd27803c513bf5e/calcofi_dic.nc</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">calcofi_mets</td>
 <td style="text-align: right;">21.7</td>
 <td style="text-align: left;">5bfcaf46455a</td>
-<td style="text-align: left;">upload</td>
+<td style="text-align: left;">exists</td>
 <td style="text-align: left;">v2026.12.19</td>
 <td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_mets/5bfcaf46455aa35db0c64d97/calcofi_mets.nc</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">calcofi_phyllosoma</td>
 <td style="text-align: right;">0.8</td>
-<td style="text-align: left;">6d2f38815941</td>
+<td style="text-align: left;">24b9e44ce20a</td>
 <td style="text-align: left;">upload</td>
-<td style="text-align: left;">v2026.12.19</td>
-<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_phyllosoma/6d2f388159418e97b1aca173/calcofi_phyllosoma.nc</td>
+<td style="text-align: left;">v2026.12.22</td>
+<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_phyllosoma/24b9e44ce20ae516a3a4ddf3/calcofi_phyllosoma.nc</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">calcofi_phytoplankton</td>
 <td style="text-align: right;">35.6</td>
-<td style="text-align: left;">b1d740f26b78</td>
+<td style="text-align: left;">4f760d58e0e9</td>
 <td style="text-align: left;">upload</td>
-<td style="text-align: left;">v2026.12.19</td>
-<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_phytoplankton/b1d740f26b78e3b5a1cc519f/calcofi_phytoplankton.nc</td>
+<td style="text-align: left;">v2026.12.22</td>
+<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_phytoplankton/4f760d58e0e9e9242fb06d2d/calcofi_phytoplankton.nc</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">cce-lter_euphausiids</td>
 <td style="text-align: right;">700.3</td>
-<td style="text-align: left;">0842f8f57ec4</td>
+<td style="text-align: left;">c2de250a8aba</td>
 <td style="text-align: left;">upload</td>
-<td style="text-align: left;">v2026.12.19</td>
-<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_euphausiids/0842f8f57ec49ee5218423d3/cce-lter_euphausiids.nc</td>
+<td style="text-align: left;">v2026.12.22</td>
+<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_euphausiids/c2de250a8abaa0fe55335c55/cce-lter_euphausiids.nc</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">cce-lter_iron</td>
 <td style="text-align: right;">0.1</td>
 <td style="text-align: left;">231647e6450d</td>
-<td style="text-align: left;">upload</td>
+<td style="text-align: left;">exists</td>
 <td style="text-align: left;">v2026.12.19</td>
 <td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_iron/231647e6450df452d8d02251/cce-lter_iron.nc</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">cce-lter_picoplankton-bacteria</td>
 <td style="text-align: right;">21.9</td>
-<td style="text-align: left;">ad18635c1050</td>
+<td style="text-align: left;">38c5ccbf4fdc</td>
 <td style="text-align: left;">upload</td>
-<td style="text-align: left;">v2026.12.19</td>
-<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_picoplankton-bacteria/ad18635c1050d2caf5eb3777/cce-lter_picoplankton-bacteria.nc</td>
+<td style="text-align: left;">v2026.12.22</td>
+<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_picoplankton-bacteria/38c5ccbf4fdc3e13473eba2d/cce-lter_picoplankton-bacteria.nc</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">cce-lter_zoodb</td>
 <td style="text-align: right;">2.0</td>
-<td style="text-align: left;">bdc884d0548c</td>
+<td style="text-align: left;">4552fd3daa90</td>
 <td style="text-align: left;">upload</td>
-<td style="text-align: left;">v2026.12.19</td>
-<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_zoodb/bdc884d0548c0de14653b1d3/cce-lter_zoodb.nc</td>
+<td style="text-align: left;">v2026.12.22</td>
+<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_zoodb/4552fd3daa904279090eb236/cce-lter_zoodb.nc</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">cce-lter_zooscan</td>
 <td style="text-align: right;">13.1</td>
-<td style="text-align: left;">c98c670e96f3</td>
+<td style="text-align: left;">c905f94d3f35</td>
 <td style="text-align: left;">upload</td>
-<td style="text-align: left;">v2026.12.19</td>
-<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_zooscan/c98c670e96f3e0afc234c848/cce-lter_zooscan.nc</td>
+<td style="text-align: left;">v2026.12.22</td>
+<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_zooscan/c905f94d3f3561516538ef07/cce-lter_zooscan.nc</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">cdfw_dungeness-crab</td>
 <td style="text-align: right;">0.6</td>
-<td style="text-align: left;">801fee565f7b</td>
+<td style="text-align: left;">dd837ef72230</td>
 <td style="text-align: left;">upload</td>
-<td style="text-align: left;">v2026.12.19</td>
-<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/cdfw_dungeness-crab/801fee565f7b8de4c8d1168b/cdfw_dungeness-crab.nc</td>
+<td style="text-align: left;">v2026.12.22</td>
+<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/cdfw_dungeness-crab/dd837ef72230aa8559930d40/cdfw_dungeness-crab.nc</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">farallon_bird-mammal</td>
-<td style="text-align: right;">25.0</td>
-<td style="text-align: left;">f12434226796</td>
+<td style="text-align: right;">24.6</td>
+<td style="text-align: left;">2b64c05bd410</td>
 <td style="text-align: left;">upload</td>
-<td style="text-align: left;">v2026.12.19</td>
-<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/farallon_bird-mammal/f12434226796dd4a0ad53c28/farallon_bird-mammal.nc</td>
+<td style="text-align: left;">v2026.12.22</td>
+<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/farallon_bird-mammal/2b64c05bd410f8be76295aa1/farallon_bird-mammal.nc</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">sccoos_ifcb-ctd</td>
 <td style="text-align: right;">6.9</td>
-<td style="text-align: left;">35f2d04d502a</td>
+<td style="text-align: left;">be2dfee21f32</td>
 <td style="text-align: left;">upload</td>
-<td style="text-align: left;">v2026.12.19</td>
-<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/sccoos_ifcb-ctd/35f2d04d502a24f98f21562b/sccoos_ifcb-ctd.nc</td>
+<td style="text-align: left;">v2026.12.22</td>
+<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/sccoos_ifcb-ctd/be2dfee21f324ba7e607d361/sccoos_ifcb-ctd.nc</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;">sio_mesopelagic-fish</td>
-<td style="text-align: right;">0.5</td>
-<td style="text-align: left;">2ec9f7781ef7</td>
+<td style="text-align: left;">sio_cetacean-sightings</td>
+<td style="text-align: right;">7.6</td>
+<td style="text-align: left;">988d07e9011d</td>
 <td style="text-align: left;">upload</td>
-<td style="text-align: left;">v2026.12.19</td>
-<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/sio_mesopelagic-fish/2ec9f7781ef73f75a2ab5187/sio_mesopelagic-fish.nc</td>
+<td style="text-align: left;">v2026.12.22</td>
+<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/sio_cetacean-sightings/988d07e9011ddf5f7f1a520c/sio_cetacean-sightings.nc</td>
 </tr>
 <tr class="odd">
+<td style="text-align: left;">sio_mesopelagic-fish</td>
+<td style="text-align: right;">0.5</td>
+<td style="text-align: left;">77b1b269f205</td>
+<td style="text-align: left;">upload</td>
+<td style="text-align: left;">v2026.12.22</td>
+<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/sio_mesopelagic-fish/77b1b269f205a4e4ee17b814/sio_mesopelagic-fish.nc</td>
+</tr>
+<tr class="even">
 <td style="text-align: left;">sio_pic-zooplankton</td>
 <td style="text-align: right;">18.5</td>
 <td style="text-align: left;">ebf16c405a72</td>
-<td style="text-align: left;">upload</td>
+<td style="text-align: left;">exists</td>
 <td style="text-align: left;">v2026.12.19</td>
 <td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/sio_pic-zooplankton/ebf16c405a72657bfe7a0056/sio_pic-zooplankton.nc</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">swfsc_cufes</td>
 <td style="text-align: right;">83.7</td>
-<td style="text-align: left;">7696a970bd1e</td>
+<td style="text-align: left;">13cbd4919575</td>
 <td style="text-align: left;">upload</td>
-<td style="text-align: left;">v2026.12.19</td>
-<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/swfsc_cufes/7696a970bd1e9d17cae1b993/swfsc_cufes.nc</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">swfsc_ichthyo</td>
-<td style="text-align: right;">237.2</td>
-<td style="text-align: left;">29e2ec58cc50</td>
-<td style="text-align: left;">upload</td>
-<td style="text-align: left;">v2026.12.19</td>
-<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/swfsc_ichthyo/29e2ec58cc50f69f2c6013fd/swfsc_ichthyo.nc</td>
+<td style="text-align: left;">v2026.12.22</td>
+<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/swfsc_cufes/13cbd491957510d23d31b673/swfsc_cufes.nc</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;">calcofi_ctd-cast_full</td>
-<td style="text-align: right;">3825.3</td>
-<td style="text-align: left;">8ead3172e851</td>
+<td style="text-align: left;">swfsc_ichthyo</td>
+<td style="text-align: right;">237.2</td>
+<td style="text-align: left;">0cff729b9cbc</td>
 <td style="text-align: left;">upload</td>
-<td style="text-align: left;">v2026.12.19</td>
-<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_ctd-cast_full/8ead3172e851038914f8bfe0/calcofi_ctd-cast_full.nc</td>
+<td style="text-align: left;">v2026.12.22</td>
+<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/swfsc_ichthyo/0cff729b9cbc02a1b1fcc12a/swfsc_ichthyo.nc</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">calcofi_ctd-cast_full</td>
+<td style="text-align: right;">3825.8</td>
+<td style="text-align: left;">8b516396013c</td>
+<td style="text-align: left;">upload</td>
+<td style="text-align: left;">v2026.12.22</td>
+<td style="text-align: left;">https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_ctd-cast_full/8b516396013c0a55d70661f1/calcofi_ctd-cast_full.nc</td>
 </tr>
 </tbody>
 </table>
@@ -2139,7 +2178,7 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <span id="cb46-13"><a href="#cb46-13" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <ul>
-<li><code>calcofi_2022-edna</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_2022-edna/3ab80a1548ef59ba3c42007c/calcofi_2022-edna.nc- <code>calcofi_bottle</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_bottle/7938dd3ffba7c67aeaa1e4a3/calcofi_bottle.nc- <code>calcofi_ctd-cast</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_ctd-cast/fbd10d9882e6fdcf4376aeb1/calcofi_ctd-cast.nc- <code>calcofi_dic</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_dic/af501158ea6736403507ae9c/calcofi_dic.nc- <code>calcofi_mets</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_mets/5bfcaf46455aa35db0c64d97/calcofi_mets.nc- <code>calcofi_phyllosoma</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_phyllosoma/6d2f388159418e97b1aca173/calcofi_phyllosoma.nc- <code>calcofi_phytoplankton</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_phytoplankton/b1d740f26b78e3b5a1cc519f/calcofi_phytoplankton.nc- <code>cce-lter_euphausiids</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_euphausiids/0842f8f57ec49ee5218423d3/cce-lter_euphausiids.nc- <code>cce-lter_iron</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_iron/231647e6450df452d8d02251/cce-lter_iron.nc- <code>cce-lter_picoplankton-bacteria</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_picoplankton-bacteria/ad18635c1050d2caf5eb3777/cce-lter_picoplankton-bacteria.nc- <code>cce-lter_zoodb</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_zoodb/bdc884d0548c0de14653b1d3/cce-lter_zoodb.nc- <code>cce-lter_zooscan</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_zooscan/c98c670e96f3e0afc234c848/cce-lter_zooscan.nc- <code>cdfw_dungeness-crab</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/cdfw_dungeness-crab/801fee565f7b8de4c8d1168b/cdfw_dungeness-crab.nc- <code>farallon_bird-mammal</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/farallon_bird-mammal/f12434226796dd4a0ad53c28/farallon_bird-mammal.nc- <code>sccoos_ifcb-ctd</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/sccoos_ifcb-ctd/35f2d04d502a24f98f21562b/sccoos_ifcb-ctd.nc- <code>sio_mesopelagic-fish</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/sio_mesopelagic-fish/2ec9f7781ef73f75a2ab5187/sio_mesopelagic-fish.nc- <code>sio_pic-zooplankton</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/sio_pic-zooplankton/ebf16c405a72657bfe7a0056/sio_pic-zooplankton.nc- <code>swfsc_cufes</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/swfsc_cufes/7696a970bd1e9d17cae1b993/swfsc_cufes.nc- <code>swfsc_ichthyo</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/swfsc_ichthyo/29e2ec58cc50f69f2c6013fd/swfsc_ichthyo.nc- <code>calcofi_ctd-cast_full</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_ctd-cast_full/8ead3172e851038914f8bfe0/calcofi_ctd-cast_full.nc</li>
+<li><code>calcofi_2022-edna</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_2022-edna/124038fecc8c87fdcfc9f5aa/calcofi_2022-edna.nc- <code>calcofi_bottle</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_bottle/9152b0aa5b0d1b09f37fd99b/calcofi_bottle.nc- <code>calcofi_ctd-cast</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_ctd-cast/31b4e14bf99c872a1af83342/calcofi_ctd-cast.nc- <code>calcofi_dic</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_dic/c6ae77e69fd27803c513bf5e/calcofi_dic.nc- <code>calcofi_mets</code>: upload=FALSE identical_to=v2026.12.19 -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_mets/5bfcaf46455aa35db0c64d97/calcofi_mets.nc- <code>calcofi_phyllosoma</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_phyllosoma/24b9e44ce20ae516a3a4ddf3/calcofi_phyllosoma.nc- <code>calcofi_phytoplankton</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_phytoplankton/4f760d58e0e9e9242fb06d2d/calcofi_phytoplankton.nc- <code>cce-lter_euphausiids</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_euphausiids/c2de250a8abaa0fe55335c55/cce-lter_euphausiids.nc- <code>cce-lter_iron</code>: upload=FALSE identical_to=v2026.12.19 -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_iron/231647e6450df452d8d02251/cce-lter_iron.nc- <code>cce-lter_picoplankton-bacteria</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_picoplankton-bacteria/38c5ccbf4fdc3e13473eba2d/cce-lter_picoplankton-bacteria.nc- <code>cce-lter_zoodb</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_zoodb/4552fd3daa904279090eb236/cce-lter_zoodb.nc- <code>cce-lter_zooscan</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/cce-lter_zooscan/c905f94d3f3561516538ef07/cce-lter_zooscan.nc- <code>cdfw_dungeness-crab</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/cdfw_dungeness-crab/dd837ef72230aa8559930d40/cdfw_dungeness-crab.nc- <code>farallon_bird-mammal</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/farallon_bird-mammal/2b64c05bd410f8be76295aa1/farallon_bird-mammal.nc- <code>sccoos_ifcb-ctd</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/sccoos_ifcb-ctd/be2dfee21f324ba7e607d361/sccoos_ifcb-ctd.nc- <code>sio_cetacean-sightings</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/sio_cetacean-sightings/988d07e9011ddf5f7f1a520c/sio_cetacean-sightings.nc- <code>sio_mesopelagic-fish</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/sio_mesopelagic-fish/77b1b269f205a4e4ee17b814/sio_mesopelagic-fish.nc- <code>sio_pic-zooplankton</code>: upload=FALSE identical_to=v2026.12.19 -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/sio_pic-zooplankton/ebf16c405a72657bfe7a0056/sio_pic-zooplankton.nc- <code>swfsc_cufes</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/swfsc_cufes/13cbd491957510d23d31b673/swfsc_cufes.nc- <code>swfsc_ichthyo</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/swfsc_ichthyo/0cff729b9cbc02a1b1fcc12a/swfsc_ichthyo.nc- <code>calcofi_ctd-cast_full</code>: upload=TRUE identical_to=NA -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/calcofi_ctd-cast_full/8b516396013c0a55d70661f1/calcofi_ctd-cast_full.nc</li>
 </ul>
 <div class="callout callout-style-default callout-warning callout-titled" title="cc_netcdf_publish() does not write the browse pages">
 <div class="callout-header d-flex align-content-center">
@@ -2162,8 +2201,8 @@ levels with unresolved or cross-dataset parents:</code></pre>
 <span id="cb47-3"><a href="#cb47-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="fu">tail</span>(idx, <span class="dv">20</span>), <span class="at">sep =</span> <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>datasets with manifests: calcofi_2022-edna, calcofi_bottle, calcofi_ctd-cast, calcofi_ctd-cast_full, calcofi_dic, calcofi_mets, calcofi_phyllosoma, calcofi_phytoplankton, cce-lter_euphausiids, cce-lter_iron, cce-lter_picoplankton-bacteria, cce-lter_zoodb, cce-lter_zooscan, cdfw_dungeness-crab, farallon_bird-mammal, sccoos_ifcb-ctd, sio_mesopelagic-fish, sio_pic-zooplankton, swfsc_cufes, swfsc_ichthyo
-uploaded 21 pages -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/</code></pre>
+<pre><code>datasets with manifests: calcofi_2022-edna, calcofi_bottle, calcofi_ctd-cast, calcofi_ctd-cast_full, calcofi_dic, calcofi_mets, calcofi_phyllosoma, calcofi_phytoplankton, cce-lter_euphausiids, cce-lter_iron, cce-lter_picoplankton-bacteria, cce-lter_zoodb, cce-lter_zooscan, cdfw_dungeness-crab, farallon_bird-mammal, sccoos_ifcb-ctd, sio_cetacean-sightings, sio_mesopelagic-fish, sio_pic-zooplankton, swfsc_cufes, swfsc_ichthyo
+uploaded 22 pages -&gt; https://storage.calcofi.io/calcofi-files-public/netcdf/</code></pre>
 </div>
 </div>
 <div class="cell">

@@ -1,0 +1,114 @@
+{
+  "type": "Collection",
+  "stac_version": "1.0.0",
+  "stac_extensions": ["https://stac-extensions.github.io/table/v1.2.0/schema.json", "https://stac-extensions.github.io/scientific/v1.0.0/schema.json"],
+  "id": "sio_cetacean-sightings",
+  "title": "CalCOFI Cetacean Visual Line-Transect Sightings",
+  "description": "Cetacean (whale, dolphin, porpoise) sightings and the on-effort visual line-transect survey segments they were made on, from quarterly CalCOFI cruises, 2004-2025. The on-effort product of the Scripps Whale Acoustics Lab (Hildebrand / Baumann-Pickering), quality-controlled by Michaela Alksne for a density-estimation study; off-effort sightings are not included. Each effort segment is published as a path (sample_track: its start, middle and end in position and time, and its length) as well as the midpoint event; each sighting is placed at the animal's position by coordinate geometry from the ship's position, the angle off the bow and the reticle or recorded distance, with the observer's line of sight as its own path and the perpendicular distance, radial distance, angle and Beaufort sea state as attributes. The same cruises also carry the Farallon Institute's seabird and marine mammal survey (farallon_bird-mammal), run by an independent observer team: from the release that includes this dataset, Farallon's cetacean observations on the cruises this survey covers are left out of farallon_bird-mammal, so a cetacean group is counted once (its seals, sea lions and sea otters are kept). Behaviour (primary and other) is published as the labels of the lab's codebook (Slow travel, Feeding, Bowriding, ...); a value outside the codebook is not published.\n",
+  "keywords": ["EARTH SCIENCE > BIOLOGICAL CLASSIFICATION > ANIMALS/VERTEBRATES > MAMMALS", "Marine Turtles, Birds, and Mammals"],
+  "license": "CC-BY-4.0",
+  "providers": [
+    {
+      "name": "Scripps Institution of Oceanography, UC San Diego",
+      "roles": ["producer", "licensor"],
+      "url": "https://scripps.ucsd.edu"
+    },
+    {
+      "name": "CalCOFI",
+      "roles": ["processor", "host"],
+      "url": "https://calcofi.io"
+    }
+  ],
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [-125.7252, 29.8326, -117.1651, 44.4056]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2004-01-01T00:00:00Z",
+          "2025-12-31T23:59:59Z"
+        ]
+      ]
+    }
+  },
+  "sci:doi": "10.5281/zenodo.25310974",
+  "sci:citation": "Alksne, M. N., Thomas, L., Hildebrand, J. A., Jones, J. M., Thayre, B. J., Whitaker, K., & Baumann-Pickering, S. (2026). CalCOFI cetacean visual survey data, 2004-2025 (Version CalCOFI_v1.1) [Data set]. Zenodo. https://doi.org/10.5281/zenodo.25310974",
+  "table:tables": [
+    {
+      "name": "sample",
+      "description": "One row per physical sampling event at its native grain (site, tow, net, subsample, cast, bottle, water, filter, underway, transect, sighting, deployment, scan, region pool). An adjacency list: `parent_sample_key` points at the containing event and `root_sample_key` at the top of the chain, so counting distinct events at any level is a single `GROUP BY`."
+    },
+    {
+      "name": "sample_track",
+      "description": "One row per sampling event that is a **path** on the sea surface rather than a point: an effort segment of a visual line-transect survey, the observer's line of sight from the ship to a sighted group (a net tow's start and end in future). The beginning, middle and end in x, y and t, the length and a beginning-to-end `LINESTRING`; `sample` keeps one point per event (a segment's midpoint, a sighting's animal position), so every consumer that reads `sample` is unchanged. At most one path per sample (`sample_key` is the key). Present only in a release where a dataset has one."
+    },
+    {
+      "name": "obs",
+      "description": "The occurrence-headline long table: one scalar measurement per row, environmental (`realm = 'env'`) and biological (`realm = 'bio'`) together. Biological taxon is the global `taxon_key`; sub-occurrence detail (length/stage bins, behavior) lives in `obs_attribute`, and event-level effort in `sample_measurement`."
+    },
+    {
+      "name": "obs_attribute",
+      "description": "Sub-occurrence attribution: the breakdown *within* an `obs` headline row. Covers numeric frequency distributions (length bins, stage numbers) and categorical breakdowns (seabird behavior). Counts here sum to the headline where the source is internally consistent. For `calcofi_bottle` it marks an `obs` value that is not the source's own: `bin_label` `mean_with_duplicate_bottle` (the value is the mean of the bottle and its RecInd 6 duplicate; `bin_value` = the bottle's own value, `count` = the bottles in the mean) and `qual_before_override` (the provider's quality code, in `measurement_qual`, that an answer to a provider question replaced)."
+    },
+    {
+      "name": "sample_measurement",
+      "description": "Event-level (effort) measurements: quantities that describe the sampling event itself rather than anything observed in it — net volume filtered, standard haul factor, proportion sorted, bottle cast conditions. Kept apart from `obs` so effort is never mistaken for an observation."
+    },
+    {
+      "name": "taxon",
+      "description": "Taxonomic hierarchy for species via WoRMS and ITIS authorities (built from spp.duckdb via recursive CTEs)"
+    },
+    {
+      "name": "dataset_taxon",
+      "description": "Crosswalk from each dataset's own taxon vocabulary to the global `taxon_key`. `obs` resolves its taxon by joining this on (`dataset_key`, `ds_taxa_code`), so a dataset can keep its local codes without leaking them into the shared model."
+    },
+    {
+      "name": "taxon_group",
+      "description": "Portable groupings of taxa (phytoplankton functional groups, seabirds, marine mammals). Many taxa per group; a taxon may belong to several."
+    },
+    {
+      "name": "measurement_type"
+    }
+  ],
+  "summaries": {
+    "calcofi:category": ["Seabirds & Marine Mammals"],
+    "calcofi:variables": ["group_size", "count", "Seabirds & Marine Mammals"]
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "https://storage.googleapis.com/calcofi-db/stac/catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "parent",
+      "href": "https://storage.googleapis.com/calcofi-db/stac/catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "self",
+      "href": "https://storage.googleapis.com/calcofi-db/stac/collections/sio_cetacean-sightings/collection.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "about",
+      "href": "https://calcofi.io/datasets/sio_cetacean-sightings/",
+      "type": "text/html",
+      "title": "Dataset page"
+    },
+    {
+      "rel": "license",
+      "href": "https://creativecommons.org/licenses/by/4.0/",
+      "type": "text/html",
+      "title": "Creative Commons Attribution 4.0 International"
+    },
+    {
+      "rel": "cite-as",
+      "href": "https://doi.org/10.5281/zenodo.25310974",
+      "type": "text/html"
+    }
+  ]
+}
