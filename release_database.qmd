@@ -2749,8 +2749,7 @@ if (file.exists(notes_path))
   put_gcs_file(notes_path,
     glue("gs://{gcs_bucket}/{gcs_release}/RELEASE_NOTES.md"))
 # the running changelog every version's notes are cut from
-put_gcs_file(releases_md_path,
-  glue("gs://{gcs_bucket}/{release_prefix}/RELEASES.md"))
+# (RELEASES.md, versions.json and the STAC catalog are shared by every release: see step 5)
 
 # upload relationships.json and the measured keys beside it
 rels_json <- file.path(dir_frozen, "relationships.json")
@@ -3157,24 +3156,8 @@ assert_stac(stac_chk)
 stac_chk |>
   filter(finding != "ok") |>
   datatable(caption = "STAC check: findings (structural always; stac-validator when installed)")
-# the whole prefix is regenerated every release, so an unmatched object is stale by construction
-stac_res <- system2(gcloud, c(
-  "storage", "rsync", "-r", "--delete-unmatched-destination-objects",
-  dir_stac, glue("gs://{gcs_bucket}/{stac_prefix}")), stdout = TRUE, stderr = TRUE)
-if (!identical(attr(stac_res, "status") %||% 0L, 0L))
-  stop(glue("STAC upload failed: {paste(stac_res, collapse='; ')}"))
-system2(gcloud, c("storage", "objects", "update", "--cache-control=no-cache",
-                  glue("gs://{gcs_bucket}/{stac_prefix}/catalog.json")), stdout = TRUE, stderr = TRUE)
-cat(glue("STAC: {length(stac_paths)} documents -> gs://{gcs_bucket}/{stac_prefix}/ ",
+cat(glue("STAC: {length(stac_paths)} documents built for gs://{gcs_bucket}/{stac_prefix}/ ",
          "({sum(stac_chk$finding == 'ok')} ok, {sum(stac_chk$level == 'warn')} warn)\n"))
-# the catalog URLs the check left pending on this upload must answer now, before anything is
-# promoted: a new dataset's collection that the upload did not write is a dead link (a gate)
-if (exists("d_catalog_chk") && probe_ok) {
-  d_pending <- recheck_pending_urls(d_catalog_chk)
-  assert_dataset_catalog(d_pending)
-  cat(glue("catalog URLs pending on this upload: {nrow(d_pending)} re-probed, ",
-           "{sum(d_pending$finding == 'ok')} answer\n"))
-}
 
 # 4. update versions.json (latest.txt promotion is deferred to test_release.qmd)
 # rebuilt from every catalog.json under the prefix by calcofi4db::build_versions_json(),
@@ -3198,8 +3181,23 @@ all_versions <- build_versions_json(
 versions_local <- here(sidecar_root, "versions.json")
 jsonlite::write_json(list(versions = all_versions), versions_local,
   auto_unbox = TRUE, pretty = TRUE)
-put_gcs_file(versions_local,
-  glue("gs://{gcs_bucket}/{release_prefix}/versions.json"))
+
+# 5. the files every release shares: the STAC catalog, versions.json, RELEASES.md ----
+# One build is both the rehearsal and the release: everything above sits under this version's own
+# folder, which nothing reads until latest.txt names it. These three are read whatever latest.txt
+# says, so a real release leaves them alone here and test_release.qmd publishes them once every
+# test has passed, right after the promotion. A staging run has its own copies and writes them now.
+if (staging || release_bucket != "calcofi-db") {
+  publish_release_shared(dir_stac, versions_local, releases_md_path,
+                         bucket = gcs_bucket, prefix = release_prefix, stac_prefix = stac_prefix)
+  # a new dataset's collection that the upload did not write is a dead link (a gate)
+  if (exists("d_catalog_chk") && probe_ok) {
+    d_pending <- recheck_pending_urls(d_catalog_chk)
+    assert_dataset_catalog(d_pending)
+    cat(glue("catalog URLs pending on this upload: {nrow(d_pending)} re-probed, ",
+             "{sum(d_pending$finding == 'ok')} answer\n"))
+  }
+} else cat("STAC, versions.json and RELEASES.md wait for test_release.qmd to promote this release\n")
 
 # the schema site (calcofi.io/db-schema) fetches these JSON/mmd sidecars at runtime
 # and they are OVERWRITTEN in place when a release is re-run (e.g. to fix a bug).
@@ -3207,7 +3205,6 @@ put_gcs_file(versions_local,
 # stays masked by browser/CDN caches for up to an hour. Tag the mutable sidecars
 # `no-cache` (revalidate-always; cheap 304s) so a re-render is visible immediately.
 sidecar_urls <- c(
-  glue("gs://{gcs_bucket}/{release_prefix}/versions.json"),
   glue("gs://{gcs_bucket}/{gcs_release}/catalog.json"),
   glue("gs://{gcs_bucket}/{gcs_release}/metadata.json"),
   glue("gs://{gcs_bucket}/{gcs_release}/datasets.json"),
@@ -3223,8 +3220,7 @@ sidecar_urls <- c(
   glue("gs://{gcs_bucket}/{gcs_release}/relationships.json"),
   glue("gs://{gcs_bucket}/{gcs_release}/integrity.json"),
   glue("gs://{gcs_bucket}/{gcs_release}/erd.mmd"),
-  glue("gs://{gcs_bucket}/{gcs_release}/RELEASE_NOTES.md"),
-  glue("gs://{gcs_bucket}/{release_prefix}/RELEASES.md"))
+  glue("gs://{gcs_bucket}/{gcs_release}/RELEASE_NOTES.md"))
 cc_res <- system2(gcloud,
   c("storage", "objects", "update", "--cache-control=no-cache", sidecar_urls),
   stdout = TRUE, stderr = TRUE)

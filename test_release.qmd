@@ -1111,8 +1111,9 @@ meas_res |>
 
 ## Static STAC catalog
 
-The STAC catalog `release_database.qmd` wrote to `gs://calcofi-db/stac/` (plan 2026-09-05 § D-5.3;
-calcofi4db >= 4.3.0) is checked **as published**, not as built: the root, every child collection and
+The STAC catalog `release_database.qmd` built (plan 2026-09-05 § D-5.3; calcofi4db >= 4.3.0) goes to
+`gs://calcofi-db/stac/` only after this release is promoted, so a real release is checked here **as
+built** and fetched back after the upload, in Promote. A staging run is checked as published: the root, every child collection and
 this release's item are fetched back from the bucket into a local mirror and run through
 `check_stac()` — the structural half always, `stac-validator` (pip) over every document when it is
 installed. That is what `stac-browser` at calcofi.io/stac/ will read.
@@ -1125,8 +1126,11 @@ stac_base   <- glue("https://storage.googleapis.com/calcofi-db/{stac_prefix}")
 dir_mirror  <- file.path(tempdir(), "stac_mirror")
 unlink(dir_mirror, recursive = TRUE)
 
+# a real release's catalog is not public yet: read each document from the build instead
+dir_built <- file.path(releases_dir, release_version, "stac")
 get_json <- function(url) tryCatch(
-  paste(readLines(url, warn = FALSE, encoding = "UTF-8"), collapse = "\n"), error = function(e) NULL)
+  paste(readLines(if (staging) url else sub(stac_base, dir_built, url, fixed = TRUE),
+                  warn = FALSE, encoding = "UTF-8"), collapse = "\n"), error = function(e) NULL)
 save_rel <- function(txt, rel) {
   p <- file.path(dir_mirror, rel)
   dir.create(dirname(p), recursive = TRUE, showWarnings = FALSE)
@@ -1244,6 +1248,18 @@ promote_release(release_version, bucket = gcs_bucket,
 message(glue(
   "PROMOTED {release_version}: {n_pass} passed, {n_skip} skipped, ",
   "0 failed. latest.txt is now {release_version}."))
+
+# the files every release shares waited for this moment (release_database.qmd step 5): the STAC
+# catalog, versions.json and RELEASES.md now describe the release latest.txt names
+if (!staging) {
+  publish_release_shared(
+    dir_built, file.path(releases_dir, "versions.json"), here::here("RELEASES.md"),
+    bucket = gcs_bucket, prefix = release_prefix, stac_prefix = stac_prefix)
+  dead <- Filter(function(k) is.null(tryCatch(readLines(k$href, warn = FALSE), error = function(e) NULL)), kids)
+  if (length(dead))
+    stop(glue("{release_version} is promoted, but {length(dead)} STAC collection(s) do not answer: ",
+              "{paste(vapply(dead, function(k) k$href, ''), collapse = ', ')}"))
+}
 
 # re-publish this version's RELEASE_NOTES.md now that catalog.json (with its
 # total size) and test_results.json exist and latest.txt points here — the
