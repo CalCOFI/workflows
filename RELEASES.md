@@ -13,6 +13,8 @@ empty). Conventions: `CLAUDE.md` § "Release rules" and the `release-run` skill.
 
 # Unreleased
 
+# v2026.12.22
+
 ## The cetacean sightings join, as the Scripps Whale Acoustics Lab's final 2004-2025 survey, with its consent
 
 `sio_cetacean-sightings` was withdrawn in v2026.10.08 because the copy first published was an

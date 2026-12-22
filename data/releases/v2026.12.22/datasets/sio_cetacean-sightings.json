@@ -1,0 +1,624 @@
+{
+  "schema_version": "1.2",
+  "release": {
+    "version": "v2026.12.22",
+    "release_date": "2026-12-22",
+    "doi": null,
+    "concept_doi": "10.5281/zenodo.22281994",
+    "citation": "CalCOFI (2026). CalCOFI Integrated Database, release v2026.12.22 [Data set]. Scripps Institution of Oceanography, NOAA Fisheries, and California Department of Fish and Wildlife. https://calcofi.io/db-schema/?v=v2026.12.22",
+    "n_tables": 30,
+    "total_rows": 396428876,
+    "total_size": 3007505534,
+    "url": "https://storage.googleapis.com/calcofi-db/ducklake/releases/v2026.12.22/",
+    "catalog_url": "https://storage.googleapis.com/calcofi-db/ducklake/releases/v2026.12.22/catalog.json",
+    "schema_url": "https://calcofi.io/db-schema/?v=v2026.12.22"
+  },
+  "dataset": {
+    "dataset_key": "sio_cetacean-sightings",
+    "provider": {
+      "key": "sio",
+      "short": "SIO",
+      "name": "Scripps Institution of Oceanography, UC San Diego",
+      "url": "https://scripps.ucsd.edu",
+      "registered": true
+    },
+    "dataset": "cetacean-sightings",
+    "dataset_name": "CalCOFI Cetacean Visual Line-Transect Sightings",
+    "dataset_name_short": "Cetacean sightings",
+    "category": {
+      "name": "Seabirds & Marine Mammals",
+      "realm": "bio",
+      "icon": "cat-birds-mammals",
+      "order": 12,
+      "description": "Strip-transect counts of seabirds and marine mammals along the cruise track",
+      "registered": true
+    },
+    "color": "#5b7fa6",
+    "visibility": "public",
+    "description_md": "Cetacean (whale, dolphin, porpoise) sightings and the on-effort visual line-transect survey segments they were made on, from quarterly CalCOFI cruises, 2004-2025. The on-effort product of the Scripps Whale Acoustics Lab (Hildebrand / Baumann-Pickering), quality-controlled by Michaela Alksne for a density-estimation study; off-effort sightings are not included. Each effort segment is published as a path (sample_track: its start, middle and end in position and time, and its length) as well as the midpoint event; each sighting is placed at the animal's position by coordinate geometry from the ship's position, the angle off the bow and the reticle or recorded distance, with the observer's line of sight as its own path and the perpendicular distance, radial distance, angle and Beaufort sea state as attributes. The same cruises also carry the Farallon Institute's seabird and marine mammal survey (farallon_bird-mammal), run by an independent observer team: from the release that includes this dataset, Farallon's cetacean observations on the cruises this survey covers are left out of farallon_bird-mammal, so a cetacean group is counted once (its seals, sea lions and sea otters are kept). Behaviour (primary and other) is published as the labels of the lab's codebook (Slow travel, Feeding, Bowriding, ...); a value outside the codebook is not published.\n",
+    "keywords": ["EARTH SCIENCE > BIOLOGICAL CLASSIFICATION > ANIMALS/VERTEBRATES > MAMMALS", "Marine Turtles, Birds, and Mammals"],
+    "display": {
+      "name_plain": null,
+      "description_short": null,
+      "description_lede": null,
+      "notes_md": null,
+      "collection": null,
+      "analysis": null,
+      "analysis_org": null,
+      "collection_method": null,
+      "collection_status": null,
+      "browse_group": null,
+      "spatial_note": null,
+      "references": [],
+      "column_notes": null
+    },
+    "attribution": {
+      "citation_main": "Alksne, M. N., Thomas, L., Hildebrand, J. A., Jones, J. M., Thayre, B. J., Whitaker, K., & Baumann-Pickering, S. (2026). CalCOFI cetacean visual survey data, 2004-2025 (Version CalCOFI_v1.1) [Data set]. Zenodo. https://doi.org/10.5281/zenodo.25310974",
+      "citation_others": [],
+      "doi": "10.5281/zenodo.25310974",
+      "license": "CC-BY-4.0",
+      "license_name": "Creative Commons Attribution 4.0 International",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "acknowledgement": "We are grateful to the many marine mammal observers who collected CalCOFI visual survey data over the last twenty years. This work was funded by the Chief of Naval Operations (CNO N45; Frank Stone, Ernie Young) and the United States Pacific Fleet (PacFleet; Chip Johnson).",
+      "contact": "jahildebrand@ucsd.edu",
+      "pi_names": ["John Hildebrand", "Simone Baumann-Pickering"],
+      "creators": [
+        {
+          "name": "Michaela N. Alksne",
+          "organization": "UCSD SIO",
+          "orcid": null,
+          "email": null,
+          "role": "curation/management"
+        },
+        {
+          "name": "Len Thomas",
+          "organization": "University of St Andrews",
+          "orcid": null,
+          "email": null,
+          "role": "other"
+        },
+        {
+          "name": "John A. Hildebrand",
+          "organization": "UCSD SIO",
+          "orcid": null,
+          "email": "jahildebrand@ucsd.edu",
+          "role": "lead"
+        },
+        {
+          "name": "Joshua M. Jones",
+          "organization": "UCSD SIO",
+          "orcid": null,
+          "email": null,
+          "role": "other"
+        },
+        {
+          "name": "Bruce J. Thayre",
+          "organization": "UCSD SIO",
+          "orcid": null,
+          "email": null,
+          "role": "other"
+        },
+        {
+          "name": "Katherine Whitaker",
+          "organization": "UCSD SIO",
+          "orcid": null,
+          "email": null,
+          "role": "other"
+        },
+        {
+          "name": "Simone Baumann-Pickering",
+          "organization": "UCSD SIO",
+          "orcid": null,
+          "email": null,
+          "role": "lead"
+        }
+      ],
+      "associated_parties": [],
+      "funding": "Funded by the Chief of Naval Operations (CNO N45) and the United States Pacific Fleet, award numbers N00244-11-1-027, N00244-12-C-0058, W9126G-14-2-0040, W9126G-15-2-0032, N62473-16-2-0012, N62473-17-2-0014, N62473-18-2-0016, N62473-19-2-0028, N62473-20-2-0012, N62473-21-2-0012, N62473-22-2-0014 and N62473-26-2-0001.",
+      "source_accessed": "2026-12-07"
+    },
+    "links": {
+      "calcofi_org": null,
+      "data_source": "https://doi.org/10.5281/zenodo.25310974",
+      "workflow": "https://calcofi.io/workflows/ingest_sio_cetacean-sightings.html",
+      "page": "https://calcofi.io/datasets/sio_cetacean-sightings/",
+      "methods": "https://github.com/CalCOFI/workflows/blob/main/metadata/sio/cetacean-sightings/METHODS.md"
+    },
+    "coverage": {
+      "realm": "bio",
+      "temporal": "2004-07 to 2025-11",
+      "year_min": 2004,
+      "year_max": 2025,
+      "years": [
+        {
+          "year": 2004,
+          "n_obs": 104,
+          "n_roots": 43
+        },
+        {
+          "year": 2005,
+          "n_obs": 226,
+          "n_roots": 82
+        },
+        {
+          "year": 2006,
+          "n_obs": 231,
+          "n_roots": 92
+        },
+        {
+          "year": 2007,
+          "n_obs": 256,
+          "n_roots": 98
+        },
+        {
+          "year": 2008,
+          "n_obs": 144,
+          "n_roots": 79
+        },
+        {
+          "year": 2009,
+          "n_obs": 220,
+          "n_roots": 91
+        },
+        {
+          "year": 2010,
+          "n_obs": 162,
+          "n_roots": 70
+        },
+        {
+          "year": 2011,
+          "n_obs": 286,
+          "n_roots": 113
+        },
+        {
+          "year": 2012,
+          "n_obs": 325,
+          "n_roots": 97
+        },
+        {
+          "year": 2013,
+          "n_obs": 419,
+          "n_roots": 111
+        },
+        {
+          "year": 2014,
+          "n_obs": 250,
+          "n_roots": 83
+        },
+        {
+          "year": 2015,
+          "n_obs": 399,
+          "n_roots": 109
+        },
+        {
+          "year": 2016,
+          "n_obs": 414,
+          "n_roots": 126
+        },
+        {
+          "year": 2017,
+          "n_obs": 333,
+          "n_roots": 121
+        },
+        {
+          "year": 2018,
+          "n_obs": 263,
+          "n_roots": 83
+        },
+        {
+          "year": 2019,
+          "n_obs": 244,
+          "n_roots": 72
+        },
+        {
+          "year": 2020,
+          "n_obs": 91,
+          "n_roots": 28
+        },
+        {
+          "year": 2021,
+          "n_obs": 181,
+          "n_roots": 40
+        },
+        {
+          "year": 2022,
+          "n_obs": 212,
+          "n_roots": 73
+        },
+        {
+          "year": 2023,
+          "n_obs": 154,
+          "n_roots": 57
+        },
+        {
+          "year": 2024,
+          "n_obs": 196,
+          "n_roots": 66
+        },
+        {
+          "year": 2025,
+          "n_obs": 309,
+          "n_roots": 71
+        }
+      ],
+      "spatial": "29.8–44.4°N, 125.7–117.2°W",
+      "bbox": {
+        "lat_min": 29.8326,
+        "lat_max": 44.4056,
+        "lon_min": -125.7252,
+        "lon_max": -117.1651
+      },
+      "bbox_robust": {
+        "lat_min": 30.9536504940963,
+        "lat_max": 37.0961574107176,
+        "lon_min": -123.978409496813,
+        "lon_max": -117.343136929373,
+        "n_positions": 5419
+      },
+      "months": [993, 272, 199, 1110, 0, 76, 1204, 477, 0, 256, 832, 0],
+      "n_obs": 5419,
+      "n_roots": 1805,
+      "n_stations": 110,
+      "n_variables": 1,
+      "n_taxa": 28,
+      "depth_min_m": 0,
+      "depth_max_m": 0,
+      "variables": [
+        {
+          "name": "group_size",
+          "units": "count",
+          "uri": null,
+          "category": "Seabirds & Marine Mammals"
+        }
+      ],
+      "taxa": [
+        {
+          "taxon_key": "worms:2688",
+          "scientific_name": "Cetacea",
+          "common_name": "whales, dolphins and porpoises",
+          "rank": "Infraorder",
+          "n_obs": 1049
+        },
+        {
+          "taxon_key": "worms:137015",
+          "scientific_name": "Delphinus",
+          "common_name": "common dolphins",
+          "rank": "Genus",
+          "n_obs": 695
+        },
+        {
+          "taxon_key": "worms:137094",
+          "scientific_name": "Delphinus delphis",
+          "common_name": "Short-Beaked Common Dolphin",
+          "rank": "Species",
+          "n_obs": 683
+        },
+        {
+          "taxon_key": "worms:137092",
+          "scientific_name": "Megaptera novaeangliae",
+          "common_name": "Humpback Whale",
+          "rank": "Species",
+          "n_obs": 676
+        },
+        {
+          "taxon_key": "worms:137091",
+          "scientific_name": "Balaenoptera physalus",
+          "common_name": "Fin Whale",
+          "rank": "Species",
+          "n_obs": 365
+        },
+        {
+          "taxon_key": "worms:383816",
+          "scientific_name": "Delphinus capensis",
+          "common_name": "Long-beaked Common Dolphin",
+          "rank": "Species",
+          "n_obs": 337
+        },
+        {
+          "taxon_key": "worms:136980",
+          "scientific_name": "Delphinidae",
+          "common_name": "ocean dolphins",
+          "rank": "Family",
+          "n_obs": 320
+        },
+        {
+          "taxon_key": "worms:137112",
+          "scientific_name": "Eschrichtius robustus",
+          "common_name": "Gray Whale",
+          "rank": "Species",
+          "n_obs": 257
+        },
+        {
+          "taxon_key": "worms:137090",
+          "scientific_name": "Balaenoptera musculus",
+          "common_name": "Blue Whale",
+          "rank": "Species",
+          "n_obs": 243
+        },
+        {
+          "taxon_key": "worms:254987",
+          "scientific_name": "Phocoenoides dalli",
+          "common_name": "Dall's Porpoise",
+          "rank": "Species",
+          "n_obs": 163
+        },
+        {
+          "taxon_key": "worms:1571909",
+          "scientific_name": "Sagmatias obliquidens",
+          "common_name": "Pacific White-Sided Dolphin",
+          "rank": "Species",
+          "n_obs": 146
+        },
+        {
+          "taxon_key": "worms:137111",
+          "scientific_name": "Tursiops truncatus",
+          "common_name": "Bottlenose Dolphin",
+          "rank": "Species",
+          "n_obs": 133
+        },
+        {
+          "taxon_key": "worms:137098",
+          "scientific_name": "Grampus griseus",
+          "common_name": "Risso's Dolphin",
+          "rank": "Species",
+          "n_obs": 120
+        },
+        {
+          "taxon_key": "worms:137119",
+          "scientific_name": "Physeter macrocephalus",
+          "common_name": "Sperm Whale",
+          "rank": "Species",
+          "n_obs": 56
+        },
+        {
+          "taxon_key": "worms:254975",
+          "scientific_name": "Lissodelphis borealis",
+          "common_name": "Northern Right Whale Dolphin",
+          "rank": "Species",
+          "n_obs": 43
+        },
+        {
+          "taxon_key": "worms:137087",
+          "scientific_name": "Balaenoptera acutorostrata",
+          "common_name": "Minke Whale",
+          "rank": "Species",
+          "n_obs": 42
+        },
+        {
+          "taxon_key": "worms:137127",
+          "scientific_name": "Ziphius cavirostris",
+          "common_name": "Cuvier's Beaked Whale",
+          "rank": "Species",
+          "n_obs": 17
+        },
+        {
+          "taxon_key": "worms:137102",
+          "scientific_name": "Orcinus orca",
+          "common_name": "Killer Whale",
+          "rank": "Species",
+          "n_obs": 15
+        },
+        {
+          "taxon_key": "worms:137107",
+          "scientific_name": "Stenella coeruleoalba",
+          "common_name": "Striped Dolphin",
+          "rank": "Species",
+          "n_obs": 14
+        },
+        {
+          "taxon_key": "worms:136986",
+          "scientific_name": "Ziphiidae",
+          "common_name": "beaked whales",
+          "rank": "Family",
+          "n_obs": 4
+        },
+        {
+          "taxon_key": "worms:137096",
+          "scientific_name": "Globicephala macrorhynchus",
+          "common_name": "Short-Finned Pilot Whale",
+          "rank": "Species",
+          "n_obs": 4
+        },
+        {
+          "taxon_key": "worms:242608",
+          "scientific_name": "Berardius bairdii",
+          "common_name": "Baird's Beaked Whale",
+          "rank": "Species",
+          "n_obs": 3
+        },
+        {
+          "taxon_key": "worms:137034",
+          "scientific_name": "Mesoplodon",
+          "common_name": "Mesoplodont beaked whale",
+          "rank": "Genus",
+          "n_obs": 2
+        },
+        {
+          "taxon_key": "worms:137088",
+          "scientific_name": "Balaenoptera borealis",
+          "common_name": "Sei Whale",
+          "rank": "Species",
+          "n_obs": 1
+        },
+        {
+          "taxon_key": "worms:137104",
+          "scientific_name": "Pseudorca crassidens",
+          "common_name": "False Killer Whale",
+          "rank": "Species",
+          "n_obs": 1
+        },
+        {
+          "taxon_key": "worms:137117",
+          "scientific_name": "Phocoena phocoena",
+          "common_name": "Harbor Porpoise",
+          "rank": "Species",
+          "n_obs": 1
+        },
+        {
+          "taxon_key": "worms:148723",
+          "scientific_name": "Odontoceti",
+          "common_name": "toothed whales",
+          "rank": "Superfamily",
+          "n_obs": 1
+        },
+        {
+          "taxon_key": "worms:242598",
+          "scientific_name": "Enhydra lutris",
+          "common_name": "Sea Otter",
+          "rank": "Species",
+          "n_obs": 1
+        }
+      ],
+      "life_stages": [],
+      "contributes_to": []
+    },
+    "tables": ["sample", "sample_track", "obs", "obs_attribute", "sample_measurement", "taxon", "dataset_taxon", "taxon_group", "measurement_type"],
+    "objects": [
+      {
+        "table": "obs",
+        "scope": "partition",
+        "shared": false,
+        "path": "ducklake/tables/obs/dataset_key=sio_cetacean-sightings/e8217eac178990f6fae574bc/data_0.parquet",
+        "url": "https://storage.googleapis.com/calcofi-db/ducklake/tables/obs/dataset_key=sio_cetacean-sightings/e8217eac178990f6fae574bc/data_0.parquet",
+        "table_description": "The occurrence-headline long table: one scalar measurement per row, environmental (`realm = 'env'`) and biological (`realm = 'bio'`) together.",
+        "bytes": 158658,
+        "sha256": "7827457325783bfb800e0a3ecf1c0aeaf23f9492b156e2160f44dae693b45dab",
+        "since": "v2026.12.22"
+      },
+      {
+        "table": "sample_track",
+        "scope": "table",
+        "shared": true,
+        "path": "ducklake/tables/sample_track/b23c3ed1e4ea8007b29441dc/sample_track.parquet",
+        "url": "https://storage.googleapis.com/calcofi-db/ducklake/tables/sample_track/b23c3ed1e4ea8007b29441dc/sample_track.parquet",
+        "table_description": "One row per sampling event that is a **path** on the sea surface rather than a point: an effort segment of a visual line-transect survey, the observer's line of sight from the ship to a sighted group (a net tow's start and end in future).",
+        "bytes": 927755,
+        "sha256": "8b37a7d7447c68a11a09394262c23090c4b08a0aa1a7ac68bfef5a17d619151e",
+        "since": "v2026.12.22"
+      },
+      {
+        "table": "taxon_group",
+        "scope": "table",
+        "shared": true,
+        "path": "ducklake/tables/taxon_group/563b711197239e31d311af49/taxon_group.parquet",
+        "url": "https://storage.googleapis.com/calcofi-db/ducklake/tables/taxon_group/563b711197239e31d311af49/taxon_group.parquet",
+        "table_description": "Portable groupings of taxa (phytoplankton functional groups, seabirds, marine mammals).",
+        "bytes": 2929,
+        "sha256": "b3cc481776b79fe2a773e39a733d99ed02f6414a487ce76232b1eb9818a1c15d",
+        "since": "v2026.12.22"
+      }
+    ],
+    "since_version": "v2026.10.05",
+    "distributions": [
+      {
+        "kind": "service",
+        "url": "https://storage.googleapis.com/calcofi-db/stac/collections/sio_cetacean-sightings/collection.json",
+        "format": "stac",
+        "id": "sio_cetacean-sightings",
+        "title": "STAC collection",
+        "status": "current"
+      },
+      {
+        "kind": "download",
+        "url": "https://storage.googleapis.com/calcofi-db/ducklake/tables/obs/dataset_key=sio_cetacean-sightings/e8217eac178990f6fae574bc/data_0.parquet",
+        "format": "parquet",
+        "table": "obs",
+        "scope": "partition",
+        "shared": false,
+        "title": "obs (this dataset's rows)",
+        "table_description": "The occurrence-headline long table: one scalar measurement per row, environmental (`realm = 'env'`) and biological (`realm = 'bio'`) together.",
+        "bytes": 158658,
+        "sha256": "7827457325783bfb800e0a3ecf1c0aeaf23f9492b156e2160f44dae693b45dab",
+        "since": "v2026.12.22",
+        "status": "current"
+      },
+      {
+        "kind": "download",
+        "url": "https://storage.googleapis.com/calcofi-db/ducklake/tables/sample_track/b23c3ed1e4ea8007b29441dc/sample_track.parquet",
+        "format": "parquet",
+        "table": "sample_track",
+        "scope": "table",
+        "shared": true,
+        "title": "sample_track (whole table)",
+        "table_description": "One row per sampling event that is a **path** on the sea surface rather than a point: an effort segment of a visual line-transect survey, the observer's line of sight from the ship to a sighted group (a net tow's start and end in future).",
+        "bytes": 927755,
+        "sha256": "8b37a7d7447c68a11a09394262c23090c4b08a0aa1a7ac68bfef5a17d619151e",
+        "since": "v2026.12.22",
+        "status": "current"
+      },
+      {
+        "kind": "download",
+        "url": "https://storage.googleapis.com/calcofi-db/ducklake/tables/taxon_group/563b711197239e31d311af49/taxon_group.parquet",
+        "format": "parquet",
+        "table": "taxon_group",
+        "scope": "table",
+        "shared": true,
+        "title": "taxon_group (whole table)",
+        "table_description": "Portable groupings of taxa (phytoplankton functional groups, seabirds, marine mammals).",
+        "bytes": 2929,
+        "sha256": "b3cc481776b79fe2a773e39a733d99ed02f6414a487ce76232b1eb9818a1c15d",
+        "since": "v2026.12.22",
+        "status": "current"
+      },
+      {
+        "kind": "notebook",
+        "url": "https://calcofi.io/workflows/ingest_sio_cetacean-sightings.html",
+        "format": "html",
+        "title": "ingest notebook",
+        "status": "current"
+      },
+      {
+        "kind": "source",
+        "url": "https://doi.org/10.5281/zenodo.25310974",
+        "portal": "other",
+        "title": "source",
+        "status": "external"
+      }
+    ],
+    "registrations": [
+      {
+        "portal": "erddap",
+        "status": "planned",
+        "issues": []
+      },
+      {
+        "portal": "obis",
+        "status": "planned",
+        "issues": []
+      },
+      {
+        "portal": "edi",
+        "status": "planned",
+        "issues": []
+      },
+      {
+        "portal": "ncei",
+        "status": "n/a",
+        "issues": []
+      },
+      {
+        "portal": "caloos",
+        "status": "planned",
+        "issues": []
+      },
+      {
+        "portal": "zenodo",
+        "status": "published",
+        "url": "https://doi.org/10.5281/zenodo.22281994",
+        "id": "10.5281/zenodo.22281994",
+        "title": "CalCOFI Integrated Database (the release deposit)",
+        "note": "as part of the integrated database release"
+      }
+    ],
+    "status": {
+      "stage": "validated",
+      "priority": "should-complete",
+      "gh_issue": null,
+      "blockers": "RELEASED 2026-12-21 (in_release: true): Simone Baumann-Pickering agreed to publication in the private preview on 2026-12-17 (Q15), asked for an embargo on 2026-12-18 (held out of v2026.12.19), and on 2026-12-20 limited it to cruises after 2025 (Q35): 2004-2025 enters v2026.12.21, any later cruise is held by the ingest until the lab sets the embargo's length. Farallon's cetacean records on the cruises this survey covers are cut. Reads the lab's final 2004-2025 files (MarineBioAcousticsRC/CalCOFI_visual_survey_data_2004_2025 @ 991ffdb, Zenodo CalCOFI_v1.1, 10.5281/zenodo.25310974; CC BY 4.0). Held 2026-10-08 to 2026-12-18 at the lab's request while it reviewed the data. Open: CC2023-03 and CC2024-07 effort segments have no cruise_key (Q14; key_null_max 80).",
+      "publish_policy": "Archive of record: the lab's Zenodo deposit (10.5281/zenodo.25310974, CalCOFI_v1.1); the earlier EDI package knb-lter-cce.262 covers 2005-2015. OBIS planned (marine mammals #44).",
+      "updated": "2026-12-18",
+      "questions_open": 5,
+      "questions_dataset": []
+    }
+  }
+}

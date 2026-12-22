@@ -1,0 +1,950 @@
+{
+  "schema_version": "1.2",
+  "release": {
+    "version": "v2026.12.22",
+    "release_date": "2026-12-22",
+    "doi": null,
+    "concept_doi": "10.5281/zenodo.22281994",
+    "citation": "CalCOFI (2026). CalCOFI Integrated Database, release v2026.12.22 [Data set]. Scripps Institution of Oceanography, NOAA Fisheries, and California Department of Fish and Wildlife. https://calcofi.io/db-schema/?v=v2026.12.22",
+    "n_tables": 30,
+    "total_rows": 396428876,
+    "total_size": 3007505534,
+    "url": "https://storage.googleapis.com/calcofi-db/ducklake/releases/v2026.12.22/",
+    "catalog_url": "https://storage.googleapis.com/calcofi-db/ducklake/releases/v2026.12.22/catalog.json",
+    "schema_url": "https://calcofi.io/db-schema/?v=v2026.12.22"
+  },
+  "dataset": {
+    "dataset_key": "farallon_bird-mammal",
+    "provider": {
+      "key": "farallon",
+      "short": "Farallon Institute",
+      "name": "Farallon Institute",
+      "url": "https://www.faralloninstitute.org",
+      "registered": true
+    },
+    "dataset": "bird-mammal",
+    "dataset_name": "CalCOFI Bird & Mammal Census",
+    "dataset_name_short": "Seabirds & Marine Mammals",
+    "category": {
+      "name": "Seabirds & Marine Mammals",
+      "realm": "bio",
+      "icon": "cat-birds-mammals",
+      "order": 12,
+      "description": "Strip-transect counts of seabirds and marine mammals along the cruise track",
+      "registered": true
+    },
+    "color": "#d86d6f",
+    "visibility": "public",
+    "description_md": "Bird and mammal observations along CalCOFI (and NMFS, CPR) cruise transects, 1987-present. Transect effort, counts, and species live from NOAA ERDDAP (CAC_FI_SBAS_tr / CAC_FI_SBAS_obs / CAC_FI_SBAS_sp); behavior lookups curated via CCE-LTER DataZoo 255 (PI Bill Sydeman). On CalCOFI cruises the Scripps Whale Acoustics Lab runs its own cetacean line-transect survey (sio_cetacean-sightings) with an independent observer team, so a cetacean group can be logged by both. Once that survey is released, this dataset's cetacean (whale, dolphin and porpoise) observations on the cruises it covers (whole cruises) are left out, so the two can be summed without counting the same animals twice; seals, sea lions, sea otters, birds, fish and turtles, and cetaceans on other cruises, are kept. Left out by the provider's own rule: transect bins shorter than 1 km, which the Farallon Institute leaves out of its analyses (274 bins holding 607 animals in the ERDDAP copy read for this release). An animal recorded only to a group (\"Unidentified Shearwater\") is named at the rank the group covers (the family Procellariidae), never a species. Behaviour codes 5, 6 and 7 are not in the provider's code list and read \"not defined by provider\".\n",
+    "keywords": ["EARTH SCIENCE > BIOLOGICAL CLASSIFICATION > ANIMALS/VERTEBRATES > BIRDS", "EARTH SCIENCE > BIOLOGICAL CLASSIFICATION > ANIMALS/VERTEBRATES > MAMMALS", "Seabirds"],
+    "display": {
+      "name_plain": "Seabird and Marine Mammal Sightings",
+      "description_short": null,
+      "description_lede": null,
+      "notes_md": null,
+      "collection": "Visual strip transects along the cruise track",
+      "analysis": "Visual observation",
+      "analysis_org": "Farallon Institute",
+      "collection_method": {
+        "key": "eye",
+        "label": "Visual survey"
+      },
+      "collection_status": "ongoing",
+      "browse_group": "seabirds-marine-mammals",
+      "spatial_note": null,
+      "references": [],
+      "column_notes": null
+    },
+    "attribution": {
+      "citation_main": "Sydeman, W. J., Veit, R. R., & Hyrenbach, K. D. (2025). CalCOFI Farallon Institute Seabirds [Dataset]. Farallon Institute. NOAA ERDDAP. https://oceanview.pfeg.noaa.gov/erddap/tabledap/CAC_FI_SBAS_tr.html",
+      "citation_others": [],
+      "doi": null,
+      "license": "CC-BY-4.0",
+      "license_name": "Creative Commons Attribution 4.0 International",
+      "license_url": "https://oceanview.pfeg.noaa.gov/CalCOFI/app/resources/docs/Data_Sharing_Agreement_FarallonInstitute.pdf",
+      "acknowledgement": "This product uses data collected by the Farallon Institute, U.S. National Oceanic and Atmospheric Association's (NOAA) Integrated Ocean Observing System (IOOS) with funding distributed to the Southern California Coastal Ocean Observing System (SCCOOS), and the U.S. National Science Foundation's (NSF) California Current Ecosystem Long Term Ecological Research (CCE LTER) site under Grant No. OCE 2142918 (and earlier awards). Earlier financial and organizational support for these seabird observations was also provided through generous gifts from the National Fish and Wildlife Foundation, Moore Family Foundation, Packard Foundation, and Point Blue Conservation Science. We acknowledge data originators and PIs Richard R. Veit, K. David Hyrenbach, and William J. Sydeman.\n",
+      "contact": "wsydeman@faralloninstitute.org",
+      "pi_names": ["Bill Sydeman"],
+      "creators": [
+        {
+          "name": "William Sydeman",
+          "organization": "Farallon Institute",
+          "orcid": null,
+          "email": "wsydeman@faralloninstitute.org",
+          "role": "lead"
+        }
+      ],
+      "associated_parties": [
+        {
+          "name": "Sarah Ann Thompson",
+          "organization": null,
+          "email": null,
+          "role": "curation/management"
+        }
+      ],
+      "funding": null,
+      "source_accessed": "2026-09-04"
+    },
+    "links": {
+      "calcofi_org": null,
+      "data_source": "https://oceanview.pfeg.noaa.gov/erddap/tabledap/CAC_FI_SBAS_obs.html",
+      "workflow": "https://calcofi.io/workflows/ingest_farallon_bird-mammal.html",
+      "page": "https://calcofi.io/datasets/farallon_bird-mammal/",
+      "methods": "https://github.com/CalCOFI/workflows/blob/main/metadata/farallon/bird-mammal/METHODS.md"
+    },
+    "coverage": {
+      "realm": "bio",
+      "temporal": "1987-05 to 2022-10",
+      "year_min": 1987,
+      "year_max": 2022,
+      "years": [
+        {
+          "year": 1987,
+          "n_obs": 1861,
+          "n_roots": 954
+        },
+        {
+          "year": 1988,
+          "n_obs": 2874,
+          "n_roots": 1323
+        },
+        {
+          "year": 1989,
+          "n_obs": 2687,
+          "n_roots": 1285
+        },
+        {
+          "year": 1990,
+          "n_obs": 2788,
+          "n_roots": 1236
+        },
+        {
+          "year": 1991,
+          "n_obs": 2596,
+          "n_roots": 1306
+        },
+        {
+          "year": 1992,
+          "n_obs": 2937,
+          "n_roots": 1401
+        },
+        {
+          "year": 1993,
+          "n_obs": 2619,
+          "n_roots": 1284
+        },
+        {
+          "year": 1994,
+          "n_obs": 974,
+          "n_roots": 577
+        },
+        {
+          "year": 1995,
+          "n_obs": 2262,
+          "n_roots": 1219
+        },
+        {
+          "year": 1996,
+          "n_obs": 1574,
+          "n_roots": 738
+        },
+        {
+          "year": 1997,
+          "n_obs": 1748,
+          "n_roots": 842
+        },
+        {
+          "year": 1998,
+          "n_obs": 3082,
+          "n_roots": 1479
+        },
+        {
+          "year": 1999,
+          "n_obs": 1208,
+          "n_roots": 673
+        },
+        {
+          "year": 2000,
+          "n_obs": 1781,
+          "n_roots": 871
+        },
+        {
+          "year": 2001,
+          "n_obs": 2719,
+          "n_roots": 1180
+        },
+        {
+          "year": 2002,
+          "n_obs": 1731,
+          "n_roots": 971
+        },
+        {
+          "year": 2003,
+          "n_obs": 3876,
+          "n_roots": 1961
+        },
+        {
+          "year": 2004,
+          "n_obs": 2699,
+          "n_roots": 1382
+        },
+        {
+          "year": 2005,
+          "n_obs": 3620,
+          "n_roots": 1631
+        },
+        {
+          "year": 2006,
+          "n_obs": 2482,
+          "n_roots": 1247
+        },
+        {
+          "year": 2007,
+          "n_obs": 1340,
+          "n_roots": 671
+        },
+        {
+          "year": 2008,
+          "n_obs": 909,
+          "n_roots": 508
+        },
+        {
+          "year": 2009,
+          "n_obs": 936,
+          "n_roots": 499
+        },
+        {
+          "year": 2010,
+          "n_obs": 1238,
+          "n_roots": 696
+        },
+        {
+          "year": 2011,
+          "n_obs": 1431,
+          "n_roots": 870
+        },
+        {
+          "year": 2012,
+          "n_obs": 1324,
+          "n_roots": 788
+        },
+        {
+          "year": 2013,
+          "n_obs": 1253,
+          "n_roots": 631
+        },
+        {
+          "year": 2014,
+          "n_obs": 1449,
+          "n_roots": 706
+        },
+        {
+          "year": 2015,
+          "n_obs": 1717,
+          "n_roots": 836
+        },
+        {
+          "year": 2016,
+          "n_obs": 2024,
+          "n_roots": 1068
+        },
+        {
+          "year": 2017,
+          "n_obs": 1748,
+          "n_roots": 880
+        },
+        {
+          "year": 2018,
+          "n_obs": 1133,
+          "n_roots": 528
+        },
+        {
+          "year": 2019,
+          "n_obs": 1249,
+          "n_roots": 625
+        },
+        {
+          "year": 2020,
+          "n_obs": 838,
+          "n_roots": 370
+        },
+        {
+          "year": 2022,
+          "n_obs": 1526,
+          "n_roots": 732
+        }
+      ],
+      "spatial": "29.8–37.8°N, 126.5–117.2°W",
+      "bbox": {
+        "lat_min": 29.77,
+        "lat_max": 37.84,
+        "lon_min": -126.47,
+        "lon_max": -117.21
+      },
+      "bbox_robust": {
+        "lat_min": 30.68,
+        "lat_max": 36.77,
+        "lon_min": -123.96,
+        "lon_max": -117.41,
+        "n_positions": 68233
+      },
+      "months": [10356, 4343, 1898, 18247, 1649, 516, 11953, 6176, 1544, 5870, 5556, 125],
+      "n_obs": 68233,
+      "n_roots": 33968,
+      "n_stations": 115,
+      "n_variables": 1,
+      "n_taxa": 194,
+      "depth_min_m": 0,
+      "depth_max_m": 0,
+      "variables": [
+        {
+          "name": "count",
+          "units": "count",
+          "uri": null,
+          "category": "Seabirds & Marine Mammals"
+        }
+      ],
+      "taxa": [
+        {
+          "taxon_key": "itis:176817",
+          "scientific_name": "Larus occidentalis",
+          "common_name": "Western Gull",
+          "rank": "Species",
+          "n_obs": 9162
+        },
+        {
+          "taxon_key": "itis:1255030",
+          "scientific_name": "Hydrobates leucorhous",
+          "common_name": "Leach's Storm-Petrel",
+          "rank": "Species",
+          "n_obs": 7765
+        },
+        {
+          "taxon_key": "itis:1255050",
+          "scientific_name": "Ardenna grisea",
+          "common_name": "Sooty Shearwater",
+          "rank": "Species",
+          "n_obs": 4448
+        },
+        {
+          "taxon_key": "itis:176829",
+          "scientific_name": "Larus californicus",
+          "common_name": "California Gull",
+          "rank": "Species",
+          "n_obs": 3521
+        },
+        {
+          "taxon_key": "itis:176734",
+          "scientific_name": "Phalaropus fulicarius",
+          "common_name": "Red Phalarope",
+          "rank": "Species",
+          "n_obs": 2442
+        },
+        {
+          "taxon_key": "itis:176802",
+          "scientific_name": "Laridae",
+          "common_name": "gulls and terns",
+          "rank": "Family",
+          "n_obs": 2360
+        },
+        {
+          "taxon_key": "itis:1255052",
+          "scientific_name": "Ardenna creatopus",
+          "common_name": "Pink-Footed Shearwater",
+          "rank": "Species",
+          "n_obs": 2328
+        },
+        {
+          "taxon_key": "itis:177013",
+          "scientific_name": "Ptychoramphus aleuticus",
+          "common_name": "Cassin's Auklet",
+          "rank": "Species",
+          "n_obs": 2294
+        },
+        {
+          "taxon_key": "itis:174536",
+          "scientific_name": "Fulmarus glacialis",
+          "common_name": "Northern Fulmar",
+          "rank": "Species",
+          "n_obs": 2218
+        },
+        {
+          "taxon_key": "itis:174685",
+          "scientific_name": "Pelecanus occidentalis",
+          "common_name": "Brown Pelican",
+          "rank": "Species",
+          "n_obs": 2053
+        },
+        {
+          "taxon_key": "itis:554395",
+          "scientific_name": "Pterodroma cookii",
+          "common_name": "Cook's Petrel",
+          "rank": "Species",
+          "n_obs": 1931
+        },
+        {
+          "taxon_key": "itis:554379",
+          "scientific_name": "Phoebastria nigripes",
+          "common_name": "Black-Footed Albatross",
+          "rank": "Species",
+          "n_obs": 1805
+        },
+        {
+          "taxon_key": "itis:176733",
+          "scientific_name": "Phalaropus",
+          "common_name": "phalaropes",
+          "rank": "Genus",
+          "n_obs": 1470
+        },
+        {
+          "taxon_key": "worms:255003",
+          "scientific_name": "Zalophus californianus",
+          "common_name": "California Sea Lion",
+          "rank": "Species",
+          "n_obs": 1469
+        },
+        {
+          "taxon_key": "itis:554396",
+          "scientific_name": "Puffinus opisthomelas",
+          "common_name": "Black-Vented Shearwater",
+          "rank": "Species",
+          "n_obs": 1397
+        },
+        {
+          "taxon_key": "itis:177023",
+          "scientific_name": "Cerorhinca monocerata",
+          "common_name": "Rhinoceros Auklet",
+          "rank": "Species",
+          "n_obs": 1201
+        },
+        {
+          "taxon_key": "itis:176824",
+          "scientific_name": "Larus argentatus",
+          "common_name": "Herring Gull",
+          "rank": "Species",
+          "n_obs": 1170
+        },
+        {
+          "taxon_key": "itis:174512",
+          "scientific_name": "Procellariiformes",
+          "common_name": "tubenoses",
+          "rank": "Order",
+          "n_obs": 1169
+        },
+        {
+          "taxon_key": "itis:176735",
+          "scientific_name": "Phalaropus lobatus",
+          "common_name": "Red-Necked Phalarope",
+          "rank": "Species",
+          "n_obs": 1142
+        },
+        {
+          "taxon_key": "itis:1255063",
+          "scientific_name": "Urile penicillatus",
+          "common_name": "Brandt's Cormorant",
+          "rank": "Species",
+          "n_obs": 1037
+        },
+        {
+          "taxon_key": "itis:176792",
+          "scientific_name": "Stercorarius pomarinus",
+          "common_name": "Pomarine Jaeger",
+          "rank": "Species",
+          "n_obs": 931
+        },
+        {
+          "taxon_key": "itis:176974",
+          "scientific_name": "Uria aalge",
+          "common_name": "Common Murre",
+          "rank": "Species",
+          "n_obs": 923
+        },
+        {
+          "taxon_key": "itis:176875",
+          "scientific_name": "Rissa tridactyla",
+          "common_name": "Black-Legged Kittiwake",
+          "rank": "Species",
+          "n_obs": 833
+        },
+        {
+          "taxon_key": "itis:176931",
+          "scientific_name": "Thalasseus elegans",
+          "common_name": "Elegant Tern",
+          "rank": "Species",
+          "n_obs": 769
+        },
+        {
+          "taxon_key": "worms:137015",
+          "scientific_name": "Delphinus",
+          "common_name": "common dolphins",
+          "rank": "Genus",
+          "n_obs": 714
+        },
+        {
+          "taxon_key": "itis:824040",
+          "scientific_name": "Chroicocephalus philadelphia",
+          "common_name": "Bonaparte's Gull",
+          "rank": "Species",
+          "n_obs": 639
+        },
+        {
+          "taxon_key": "itis:174475",
+          "scientific_name": "Gavia pacifica",
+          "common_name": "Pacific Loon",
+          "rank": "Species",
+          "n_obs": 561
+        },
+        {
+          "taxon_key": "itis:1255018",
+          "scientific_name": "Ardenna",
+          "common_name": "Dark Shearwater",
+          "rank": "Genus",
+          "n_obs": 498
+        },
+        {
+          "taxon_key": "itis:176841",
+          "scientific_name": "Larus heermanni",
+          "common_name": "Heermann's Gull",
+          "rank": "Species",
+          "n_obs": 473
+        },
+        {
+          "taxon_key": "itis:1255038",
+          "scientific_name": "Hydrobates melania",
+          "common_name": "Black Storm-Petrel",
+          "rank": "Species",
+          "n_obs": 468
+        },
+        {
+          "taxon_key": "worms:127405",
+          "scientific_name": "Mola mola",
+          "common_name": "Ocean sunfish",
+          "rank": "Species",
+          "n_obs": 413
+        },
+        {
+          "taxon_key": "itis:554378",
+          "scientific_name": "Phoebastria immutabilis",
+          "common_name": "Laysan Albatross",
+          "rank": "Species",
+          "n_obs": 363
+        },
+        {
+          "taxon_key": "itis:174532",
+          "scientific_name": "Procellariidae",
+          "common_name": "petrels and shearwaters",
+          "rank": "Family",
+          "n_obs": 355
+        },
+        {
+          "taxon_key": "itis:1255049",
+          "scientific_name": "Ardenna bulleri",
+          "common_name": "Buller's Shearwater",
+          "rank": "Species",
+          "n_obs": 333
+        },
+        {
+          "taxon_key": "itis:177011",
+          "scientific_name": "Synthliboramphus hypoleucus",
+          "common_name": "Guadalupe Murrelet",
+          "rank": "Species",
+          "n_obs": 274
+        },
+        {
+          "taxon_key": "itis:176793",
+          "scientific_name": "Stercorarius parasiticus",
+          "common_name": "Parasitic Jaeger",
+          "rank": "Species",
+          "n_obs": 269
+        },
+        {
+          "taxon_key": "itis:176973",
+          "scientific_name": "Uria",
+          "common_name": "murres",
+          "rank": "Genus",
+          "n_obs": 247
+        },
+        {
+          "taxon_key": "itis:176866",
+          "scientific_name": "Xema sabini",
+          "common_name": "Sabine's Gull",
+          "rank": "Species",
+          "n_obs": 231
+        },
+        {
+          "taxon_key": "worms:2688",
+          "scientific_name": "Cetacea",
+          "common_name": "whales, dolphins and porpoises",
+          "rank": "Infraorder",
+          "n_obs": 224
+        },
+        {
+          "taxon_key": "itis:1255065",
+          "scientific_name": "Urile pelagicus",
+          "common_name": "Pelagic Cormorant",
+          "rank": "Species",
+          "n_obs": 219
+        },
+        {
+          "taxon_key": "itis:176791",
+          "scientific_name": "Stercorarius",
+          "common_name": "skuas and jaegers",
+          "rank": "Genus",
+          "n_obs": 202
+        },
+        {
+          "taxon_key": "itis:176830",
+          "scientific_name": "Larus delawarensis",
+          "common_name": "Ring-Billed Gull",
+          "rank": "Species",
+          "n_obs": 200
+        },
+        {
+          "taxon_key": "itis:1255070",
+          "scientific_name": "Nannopterum auritum",
+          "common_name": "Double-Crested Cormorant",
+          "rank": "Species",
+          "n_obs": 194
+        },
+        {
+          "taxon_key": "itis:174469",
+          "scientific_name": "Gavia immer",
+          "common_name": "Common Loon",
+          "rank": "Species",
+          "n_obs": 179
+        },
+        {
+          "taxon_key": "itis:176967",
+          "scientific_name": "Alcidae",
+          "common_name": "auks",
+          "rank": "Family",
+          "n_obs": 176
+        },
+        {
+          "taxon_key": "worms:148736",
+          "scientific_name": "Pinnipedia",
+          "common_name": "seals and sea lions",
+          "rank": "Infraorder",
+          "n_obs": 174
+        },
+        {
+          "taxon_key": "itis:1255033",
+          "scientific_name": "Hydrobates homochroa",
+          "common_name": "Ashy Storm-Petrel",
+          "rank": "Species",
+          "n_obs": 170
+        },
+        {
+          "taxon_key": "worms:254987",
+          "scientific_name": "Phocoenoides dalli",
+          "common_name": "Dall's Porpoise",
+          "rank": "Species",
+          "n_obs": 170
+        },
+        {
+          "taxon_key": "worms:254997",
+          "scientific_name": "Callorhinus ursinus",
+          "common_name": "Northern Fur Seal",
+          "rank": "Species",
+          "n_obs": 167
+        },
+        {
+          "taxon_key": "itis:176814",
+          "scientific_name": "Larus glaucescens",
+          "common_name": "Glaucous-Winged Gull",
+          "rank": "Species",
+          "n_obs": 158
+        }
+      ],
+      "life_stages": [],
+      "contributes_to": []
+    },
+    "tables": ["sample", "obs", "obs_attribute", "sample_measurement", "taxon", "dataset_taxon", "taxon_group"],
+    "objects": [
+      {
+        "table": "obs",
+        "scope": "partition",
+        "shared": false,
+        "path": "ducklake/tables/obs/dataset_key=farallon_bird-mammal/3084e3a80f9a58006cad3ca6/data_0.parquet",
+        "url": "https://storage.googleapis.com/calcofi-db/ducklake/tables/obs/dataset_key=farallon_bird-mammal/3084e3a80f9a58006cad3ca6/data_0.parquet",
+        "table_description": "The occurrence-headline long table: one scalar measurement per row, environmental (`realm = 'env'`) and biological (`realm = 'bio'`) together.",
+        "bytes": 749085,
+        "sha256": "29555f5721782f5260efa7c648a5d30f5eaf38d5e4e8d792374cf864c865a39c",
+        "since": "v2026.12.22"
+      }
+    ],
+    "since_version": "v2026.08.02",
+    "distributions": [
+      {
+        "kind": "service",
+        "url": "https://storage.googleapis.com/calcofi-db/stac/collections/farallon_bird-mammal/collection.json",
+        "format": "stac",
+        "id": "farallon_bird-mammal",
+        "title": "STAC collection",
+        "status": "current"
+      },
+      {
+        "kind": "download",
+        "url": "https://storage.googleapis.com/calcofi-db/ducklake/tables/obs/dataset_key=farallon_bird-mammal/3084e3a80f9a58006cad3ca6/data_0.parquet",
+        "format": "parquet",
+        "table": "obs",
+        "scope": "partition",
+        "shared": false,
+        "title": "obs (this dataset's rows)",
+        "table_description": "The occurrence-headline long table: one scalar measurement per row, environmental (`realm = 'env'`) and biological (`realm = 'bio'`) together.",
+        "bytes": 749085,
+        "sha256": "29555f5721782f5260efa7c648a5d30f5eaf38d5e4e8d792374cf864c865a39c",
+        "since": "v2026.12.22",
+        "status": "current"
+      },
+      {
+        "kind": "download",
+        "url": "https://storage.calcofi.io/calcofi-files-public/netcdf/farallon_bird-mammal/f12434226796dd4a0ad53c28/farallon_bird-mammal.nc",
+        "format": "netcdf",
+        "id": "farallon_bird-mammal",
+        "title": "CF netCDF",
+        "bytes": 25035251,
+        "sha256": "0349afeb5407e50e5844132b95b24625e38767129ef61712b4df972c9f1fa943",
+        "cf_scope": "Fully CF: each row is an independent observation with its own time and position, which is a CF point collection. Rows are at the OCCURRENCE grain (event x taxon x life stage x depth), not the event grain, so a sample with many taxa contributes many points. ",
+        "release": "v2026.12.19",
+        "generated_utc": "2026-12-19T22:48:57Z",
+        "status": "current"
+      },
+      {
+        "kind": "bundle",
+        "url": "https://storage.googleapis.com/calcofi-db/publish/zip/farallon_bird-mammal/dd457463a51c857463f05a07/calcofi_farallon_bird-mammal_v2026.12.19_csv.zip",
+        "format": "csv",
+        "id": "calcofi_farallon_bird-mammal_v2026.12.19_csv",
+        "title": "CSV tables (zip)",
+        "media_type": "application/zip",
+        "conforms_to": "https://datapackage.org/profiles/2.0/datapackage.json",
+        "bytes": 4154868,
+        "sha256": "65504f2921c8ede0aab13d45a4ed6f06bc10fb0c90681ceaef1a07f7a18a5f8d",
+        "release": "v2026.12.19",
+        "excel_openable": true,
+        "rows": {
+          "obs": 69572,
+          "sample": 64147,
+          "dataset_taxon": 212,
+          "obs_attribute": 87708,
+          "sample_measurement": 128294,
+          "taxon": 196,
+          "taxon_group": 182,
+          "measurement_type": 4,
+          "cruise": 125
+        },
+        "status": "current"
+      },
+      {
+        "kind": "bundle",
+        "url": "https://storage.googleapis.com/calcofi-db/publish/zip/farallon_bird-mammal/dd457463a51c857463f05a07/calcofi_farallon_bird-mammal_v2026.12.19_xlsx.zip",
+        "format": "xlsx",
+        "id": "calcofi_farallon_bird-mammal_v2026.12.19_xlsx",
+        "title": "Excel workbook (zip)",
+        "media_type": "application/zip",
+        "conforms_to": "https://datapackage.org/profiles/2.0/datapackage.json",
+        "bytes": 14627142,
+        "sha256": "a2c00688429a64187f80a2e3ff9c8c3b020ce7459ea4cd7bbaedc81a5ae232a0",
+        "release": "v2026.12.19",
+        "excel_openable": true,
+        "rows": {
+          "obs": 69572,
+          "sample": 64147,
+          "dataset_taxon": 212,
+          "obs_attribute": 87708,
+          "sample_measurement": 128294,
+          "taxon": 196,
+          "taxon_group": 182,
+          "measurement_type": 4,
+          "cruise": 125
+        },
+        "status": "current"
+      },
+      {
+        "kind": "bundle",
+        "url": "https://storage.googleapis.com/calcofi-db/publish/zip/farallon_bird-mammal/dd457463a51c857463f05a07/calcofi_farallon_bird-mammal_v2026.12.19_parquet.zip",
+        "format": "parquet",
+        "id": "calcofi_farallon_bird-mammal_v2026.12.19_parquet",
+        "title": "Parquet tables (zip)",
+        "media_type": "application/zip",
+        "conforms_to": "https://datapackage.org/profiles/2.0/datapackage.json",
+        "bytes": 2059747,
+        "sha256": "425a48dc333c727a73f5173d3b04a4ab8aae16d4be86d0ca69abc186bf23cecf",
+        "release": "v2026.12.19",
+        "excel_openable": false,
+        "rows": {
+          "obs": 69572,
+          "sample": 64147,
+          "dataset_taxon": 212,
+          "obs_attribute": 87708,
+          "sample_measurement": 128294,
+          "taxon": 196,
+          "taxon_group": 182,
+          "measurement_type": 4,
+          "cruise": 125
+        },
+        "status": "current"
+      },
+      {
+        "kind": "service",
+        "url": "https://erddap.calcofi.io/erddap/tabledap/farallon_bird-mammal_attribute.html",
+        "format": "erddap",
+        "id": "farallon_bird-mammal_attribute",
+        "title": "CalCOFI Bird & Mammal Census - length/stage frequency",
+        "grain": "length/stage frequency",
+        "grain_description": "one row per size or stage class of a specimen, under the occurrence it belongs to",
+        "info_url": "https://erddap.calcofi.io/erddap/info/farallon_bird-mammal_attribute/index.html",
+        "status": "current"
+      },
+      {
+        "kind": "service",
+        "url": "https://erddap.calcofi.io/erddap/tabledap/farallon_bird-mammal.html",
+        "format": "erddap",
+        "id": "farallon_bird-mammal",
+        "title": "CalCOFI Bird & Mammal Census - observations",
+        "grain": "observations",
+        "grain_description": "one row per measurement — value, units and quality flag — joined to the sampling event it was taken on",
+        "info_url": "https://erddap.calcofi.io/erddap/info/farallon_bird-mammal/index.html",
+        "status": "current"
+      },
+      {
+        "kind": "service",
+        "url": "https://erddap.calcofi.io/erddap/tabledap/farallon_bird-mammal_sample.html",
+        "format": "erddap",
+        "id": "farallon_bird-mammal_sample",
+        "title": "CalCOFI Bird & Mammal Census - sampling events",
+        "grain": "sampling events",
+        "grain_description": "one row per cast, tow or transect: when, where and how it was sampled, with the effort that scales it",
+        "info_url": "https://erddap.calcofi.io/erddap/info/farallon_bird-mammal_sample/index.html",
+        "status": "current"
+      },
+      {
+        "kind": "service",
+        "url": "https://erddap.calcofi.io/erddap/metadata/iso19115/xml/farallon_bird-mammal_iso19115.xml",
+        "format": "iso19115",
+        "id": "farallon_bird-mammal",
+        "title": "ISO 19115-3 metadata (ERDDAP)",
+        "status": "current"
+      },
+      {
+        "kind": "notebook",
+        "url": "https://calcofi.io/workflows/ingest_farallon_bird-mammal.html",
+        "format": "html",
+        "title": "ingest notebook",
+        "status": "current"
+      },
+      {
+        "kind": "source",
+        "url": "https://oceanview.pfeg.noaa.gov/erddap/tabledap/CAC_FI_SBAS_obs.html",
+        "portal": "erddap-noaa",
+        "title": "source",
+        "status": "external"
+      },
+      {
+        "kind": "archive",
+        "url": "https://portal.edirepository.org/nis/mapbrowse?packageid=knb-lter-cce.255.3",
+        "portal": "edi",
+        "id": "knb-lter-cce.255.3",
+        "title": "Bird and mammal observations aboard CalCOFI (1987-2021, ongoing), NMFS (1996-2021, ongoing) and CPR (2003-2006, completed) cruises",
+        "status": "external",
+        "observed_utc": "2026-09-05T00:00:00Z",
+        "notes": "CCE-LTER's EDI package of the same census (Sydeman 2021); the ingest reads NOAA ERDDAP CAC_FI_SBAS_* live"
+      },
+      {
+        "kind": "mirror",
+        "url": "https://oceaninformatics.ucsd.edu/datazoo/catalogs/ccelter/datasets/255",
+        "portal": "datazoo",
+        "id": "255",
+        "title": "CalCOFI Bird & Mammal Census (DataZoo 255)",
+        "status": "external",
+        "observed_utc": "2026-09-05T00:00:00Z",
+        "notes": "behaviour lookups come from here (not on ERDDAP)"
+      },
+      {
+        "kind": "service",
+        "url": "https://data.caloos.org/#module-metadata/2458d7c2-af69-4a76-abfb-195fb5aa8f14",
+        "portal": "caloos",
+        "id": "2458d7c2-af69-4a76-abfb-195fb5aa8f14",
+        "title": "CalCOFI & CCE-LTER Seabird Visual Observations (CalOOS module)",
+        "status": "external",
+        "observed_utc": "2026-09-05T00:00:00Z",
+        "notes": "# source: caloos-sheet row 14, 2026-09-05"
+      },
+      {
+        "kind": "source",
+        "url": "https://oceanview.pfeg.noaa.gov/erddap/tabledap/CAC_FI_SBAS_tr.html",
+        "portal": "erddap-noaa",
+        "id": "CAC_FI_SBAS_tr",
+        "title": "CalCOFI Seabird/Mammal Transect Effort (NOAA ERDDAP)",
+        "status": "external",
+        "observed_utc": "2026-09-05T00:00:00Z",
+        "notes": "the transect-effort table alongside link_data_source's CAC_FI_SBAS_obs; # source: caloos-sheet row 14, 2026-09-05"
+      }
+    ],
+    "registrations": [
+      {
+        "portal": "erddap",
+        "status": "published",
+        "url": "https://erddap.calcofi.io/erddap/info/farallon_bird-mammal/index.html",
+        "id": "farallon_bird-mammal",
+        "issues": []
+      },
+      {
+        "portal": "obis",
+        "status": "planned",
+        "issue": "https://github.com/CalCOFI/workflows/issues/43",
+        "issues": ["https://github.com/CalCOFI/workflows/issues/43"]
+      },
+      {
+        "portal": "edi",
+        "status": "published",
+        "url": "https://portal.edirepository.org/nis/mapbrowse?packageid=knb-lter-cce.255.3",
+        "id": "knb-lter-cce.255.3",
+        "title": "Bird and mammal observations aboard CalCOFI (1987-2021, ongoing), NMFS (1996-2021, ongoing) and CPR (2003-2006, completed) cruises",
+        "issues": []
+      },
+      {
+        "portal": "ncei",
+        "status": "n/a",
+        "issues": []
+      },
+      {
+        "portal": "caloos",
+        "status": "planned",
+        "url": "https://data.caloos.org/#module-metadata/2458d7c2-af69-4a76-abfb-195fb5aa8f14",
+        "id": "2458d7c2-af69-4a76-abfb-195fb5aa8f14",
+        "title": "CalCOFI & CCE-LTER Seabird Visual Observations (CalOOS module)",
+        "issues": []
+      },
+      {
+        "portal": "zenodo",
+        "status": "published",
+        "url": "https://doi.org/10.5281/zenodo.22281994",
+        "id": "10.5281/zenodo.22281994",
+        "title": "CalCOFI Integrated Database (the release deposit)",
+        "note": "as part of the integrated database release"
+      }
+    ],
+    "status": {
+      "stage": "ingested",
+      "priority": "should-complete",
+      "gh_issue": "https://github.com/CalCOFI/workflows/issues/29",
+      "blockers": "transect+obs+species from NOAA ERDDAP CAC_FI_SBAS_* (download-first, 1987-2022; 2021 observations absent upstream, Q11), behavior from DataZoo255; vocabulary staged via append_dataset_taxon() with DataZoo TSNs as ds_source_json (Q10); covers seabird #29 + mammal #30",
+      "publish_policy": "Archive of record: CCE-LTER's EDI package knb-lter-cce.255.3 (the Farallon Institute's deposit); the ingest reads NOAA OceanView ERDDAP. OBIS: planned, seabirds #43 and marine mammals #44 — the Darwin Core Archive is built and staged each release.",
+      "updated": "2026-09-07",
+      "questions_open": 13,
+      "questions_dataset": [
+        {
+          "label": "Q09",
+          "field": "citation_main",
+          "status": "proposed"
+        },
+        {
+          "label": "Q14",
+          "field": "citation_main",
+          "status": "proposed"
+        }
+      ]
+    }
+  }
+}
