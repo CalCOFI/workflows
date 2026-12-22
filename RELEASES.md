@@ -59,19 +59,23 @@ when you use the sightings.
   labels on 2026-12-20: they are stations 90.0 27.7 and 80.0 60.0.
 - **An impossible nitrate estimate is flagged.** On 2611SR cast 051 the station-corrected estimate ran
   from 53 to 397 µmol/L near the bottom (99-112 m down, 106-112 m up), where the bottles read 6 to 7.
-  Those 21 one-metre values now carry quality code 8 (questionable).
+  Nine of those one-metre values, 53 to 189, now carry quality code 8 (questionable). The other 12 were
+  already left out as beyond the possible range.
 - **38 bottle casts gain their cruise**: 34 of the David Phillip Dolphin (May 1973) and 4 of the Argo
   (January 1962), whose ships were missing from the ship list.
 - **2022 eDNA carries its lab notes and accession numbers.** A new table, `edna_library`, gives the NCBI
   BioSample accession of each sequencing library. The provider's notes on each filter are in
   `obs_attribute`, and the two lab warnings (one possible contamination) are the `measurement_qual` of
   that filter's detections.
+- **DIC values keep the same bottle from release to release.** Where two casts or two bottles fit a DIC
+  sample equally well, the link was picked at random; it now goes to the lowest id. 34 of the DIC values
+  move to another bottle this once, and 10 samples that had none are linked to one. No value changes.
 - **11 bottle casts of April 1983 (cruise 8304) are credited to RV Wecoma** and gain their cruise. The
   file's ship code is Wecoma's and its ship name, Westwind, is not; Scripps' 1983 data report lists Wecoma.
 - **53 pooled ZooDB samples lose a cruise that was guessed from the month.** ZooDB gives no ship for a
   sample pooled from several tows, so none of the 155 has a cruise now. ZooDB's own cruise label stays.
 
-The last four come from Betty Huang's audit of the downloads.
+The bottle, eDNA and ZooDB items come from Betty Huang's audit of the downloads.
 
 ## CTD times on 45 cruises are now UTC, like every other dataset
 

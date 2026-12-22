@@ -1017,8 +1017,8 @@ the values per type, the samples with no source depth. A re-delivered file that 
 stops the notebook. **Measured and reported** are what depends on another dataset: how many
 samples match a bottle cast, and how many of those share a bottle, move whenever
 `calcofi_bottle` or the `swfsc_ichthyo` reference is re-staged (v2026.10.01 had 6 minted samples
-on a cast; the 2026-10-04 re-stage had 7, because two casts of one station and date tie for the
-same DIC row and `match_by_site_datetime()` has no tie-break). They are guarded by invariants
+on a cast; the 2026-10-04 re-stage had 7, because two casts of one station and date tied for the
+same DIC row; since calcofi4db 4.48.1 a tie goes to the lowest id, so a re-render repeats the links). They are guarded by invariants
 instead of pinned: the parts add up to the whole, every sample matching no cast publishes its
 observations (with no depth where the source gives none, since 2026-12-19), no cast key is
 fabricated, and the arms hold exactly their rows.

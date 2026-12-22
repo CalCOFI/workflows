@@ -1084,6 +1084,7 @@ results <- validate_for_release(con, checks = "all", strict = FALSE)
 nullable <- tribble(
   ~table,   ~column,             ~n,  ~reason,
   "sample", "parent_sample_key", 47L, "a filter is a root event: no link yet to the bottle/cast it came from (provider question Q05)",
+  "obs_attribute", "taxon_key", as.integer(core$obs_attribute), "every row is a provider note on a filter, not on a taxon (finding 31)",
   "taxon",  "itis_id",           12L, "WoRMS links no ITIS TSN for these lineage nodes",
   "taxon",  "gbif_id",           79L, "nothing asks GBIF -- no GBIF crosswalk in the xref",
   "taxon",  "ncbi_id",           79L, "never populated by ANY dataset",

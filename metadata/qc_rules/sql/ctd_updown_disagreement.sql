@@ -16,8 +16,11 @@
 -- 0.026 degC, 99th percentile 0.90, maximum 46.1 — so the tail is dramatic and
 -- worth surfacing, while the bulk is tight.
 --
+-- NOT MATERIALIZED: `b` is read twice, so DuckDB 2.0.0 stores it, and a LIMIT over that (which
+-- qc_run_rule() adds) then waits forever at 0 % CPU, on any thread count (2026-11-05, 2026-12-22).
+--
 -- params: {{cruise_key}} {{measurement_type}} {{threshold}}
-WITH b AS (
+WITH b AS NOT MATERIALIZED (
   SELECT
     left(sample_key, length(sample_key) - 1)                       AS cast_base,
     right(sample_key, 1)                                           AS cast_dir,
