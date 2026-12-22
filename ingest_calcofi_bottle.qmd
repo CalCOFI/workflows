@@ -2205,6 +2205,29 @@ listviewer::jsonedit(
   mode = "view")
 ```
 
+## Export Modified Dependency Deltas
+
+The ships this ingest adds to `ship` (a ship its Cast file names and SWFSC's list lacks) go to
+`ship_new.parquet`, which the release merges into `ship`. Without it their cruises name a ship the
+release does not know, and `complete_cruise_reference()` stops it (2026-12-22: Argo, David Phillip
+Dolphin, Wecoma).
+
+```{r}
+#| label: export_new_deltas
+
+for (tbl in modifies_tables) {
+  pk_col    <- modifies_pks[[tbl]]$pk_col
+  additions <- setdiff(dbGetQuery(con, glue("SELECT {pk_col} FROM {tbl}"))[[1]], modifies_pks[[tbl]]$keys)
+  pq_path   <- file.path(dir_stage, paste0(tbl, "_new.parquet"))
+  if (file.exists(pq_path)) file.remove(pq_path)  # never leave an earlier run's additions behind
+  if (length(additions) > 0) {
+    vals <- paste(dbQuoteString(con, additions), collapse = ", ")
+    export_parquet(con, glue("SELECT * FROM {tbl} WHERE {pk_col} IN ({vals})"), pq_path)
+  }
+  say(glue("{length(additions)} new {tbl} row(s)", if (length(additions)) " -> {tbl}_new.parquet: {toString(additions)}" else ""))
+}
+```
+
 ## Upload to GCS Archive
 
 Upload parquet files, manifest, and metadata sidecar to
