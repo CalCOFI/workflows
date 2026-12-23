@@ -136,11 +136,20 @@ pt_sh <- function(cmd, args) {
   out
 }
 
-pt_gh_prs <- function(repo = PT_REPO, limit = 400) {
-  txt <- pt_sh("gh", c("pr", "list", "--repo", repo, "--state", "all", "--limit", limit,
-                       "--json", "number,title,state,url,headRefName,mergedAt,closedAt,updatedAt,files"))
-  if (!length(txt)) stop("gh pr list returned nothing — is gh authenticated?", call. = FALSE)
-  jsonlite::fromJSON(paste(txt, collapse = "\n"), simplifyVector = FALSE)
+# in pages of 40: one `gh pr list` of every PR with its files is a query GitHub answers with a 502
+# (2026-12-23, 346 PRs)
+pt_gh_prs <- function(repo = PT_REPO, page = 40) {
+  own <- strsplit(repo, "/", fixed = TRUE)[[1]]
+  qry <- sprintf(paste(
+    "query($endCursor: String) { repository(owner: \"%s\", name: \"%s\") {",
+    "pullRequests(first: %d, after: $endCursor, orderBy: {field: CREATED_AT, direction: DESC}) {",
+    "pageInfo { hasNextPage endCursor }",
+    "nodes { number title state url headRefName mergedAt closedAt updatedAt",
+    "files(first: 100) { nodes { path } } } } } }"), own[1], own[2], page)
+  txt <- pt_sh("gh", c("api", "graphql", "--paginate", "-f", paste0("query=", qry),
+                       "--jq", ".data.repository.pullRequests.nodes[] | .files = (.files.nodes // [])"))
+  if (!length(txt)) stop("GitHub returned no pull requests: is gh authenticated?", call. = FALSE)
+  lapply(txt, jsonlite::fromJSON, simplifyVector = FALSE)
 }
 
 pt_gcs_cat <- function(path) {
