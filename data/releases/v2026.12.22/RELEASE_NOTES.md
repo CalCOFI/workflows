@@ -120,11 +120,11 @@ Two smaller disagreements are left as the files give them and asked about: five 
 
 **Validation:** 209 pass / 0 fail / 4 skip (consumer-contract suite, 2026-12-22T20:46:11Z).
 
-**Software:** calcofi4db 4.48.2, calcofi4r 1.36.0.
+**Software:** calcofi4db 4.49.0, calcofi4r 1.36.0.
 
 ## How to cite
 
-> CalCOFI (2026). CalCOFI Integrated Database, release v2026.12.22 [Data set]. Scripps Institution of Oceanography, NOAA Fisheries, and California Department of Fish and Wildlife. https://calcofi.io/db-schema/?v=v2026.12.22
+> CalCOFI (2026). CalCOFI Integrated Database, release v2026.12.22 [Data set]. Scripps Institution of Oceanography, NOAA Fisheries, and California Department of Fish and Wildlife. https://doi.org/10.5281/zenodo.25546765
 
 Cite the source datasets you use alongside the release:
 
