@@ -1,0 +1,480 @@
+---
+title: "One contour map, three programs: the Explorer, R and Python give the same surface"
+subtitle: "A check that a map made in the CalCOFI Explorer can be reproduced, cell for cell, by calcofi4r and calcofi4py"
+author: "CalCOFI"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: false
+    code-fold: true
+    code-tools: true
+    fig-align: center
+    fig-dpi: 200
+params:
+  release: "v2026.12.22"
+  recapture: false        # true: download the files from the Explorer again instead of reading the stored ones
+execute:
+  warning: false
+  message: false
+editor_options:
+  chunk_output_type: console
+---
+
+```{r}
+#| label: setup
+#| include: false
+librarian::shelf(
+  calcofi4r, cmocean, DBI, dplyr, duckdb, ggplot2, glue, gstat, here, jsonlite, knitr, patchwork, purrr,
+  readr, rnaturalearth, scales, sf, terra, tibble, tidyr,
+  quiet = T)
+options(readr.show_col_types = F, knitr.kable.NA = "")
+
+# python chunks run as their own process, with calcofi4py's own environment: nothing is shared with R but files
+PY <- Sys.getenv("CALCOFI4PY_PYTHON", path.expand("~/Github/CalCOFI/calcofi4py/.venv/bin/python"))
+stopifnot("calcofi4py's python not found: set CALCOFI4PY_PYTHON" = file.exists(PY))
+opts_chunk$set(python.reticulate = F, engine.path = list(python = PY))
+
+REL     <- params$release
+DIR     <- here("data/verify_contour-parity")   # the files downloaded from the Explorer, and the rasters of R and Python
+DIR_TMP <- file.path(tempdir(), "contour-parity")
+dir.create(DIR, showWarnings = F, recursive = T); dir.create(DIR_TMP, showWarnings = F)
+Sys.setenv(CONTOUR_DIR = DIR, CONTOUR_TMP = DIR_TMP)
+```
+
+```{r}
+#| label: views
+#| include: false
+base   <- glue("https://calcofi.io/explore/?release={REL}&lens=contour")
+temp   <- "&var=temperature&years=2026-2026&q=4&depth=0-10&rescale=on&hide=select,depth,years,layers,depthtime,preview,station&map=-121,32.9,5.9"
+sard   <- "&taxon=worms:217452&years=2000-2020&q=2"
+d_view <- tribble(
+  ~key,       ~what,                                        ~method,                  ~points,         ~bundle_of, ~url,
+  "temp_ok",  "temperature, 0–10 m, fall 2026",             "ordinary kriging",       "station grid",  "temp_ok",  glue("{base}&interp=ok&grain=station{temp}"),
+  "temp_tps", "temperature, 0–10 m, fall 2026",             "thin-plate spline",      "station grid",  "temp_ok",  glue("{base}&interp=tps&grain=station{temp}"),
+  "temp_idw", "temperature, 0–10 m, fall 2026",             "inverse distance",       "station grid",  "temp_ok",  glue("{base}&interp=idw&grain=station{temp}"),
+  "temp_site","temperature, 0–10 m, fall 2026",             "kriging, 24 nearest",    "every site",    "temp_site",glue("{base}&interp=ok&grain=site{temp}"),
+  "sard_ok",  "sardine larvae per 10 m², spring 2000–2020", "ordinary kriging",       "station grid",  "sard_ok",  glue("{base}&interp=ok&grain=station{sard}")) |>
+  mutate(url = as.character(url))
+```
+
+```{r}
+#| label: capture
+#| include: false
+# open each link in Chrome and click the page's own GeoTIFF and Zip buttons
+views <- d_view |> transmute(key, url, tif = T, zip = key == bundle_of, png = key == "temp_ok")
+need  <- with(views, c(glue("{key}.tif"), glue("{key[zip]}.zip"), glue("{key[png]}.png")))
+if (isTRUE(params$recapture) || !all(file.exists(file.path(DIR, need)))) {
+  f_views <- file.path(DIR_TMP, "views.json"); write_json(views, f_views)
+  Sys.setenv(NODE_PATH = Sys.getenv("EXPLORE_NODE_MODULES", path.expand("~/Github/CalCOFI/explore/node_modules")))
+  stopifnot("the download from the Explorer failed" = system2("node", c(shQuote(here("scripts/capture_explorer_contour.cjs")), shQuote(f_views), shQuote(DIR))) == 0)
+}
+```
+
+```{r}
+#| label: read-browser
+#| include: false
+# the Explorer's GeoTIFFs, read with terra; what each was made with is in the file's own metadata
+as_mat <- function(v, g) matrix(as.numeric(v), g$ny, g$nx, byrow = T)   # row 1 = north, as cc_interpolate()
+js <- map(set_names(d_view$key), \(k) {
+  f <- file.path(DIR, glue("{k}.tif")); x <- rast(f)
+  m <- fromJSON(paste(describe(f, options = "-json"), collapse = ""))$metadata[[1]]
+  lay <- function(l) { if (!l %in% names(x)) return(NULL); v <- as.matrix(x[[l]], wide = T); v[is.nan(v)] <- NA; v }
+  list(rast = x, meta = m, values = lay("value"), se = lay("se"), method = m$METHOD, cellDeg = as.numeric(m$CELL_DEGREES), maskKm = as.numeric(m$BLANK_BEYOND_KM),
+       nmax = if (m$NEAREST_POINTS == "all") 0L else as.integer(m$NEAREST_POINTS), loo = as.numeric(m$LEAVE_ONE_OUT_RMSE)) })
+stopifnot(all(map_chr(js, \(j) j$meta$RELEASE) == REL))
+captured <- as.Date(substr(js[[1]]$meta$TIFFTAG_DATETIME, 1, 10), "%Y:%m:%d")
+# the points the Explorer fitted, from the zip of the same view
+pts_js <- map(set_names(unique(d_view$bundle_of)), \(b) read_csv(unz(file.path(DIR, glue("{b}.zip")), "data/summary/contour_points.csv")) |> select(lon, lat, z) |> as.data.frame())
+```
+
+```{r}
+#| label: r-points
+#| include: false
+# each bundle's own SQL, run by R's DuckDB against the public release
+con <- dbConnect(duckdb()); invisible(dbExecute(con, "INSTALL httpfs; LOAD httpfs"))
+grid <- fromJSON(glue("https://storage.googleapis.com/calcofi-db/ducklake/releases/{REL}/grid.geojson"))$features$properties |>
+  select(grid_key, lon = lon_ctr, lat = lat_ctr)
+bundle_sql <- function(b, f) {
+  z <- file.path(DIR, glue("{b}.zip"))
+  paste(readLines(unz(z, glue("query/{f}")), warn = F), collapse = "\n") }
+# the site table (explore/sql/contour_cast.sql) is not in the bundle: the station query's own filter, grouped by position
+site_sql <- function(sql) sql |>
+  sub("(?s)SELECT grid_key,.*?FROM slice\\s+WHERE grid_key IS NOT NULL AND",
+      "SELECT round(any_value(longitude), 2) AS lon, round(any_value(latitude), 2) AS lat, avg(value) AS z FROM slice
+       WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND NOT isnan(latitude) AND NOT isnan(longitude) AND", x = _, perl = T) |>
+  sub("GROUP BY grid_key", "GROUP BY round(longitude, 2), round(latitude, 2)", x = _, fixed = T)
+pts_r <- list()
+for (b in unique(d_view$bundle_of)) {
+  dbExecute(con, bundle_sql(b, "01_slice.sql"))
+  sql <- bundle_sql(b, "02_station.sql")
+  for (k in d_view$key[d_view$bundle_of == b])
+    pts_r[[k]] <- if (d_view$points[d_view$key == k] == "every site") dbGetQuery(con, site_sql(sql)) else
+      dbGetQuery(con, sql) |> inner_join(grid, by = "grid_key") |> transmute(lon, lat, z = mean)
+}
+dbDisconnect(con, shutdown = T)
+```
+
+```{r}
+#| label: r-surfaces
+#| include: false
+srf_r <- imap(js, \(j, k) cc_interpolate(
+  pts_r[[k]], method = j$method, cell_deg = j$cellDeg, mask_km = j$maskKm, nmax = j$nmax, se = T))
+d_view |>
+  mutate(release = REL, map(js[key], \(j) j[c("method", "cellDeg", "maskKm", "nmax")]) |> bind_rows() |> rename(interp = method)) |>
+  write_json(file.path(DIR_TMP, "cases.json"))
+```
+
+```{python}
+#| label: py-surfaces
+#| include: false
+import io, json, os, re, urllib.request, zipfile
+import duckdb, numpy as np, calcofi4py as cc
+
+DIR, TMP = os.environ["CONTOUR_DIR"], os.environ["CONTOUR_TMP"]
+cases = json.load(open(f"{TMP}/cases.json"))
+rel = cases[0]["release"]
+gj = json.load(urllib.request.urlopen(f"https://storage.googleapis.com/calcofi-db/ducklake/releases/{rel}/grid.geojson"))
+home = {f["properties"]["grid_key"]: (f["properties"]["lon_ctr"], f["properties"]["lat_ctr"]) for f in gj["features"]}
+
+def site_sql(sql):  # the station query's own filter, grouped by position (explore/sql/contour_cast.sql)
+    sql = re.sub(r"SELECT grid_key,.*?FROM slice\s+WHERE grid_key IS NOT NULL AND",
+      "SELECT round(any_value(longitude), 2), round(any_value(latitude), 2), avg(value) FROM slice "
+      "WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND NOT isnan(latitude) AND NOT isnan(longitude) AND", sql, flags=re.S)
+    return sql.replace("GROUP BY grid_key", "GROUP BY round(longitude, 2), round(latitude, 2)")
+
+con = duckdb.connect(); con.execute("INSTALL httpfs; LOAD httpfs")
+out, loaded = {}, None
+for c in cases:
+    z = zipfile.ZipFile(f"{DIR}/{c['bundle_of']}.zip")
+    if loaded != c["bundle_of"]:
+        con.execute(z.read("query/01_slice.sql").decode()); loaded = c["bundle_of"]
+    sql = z.read("query/02_station.sql").decode()
+    if c["points"] == "every site":
+        pts = con.execute(site_sql(sql)).fetchall()
+    else:
+        cur = con.execute(sql); cols = [d[0] for d in cur.description]
+        pts = [(*home[r[cols.index("grid_key")]], r[cols.index("mean")]) for r in cur.fetchall() if r[cols.index("grid_key")] in home]
+    s = cc.interpolate(pts, c["interp"], cell_deg=c["cellDeg"], mask_km=c["maskKm"], nmax=c["nmax"], se=True)
+    s.values.astype("<f8").tofile(f"{TMP}/py_{c['key']}_value.bin")
+    if s.se is not None: s.se.astype("<f8").tofile(f"{TMP}/py_{c['key']}_se.bin")
+    out[c["key"]] = dict(points=[list(map(float, p)) for p in pts], loo=float(s.fit.loo), n_cells=int(s.fit.n_cells), grid=vars(s.grid))
+json.dump(dict(calcofi4py=cc.__version__, numpy=np.__version__, surfaces=out), open(f"{TMP}/py.json", "w"))
+```
+
+```{r}
+#| label: read-python
+#| include: false
+py    <- fromJSON(file.path(DIR_TMP, "py.json"), simplifyVector = T)
+rbin  <- function(k, what, g) { f <- file.path(DIR_TMP, glue("py_{k}_{what}.bin")); if (!file.exists(f)) return(NULL)
+  v <- readBin(f, "double", g$nx * g$ny, size = 8, endian = "little"); v[is.nan(v)] <- NA; as_mat(v, g) }
+srf_p <- imap(py$surfaces, \(s, k) list(grid = s$grid, values = rbin(k, "value", s$grid), se = rbin(k, "se", s$grid), fit = list(loo = s$loo, n_cells = s$n_cells)))
+```
+
+```{r}
+#| label: compare
+#| include: false
+# single precision: what the browser keeps a surface in
+f32 <- function(v) { v[] <- readBin(writeBin(as.numeric(v), raw(), size = 4), "double", length(v), size = 4); v }
+stats <- function(a, b, single = T) {
+  d <- a - b; ok <- !is.na(d)
+  tibble(cells = sum(ok), blank_mismatch = sum(is.na(a) != is.na(b)), lo = min(b[ok]), hi = max(b[ok]),
+         max_abs = max(abs(d[ok])), rmse = sqrt(mean(d[ok]^2)), one_minus_r = 1 - cor(a[ok], b[ok]),
+         same_f32 = if (single) mean(f32(b)[ok] == a[ok]) else NA_real_) }
+pt_diff <- function(a, b) {   # the points, matched by position
+  a <- a[order(a[[1]], a[[2]]), ]; b <- b[order(b[[1]], b[[2]]), ]
+  if (nrow(a) != nrow(b)) Inf else max(abs(as.matrix(a) - as.matrix(b))) }
+d_cmp <- map(d_view$key, \(k) {
+  j <- js[[k]]; r <- srf_r[[k]]; p <- srf_p[[k]]
+  # the same cells in the same places: the Explorer's file against the raster R makes, and Python's grid against R's
+  stopifnot(compareGeom(j$rast, cc_interpolate_rast(r), stopOnError = F, res = T), max(abs(as.vector(ext(j$rast)) - as.vector(ext(cc_interpolate_rast(r))))) < 1e-6,
+            max(abs(unlist(p$grid[c("lon0", "lon1", "lat_s", "lat_n", "nx", "ny")]) - unlist(r$grid[c("lon0", "lon1", "lat_s", "lat_n", "nx", "ny")]))) < 1e-9)
+  map(c("values", if (!is.null(j$se)) "se"), \(l) bind_rows(
+    `Explorer − R`      = stats(j[[l]], r[[l]]),
+    `Explorer − Python` = stats(j[[l]], p[[l]]),
+    `R − Python`        = stats(r[[l]], p[[l]], single = F), .id = "pair") |> mutate(layer = l)) |>
+    bind_rows() |> mutate(key = k, .before = 1) }) |> bind_rows()
+d_pts <- map(d_view$key, \(k) { b <- pts_js[[d_view$bundle_of[d_view$key == k]]]
+  tibble(key = k, n = nrow(b), r = pt_diff(b, pts_r[[k]]), py = pt_diff(b, as.data.frame(py$surfaces[[k]]$points)),
+         loo = js[[k]]$loo, loo_r = srf_r[[k]]$fit$loo, loo_py = srf_p[[k]]$fit$loo) }) |> bind_rows()
+
+# the gate: this page does not render if the three disagree by more than a hundred-thousandth of the surface's range
+TOL <- 1e-5
+stopifnot(
+  "points differ"           = all(d_pts$r < 1e-9, d_pts$py < 1e-9),
+  "blank cells differ"      = all(d_cmp$blank_mismatch == 0),
+  "surfaces differ"         = all(d_cmp$max_abs < TOL * (d_cmp$hi - d_cmp$lo)),
+  "leave-one-out differs"   = all(abs(d_pts$loo - d_pts$loo_r) < 1e-6 * d_pts$loo, abs(d_pts$loo - d_pts$loo_py) < 1e-6 * d_pts$loo))
+main <- d_cmp |> filter(key == "temp_ok", layer == "values")
+```
+
+```{r}
+#| label: write-rasters
+#| include: false
+# the rasters of R and Python, beside the Explorer's: two layers (value, se), Web Mercator
+to_rast <- function(s) cc_interpolate_rast(list(grid = s$grid, values = s$values, se = s$se))
+for (k in d_view$key) {
+  writeRaster(to_rast(srf_r[[k]]), file.path(DIR, glue("{k}_r.tif")),      overwrite = T, datatype = "FLT8S", gdal = "COMPRESS=DEFLATE")
+  writeRaster(to_rast(srf_p[[k]]), file.path(DIR, glue("{k}_python.tif")), overwrite = T, datatype = "FLT8S", gdal = "COMPRESS=DEFLATE")
+}
+```
+
+```{r}
+#| label: independent
+#| include: false
+# gstat: a separate, long-established kriging program, given the same points and the same fitted variogram
+krige_gstat <- function(k, jitter = F) {
+  p <- pts_r[[k]]; s <- srf_r[[k]]; g <- s$grid; R <- pi / 180; vg <- s$fit$vg
+  lonc <- mean(range(p$lon)); latc <- mean(range(p$lat)); kx <- 111.32 * cos(latc * R); ky <- 110.57   # the same km frame
+  merc <- function(y) log(tan(pi / 4 + y * R / 2)); st <- g$cell_deg * R
+  lat <- (2 * atan(exp(merc(g$lat_n) - (seq_len(g$ny) - 0.5) * st)) - pi / 2) / R
+  lon <- g$lon0 + (seq_len(g$nx) - 0.5) * st / R
+  cell <- expand.grid(x = (lon - lonc) * kx, y = (lat - latc) * ky); keep <- !is.na(as.numeric(t(s$values)))
+  pt   <- st_as_sf(data.frame(x = (p$lon - lonc) * kx, y = (p$lat - latc) * ky, z = p$z), coords = c("x", "y"))
+  v_mod <- vgm(vg$psill, "Exp", vg$range, vg$nugget)
+  if (jitter) v_mod <- vgm(1e-6 * vg$psill, "Err", 0, add.to = v_mod)   # the millionth of the sill cc_interpolate() adds to the diagonal
+  o <- krige(z ~ 1, pt, st_as_sf(cell[keep, ], coords = c("x", "y")), v_mod, debug.level = 0)
+  v <- as.numeric(t(s$values))[keep]; e <- as.numeric(t(s$se))[keep]
+  tibble(key = k, cells = sum(keep), range = diff(range(v)), max_value = max(abs(o$var1.pred - v)), max_se = max(abs(sqrt(o$var1.var) - e))) }
+d_gst <- map(c("temp_ok", "sard_ok"), \(k) bind_rows(`as is` = krige_gstat(k), `with our small addition` = krige_gstat(k, T), .id = "gstat")) |> bind_rows()
+```
+
+```{r}
+#| label: mistakes
+#| include: false
+# would the comparison notice? the same view with one small thing wrong, against the Explorer's surface
+redo <- function(k, pts = pts_r[[k]], nmax = js[[k]]$nmax, mask = js[[k]]$maskKm) {
+  s <- cc_interpolate(pts, js[[k]]$method, cell_deg = js[[k]]$cellDeg, mask_km = mask, nmax = nmax, se = F)
+  if (!identical(dim(s$values), dim(js[[k]]$values))) stop("the grid moved: choose another example")
+  stats(js[[k]]$values, s$values) }
+p0   <- pts_r$temp_ok
+i_in <- which.min((p0$lon - mean(range(p0$lon)))^2 + (p0$lat - mean(range(p0$lat)))^2)   # a station in the middle, so the grid's edges stay put
+d_err <- bind_rows(
+  `nothing wrong`                                                 = redo("temp_ok"),
+  `one station of the 53 reads 0.01 °C too high`                  = redo("temp_ok", mutate(p0, z = z + 0.01 * (row_number() == i_in))),
+  `one station left out`                                          = redo("temp_ok", p0[-i_in, ]),
+  `blank beyond 61 km instead of 60 km`                           = redo("temp_ok", mask = 61),
+  `every site: 32 nearest neighbours instead of the Explorer's 24` = redo("temp_site", nmax = 32), .id = "change") |>
+  mutate(range = hi - lo, caught = blank_mismatch > 0 | max_abs >= TOL * range)
+stopifnot(!d_err$caught[1], all(d_err$caught[-1]))
+```
+
+```{r}
+#| label: fmt
+#| include: false
+sci  <- function(x) ifelse(x == 0, "0", formatC(x, format = "e", digits = 1))
+num  <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+worst_rel <- with(d_cmp, max(max_abs / (hi - lo)))
+n_cells   <- sum(d_cmp$cells[d_cmp$pair == "Explorer − R"])
+same      <- filter(d_cmp, pair != "R − Python")
+```
+
+## The result
+
+A contour map in the [CalCOFI Explorer](https://calcofi.io/explore/) is computed by JavaScript in the reader's own web
+browser. The same method is written separately in R (`calcofi4r::cc_interpolate()`) and in Python
+(`calcofi4py.interpolate()`), so that a figure made for a paper matches the map someone else opens from a link. This
+page tests that on real data: it downloads the map from the Explorer as a GeoTIFF and compares every cell with the
+raster that R and Python make from the public database.
+
+**They match.** For the map below, near-surface temperature in fall 2026, the largest difference between the Explorer
+and R in any of `r num(main$cells[1], 0)` cells is `r sci(main$max_abs[1])` °C, on a surface that spans
+`r num(main$hi[1] - main$lo[1], 1)` °C. For Python it is `r sci(main$max_abs[2])` °C. Across `r nrow(d_view)` maps (three
+methods, two kinds of input points, one ocean variable and one species) the largest difference is
+`r sci(worst_rel)` of the surface's range, and the same cells are blank in all three.
+
+What is left is rounding. The browser keeps a surface in single precision, about seven significant digits. Rounded the
+same way, `r if (min(same$same_f32) == 1) "every cell of R and Python is identical to the browser's, digit for digit, on every map" else glue("at least {label_percent(0.001)(floor(min(same$same_f32) * 1e5) / 1e5)} of the cells of R and Python are identical to the browser's, digit for digit, on every map")`.
+
+```{r}
+#| label: fig-parity
+#| echo: false
+#| fig-width: 11
+#| fig-height: 7.4
+#| fig-cap: "Near-surface temperature (0–10 m) in fall 2026, kriged between the stations (dots). Top: the raster from the Explorer, from R and from Python, on one colour scale. Bottom: the Explorer minus each of the others, in millionths of a degree, and every cell of R and Python against the Explorer. The rasters are shown as computed; the Explorer also clips them at the coast."
+k    <- "temp_ok"; g <- srf_r[[k]]$grid; Rm <- 6378137
+merc <- function(y) log(tan(pi / 4 + y * pi / 360)) * Rm
+xy   <- expand.grid(x = (g$lon0 + (seq_len(g$nx) - 0.5) * g$cell_deg) * pi / 180 * Rm, y = merc(g$lat_n) - (seq_len(g$ny) - 0.5) * g$cell_deg * pi / 180 * Rm)
+long <- function(m) as.numeric(t(m))
+d_map <- bind_rows(
+  tibble(xy, prog = "Explorer (JavaScript, in the browser)", v = long(js[[k]]$values)),
+  tibble(xy, prog = "calcofi4r (R)",                         v = long(srf_r[[k]]$values)),
+  tibble(xy, prog = "calcofi4py (Python)",                   v = long(srf_p[[k]]$values))) |> mutate(prog = factor(prog, unique(prog)))
+d_dif <- bind_rows(
+  tibble(xy, prog = "Explorer − R",      v = long(js[[k]]$values - srf_r[[k]]$values) * 1e6),
+  tibble(xy, prog = "Explorer − Python", v = long(js[[k]]$values - srf_p[[k]]$values) * 1e6)) |> mutate(prog = factor(prog, unique(prog)))
+sf_use_s2(F)
+land  <- ne_countries(scale = 10, country = c("United States of America", "Mexico"), returnclass = "sf") |> st_geometry() |>
+  st_crop(c(xmin = -128, ymin = 27, xmax = -112, ymax = 38)) |> st_transform(3857)
+stn   <- st_as_sf(pts_r[[k]], coords = c("lon", "lat"), crs = 4326) |> st_transform(3857)
+frame <- list(
+  geom_sf(data = land, fill = "#e9e9e6", color = "#9a9c9e", linewidth = 0.2, inherit.aes = F),
+  coord_sf(crs = 3857, xlim = range(xy$x), ylim = range(xy$y), expand = F), labs(x = NULL, y = NULL),
+  theme_minimal(base_size = 10), theme(strip.text = element_text(face = "bold", hjust = 0), panel.grid = element_blank(), axis.text = element_text(size = 7), legend.key.height = unit(0.9, "cm"), legend.key.width = unit(0.3, "cm")))
+p_map <- ggplot(filter(d_map, !is.na(v)), aes(x, y)) + geom_raster(aes(fill = v)) + facet_wrap(~prog) + frame +
+  geom_sf(data = stn, size = 0.5, color = "white", inherit.aes = F) + coord_sf(crs = 3857, xlim = range(xy$x), ylim = range(xy$y), expand = F) +
+  scale_fill_gradientn(colors = cmocean("thermal")(256), name = "°C")
+p_dif <- ggplot(filter(d_dif, !is.na(v)), aes(x, y)) + geom_raster(aes(fill = v)) + facet_wrap(~prog) + frame +
+  scale_fill_gradient2(low = "#00629b", mid = "white", high = "#c4622d", limits = c(-1, 1), name = "millionths\nof a °C")
+d_one <- tibble(e = long(js[[k]]$values), `calcofi4r (R)` = long(srf_r[[k]]$values), `calcofi4py (Python)` = long(srf_p[[k]]$values)) |> drop_na() |> pivot_longer(-e)
+p_one <- ggplot(d_one, aes(e, value)) + geom_abline(color = "#9a9c9e", linewidth = 0.3) +
+  geom_point(aes(color = name, shape = name), size = 1.1, alpha = 0.35, stroke = 0.3) +
+  scale_color_manual(values = c("calcofi4r (R)" = "#00629b", "calcofi4py (Python)" = "#c4622d"), name = NULL) + scale_shape_manual(values = c("calcofi4r (R)" = 1, "calcofi4py (Python)" = 4), name = NULL) +
+  guides(color = guide_legend(override.aes = list(alpha = 1, size = 2))) + coord_equal() +
+  labs(x = "Explorer (°C)", y = "R, Python (°C)", title = "Every cell, one to one") +
+  theme_minimal(base_size = 10) + theme(plot.title = element_text(size = 9, face = "bold"), legend.position = "inside", legend.position.inside = c(0.3, 0.88), panel.grid.minor = element_blank())
+fig <- p_map / (p_dif + p_one + plot_layout(widths = c(2, 1)))
+ggsave(file.path(DIR, "parity.png"), fig, width = 11, height = 7.4, dpi = 150, bg = "white")
+fig
+```
+
+## What was compared
+
+**The Explorer's raster.** On the Contour view, *Surface as GeoTIFF* saves the interpolated surface, with its error
+where the method has one, as a Cloud Optimized GeoTIFF. On `r as.integer(format(captured, "%d"))` `r format(captured, "%B %Y")` a script opened the
+links below in Chrome, clicked that button and kept the files
+([`capture_explorer_contour.cjs`](https://github.com/CalCOFI/workflows/blob/main/scripts/capture_explorer_contour.cjs)). Anyone can
+download the same files from the same links.
+
+**R and Python** were not given the Explorer's points. Each took the SQL from the Explorer's zip download, ran it in
+its own copy of DuckDB against the public release `r REL`, placed the station averages at the release's station
+positions, and interpolated. The comparison therefore covers the query as well as the surface.
+
+```{r}
+#| label: tbl-views
+#| echo: false
+#| tbl-cap: "The five maps. The points R and Python got from the database are the Explorer's to better than a billionth."
+d_view |> left_join(d_pts, by = "key") |> left_join(d_cmp |> filter(pair == "Explorer − R", layer == "values") |> select(key, cells), by = "key") |>
+  transmute(Map = glue("[{what}]({url})"), Method = method, `Fitted to` = points, Points = n, Cells = num(cells, 0),
+            `Leave-one-out error: Explorer` = num(loo, 6), R = num(loo_r, 6), Python = num(loo_py, 6)) |> kable(align = "lllrrrrr")
+```
+
+![The first map as the Explorer draws it ([open it](`r d_view$url[1]`)).](data/verify_contour-parity/temp_ok.png)
+
+## Cell by cell
+
+```{r}
+#| label: tbl-compare
+#| echo: false
+#| tbl-cap: "Differences over every cell of every map, in the map's own units. The error surface is the kriging standard deviation or the spline's standard error; inverse distance has none. 1 − r is one minus the correlation: 0 is perfect agreement."
+d_cmp |> left_join(d_view, by = "key") |>
+  transmute(Map = glue("{sub(',.*', '', what)}, {method}"), Surface = if_else(layer == "values", "value", "error"), Pair = pair,
+            Range = glue("{num(lo)} to {num(hi)}"), `Largest difference` = sci(max_abs), `RMS difference` = sci(rmse), `1 − r` = sci(pmax(0, one_minus_r)),
+            `Blank cells that differ` = blank_mismatch, `Identical in single precision` = if_else(is.na(same_f32), "", label_percent(0.01)(same_f32))) |>
+  kable(align = "llllrrrrr")
+```
+
+R and Python, which both keep double precision, agree with each other to `r sci(max(d_cmp$max_abs[d_cmp$pair == "R − Python"] / (d_cmp$hi - d_cmp$lo)[d_cmp$pair == "R − Python"]))` of a surface's range or better.
+
+## Would it notice a mistake?
+
+A check that always passes is no check. Here the same comparison is run with one small thing wrong in the R version.
+The page's limit is a hundred-thousandth of the surface's range, or any cell blank in one and not in the other.
+
+```{r}
+#| label: tbl-mistakes
+#| echo: false
+#| tbl-cap: "Small deliberate mistakes, compared with the Explorer's surface."
+d_err |> transmute(Change = change, `Largest difference (°C)` = sci(max_abs), `Blank cells that differ` = num(blank_mismatch, 0), Result = if_else(caught, "caught", "passes")) |> kable(align = "lrrl")
+```
+
+## Is it the right surface?
+
+The three programs were written separately but share one design, so they would also share a mistake in it. As a separate test, the points and the
+fitted variogram were given to [`gstat`](https://cran.r-project.org/package=gstat), a kriging package written by other
+people and in wide use.
+
+```{r}
+#| label: tbl-gstat
+#| echo: false
+#| tbl-cap: "calcofi4r against gstat, in the map's units."
+d_gst |> filter(gstat == "as is") |> left_join(d_view, by = "key") |> transmute(Map = what, Cells = num(cells, 0), `Range of the surface` = num(range), `Largest difference, value` = sci(max_value), `Largest difference, error` = sci(max_se)) |> kable(align = "lrrrr")
+```
+
+`gstat` agrees to within `r sci(with(filter(d_gst, gstat == "as is"), max(max_value / range)))` of the range. The difference has a known
+cause: ours adds a millionth of the variogram's sill to the diagonal of the system so that it can always be solved.
+Given the same addition, `gstat` agrees to `r sci(with(filter(d_gst, gstat != "as is"), max(max_value / range)))` of the range.
+
+## What this does not show
+
+- **That the data are right.** A wrong value from a provider, or one our ingest changed, gives the same wrong map in all
+  three. That needs the provider's review and an audit against the original files.
+- **That the question was right.** R and Python run the SQL the Explorer wrote. A filter wrong there is wrong everywhere.
+- **How the variogram was fitted.** `gstat` was given our fit; it tests the kriging, not the choice of curve.
+- **The drawing.** The Explorer clips the surface at the coast and fades its last 15 km. Those change the picture, not
+  the numbers compared here.
+
+The same comparison runs on a small artificial data set in the test suites of both packages
+([R](https://github.com/CalCOFI/calcofi4r/blob/main/tests/testthat/test-interpolate.R),
+[Python](https://github.com/CalCOFI/calcofi4py/blob/main/tests/test_interpolate.py)), against numbers written by the
+Explorer's own code.
+
+## Repeat it
+
+The rasters are in [`data/verify_contour-parity/`](https://github.com/CalCOFI/workflows/tree/main/data/verify_contour-parity)
+(the Explorer's `temp_ok.tif` and so on, with `_r.tif` and `_python.tif` beside them; layers `value` and `se`). For a map of
+your own, download the Zip from the Contour view, unzip it, and in that folder:
+
+```{r}
+#| eval: false
+#| code-fold: false
+js  <- terra::rast("data/summary/contour.tif")                 # the Explorer's surface
+pts <- read.csv("data/summary/contour_points.csv")             # the points it was fitted to
+r   <- calcofi4r::cc_interpolate_rast(calcofi4r::cc_interpolate(pts, method = "ok"))   # the method, cell size and neighbours are in reproduce.R
+terra::global(abs(js - r), "max", na.rm = TRUE)
+```
+
+This page stops rendering if any of the comparisons above fails. The code that made it:
+
+**The maps, and downloading them from the Explorer**
+
+```{r}
+#| ref.label: views
+#| eval: false
+```
+
+```{r}
+#| ref.label: capture
+#| eval: false
+```
+
+**R: the points from the release, then the surface**
+
+```{r}
+#| ref.label: r-points
+#| eval: false
+```
+
+```{r}
+#| ref.label: r-surfaces
+#| eval: false
+```
+
+**Python: the same, in its own process**
+
+```{python}
+#| ref.label: py-surfaces
+#| eval: false
+```
+
+**The comparison and its limits**
+
+```{r}
+#| ref.label: compare
+#| eval: false
+```
+
+**The mistakes, and gstat**
+
+```{r}
+#| ref.label: mistakes
+#| eval: false
+```
+
+```{r}
+#| ref.label: independent
+#| eval: false
+```
+
+Versions: calcofi4r `r packageVersion("calcofi4r")`, calcofi4py `r py$calcofi4py`, gstat `r packageVersion("gstat")`, `r R.version.string`, database release `r REL`.

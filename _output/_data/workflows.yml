@@ -1,13 +1,13 @@
-generated: '2026-11-16'
-n_total: 69
-n_meta: 37
+generated: '2026-12-30'
+n_total: 72
+n_meta: 38
 categories:
 - id: ingest
   title: Ingest
   blurb: Acquire, standardize, and load a source dataset into the integrated database.
     Cards are grouped by data provider.
   layout: cards
-  count: 24
+  count: 25
   groups:
   - label: CalCOFI
     items:
@@ -35,25 +35,28 @@ categories:
       provider: calcofi
     - url: ingest_calcofi_bottle.html
       title: ingest_calcofi_bottle
-      dataset_name: CalCOFI Bottle Database
-      description: 'Hydrographic bottle data including temperature, salinity, oxygen,
-        nutrients, pigments, and C14 from CalCOFI cruises. The provider publishes
+      dataset_name: Oceanographic bottle dataset (bottle and associated 4 second averaged
+        sensor data)
+      description: 'Water samples from Niskin bottles on CalCOFI cruises since 1949:
+        temperature, salinity, oxygen, nutrients, pigments, and C14. From 1993, when
+        CTDs came into use, each bottle also carries the CTD''s sensor values averaged
+        over the 4 seconds surrounding the bottle''s closure. The provider publishes
         it as two linked files: Cast, one row per hydrographic cast (the rosette the
         bottles came up on: date, position, weather, bottom depth), and Bottle, one
-        row per bottle depth. That cast is not the CTD Cast Files dataset (calcofi_ctd-cast),
+        row per bottle depth. That cast is not the oceanographic sensor dataset (calcofi_ctd-cast),
         although both come from the same station visit.'
       coverage: 1949-02 to 2021-05
       bbox: 18.4–47.9°N, 164.1–106.0°W
       color: '#f5cad9'
       link_calcofi_org: https://calcofi.org/data/oceanographic-data/bottle-database/
-      link_data_source: https://calcofi.org/downloads/database/CalCOFI_Database_194903-202105_csv_16October2023.zip
+      link_data_source: https://web.archive.org/web/20251024132845/https://calcofi.org/downloads/database/CalCOFI_Database_194903-202105_csv_16October2023.zip
       provider: calcofi
     - url: ingest_calcofi_bottle-derived.html
       title: ingest_calcofi_bottle-derived
-      dataset_name: CalCOFI Bottle Derived Hydrographic Products
-      description: 'Hydrographic values DERIVED from the CalCOFI Bottle Database rather
-        than measured: spice (spiciness at 0 dbar) and the TEOS-10 sigma-theta at
-        every bottle with a temperature and a salinity, from the start of the record
+      dataset_name: 'Oceanographic bottle dataset: derived products'
+      description: 'Hydrographic values DERIVED from the oceanographic bottle dataset
+        rather than measured: spice (spiciness at 0 dbar) and the TEOS-10 sigma-theta
+        at every bottle with a temperature and a salinity, from the start of the record
         in 1949, computed from each bottle''s own temperature and salinity after the
         provider''s quality flags are applied; and, per bottle cast, the nitracline
         depth (where nitrate reaches 1 umol/L, interpolated between the bracketing
@@ -68,7 +71,7 @@ categories:
       provider: calcofi
     - url: ingest_calcofi_ctd-cast.html
       title: ingest_calcofi_ctd-cast
-      dataset_name: CalCOFI CTD Cast Files
+      dataset_name: Oceanographic sensor dataset (1m averaged bins)
       description: CTD downcast profiles with temperature, salinity, oxygen, fluorescence,
         and other sensors at standard depths. 1 m-binned final data for 1993-2002
         come from the SIO-CalCOFI Technical Group's own archive (J. Wilkinson), which
@@ -84,7 +87,7 @@ categories:
       provider: calcofi
     - url: ingest_calcofi_ctd-derived.html
       title: ingest_calcofi_ctd-derived
-      dataset_name: CalCOFI CTD Derived Hydrographic Products
+      dataset_name: 'Oceanographic sensor dataset: derived products'
       description: 'Hydrographic products DERIVED from the CalCOFI CTD cast profiles
         rather than measured: spice (spiciness at 0 dbar, TEOS-10) and the sensor-pair
         averaged sigma-theta at every published CTD depth; and, per cast, the mixed-layer
@@ -94,8 +97,8 @@ categories:
         1.4 and 0.5 mL/L), the nitracline depth (where nitrate reaches 1 umol/L),
         the pycnocline depth (the maximum of the TEOS-10 buoyancy frequency N2, also
         published per depth), by the definitions of the CalCOFI CTD team. Computed
-        from the full-resolution 1 m bins of the CalCOFI CTD Cast Files after the
-        provider''s quality flags are applied.'
+        from the full-resolution 1 m bins of the oceanographic sensor dataset (calcofi_ctd-cast)
+        after the provider''s quality flags are applied.'
       coverage: 1993-08 to 2026-11
       bbox: 29.8–37.8°N, 126.5–117.3°W
       color: '#cfe8dc'
@@ -105,18 +108,22 @@ categories:
     - url: ingest_calcofi_dic.html
       title: ingest_calcofi_dic
       dataset_name: CalCOFI DIC
-      description: 'Discrete profile dissolved inorganic carbon (DIC) and total alkalinity
+      description: Discrete profile dissolved inorganic carbon (DIC) and total alkalinity
         (TA) from CalCOFI Niskin bottle samples, quality-controlled using WOCE flagging.
         Values on a Niskin the bottle database also carries are published once, on
-        that bottle. Values on a sample that matches no bottle cast are published
-        too, wherever the source gives the sample a depth, on the sample''s own key:
-        they are not linked to a bottle cast (the source names none), and the date
-        of most of them is month-precision only (see questions calcofi_dic_01 and
-        calcofi_dic_07).'
+        that bottle. Most source dates are the 1st or the 20th of the month, standing
+        in for the cruise, so a sample is linked to the bottle cast of its cruise
+        at its station where the date alone finds none; the date shown stays the provider's.
+        Values on a sample that matches no bottle cast are published on the sample's
+        own key (with no depth where the source gives none) and are not linked to
+        a bottle cast (see questions calcofi_dic_01 and calcofi_dic_07). Times are
+        the provider's Time_UTC; where it is 0:00:00 (most rows) no time was recorded
+        and the row shows 00:00. Quality flags are WOCE bottle codes (2 acceptable,
+        3 questionable, 4 bad, 9 not sampled).
       coverage: 1983-03 to 2021-07
       bbox: 28.1–37.0°N, 125.1–117.3°W
       color: '#ffd2bb'
-      link_calcofi_org: https://calcofi.org/data/oceanographic-data/dic/
+      link_calcofi_org: https://web.archive.org/web/20261126083128/https://calcofi.org/data/oceanographic-data/dic/
       link_data_source: https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.nodc:0301029
       provider: calcofi
     - url: ingest_calcofi_mets.html
@@ -135,7 +142,11 @@ categories:
       dataset_name: CalCOFI Lobster Phyllosoma
       description: 'Spiny lobster (Panulirus interruptus) phyllosoma larvae counts
         by developmental stage from CalCOFI net tows, 1951-2008. Source: EDI knb-lter-cce.188.4
-        (Koslow).'
+        (Koslow). The source gives each tow''s date in Pacific time with no time of
+        day, so a tow''s datetime reads 00:00 and the hour is not known. Counts are
+        the provider''s, already scaled to the whole sample where only part of it
+        was kept, so a few are fractional; the volume of water filtered (m3) is under
+        sample_measurement.'
       coverage: 1951-07 to 2009-07
       bbox: 31.8–35.1°N, 121.5–117.3°W
       color: '#e0bbf0'
@@ -171,7 +182,10 @@ categories:
         Squid eggs are Abraliopsis felis, the only squid in the region with pelagic
         eggs. Source: SWFSC''s CSV export of its CalCOFI database (Cufes.csv, linked
         to the cruise list by CruiseId); until release v2026.10.01 the same records
-        were read from NOAA CoastWatch ERDDAP erdCalCOFIcufes.'
+        were read from NOAA CoastWatch ERDDAP erdCalCOFIcufes. A sample''s position
+        is the midpoint of where the pump started and stopped; its start and stop
+        temperature, salinity, wind, pump speed and position, minutes sampled and
+        volume pumped are in sample_measurement (types cufes_*).'
       coverage: 1996-03 to 2022-04
       bbox: 29.8–54.7°N, 134.1–117.2°W
       color: '#f0e8bb'
@@ -192,23 +206,66 @@ categories:
         sea floor the net did not reach it. Egg stages 12-15 are removed at source.
         Fish larger than larval size (mostly juveniles), counted in addition to the
         larvae, are in their own table, fish. Each net''s side of a bongo pair and
-        its tow number are in ichthyo_net. MOCNESS tows are not in the source.'
-      coverage: 1951-01 to 2023-01
-      bbox: 0.0–54.4°N, 179.8–77.2°W
+        its tow number are in ichthyo_net. MOCNESS tows are not in the source. Each
+        station''s own bottom depth and bucket temperature are in sample_measurement
+        (bottom_depth_station, bucket_temperature) on the site sample, beside the
+        GEBCO seafloor_depth_m every sample carries; 228 bottom depths above 11,000
+        m, which read as line and station numbers, are left out until SWFSC corrects
+        them. Where several species codes share a taxon, obs_attribute species_code
+        keeps each code''s count. Counts per 10 m2 and per 1,000 m3 are in obs_bio
+        (density_per_10m2, density_per_1000m3). Not included: the station arrival
+        and departure times, larval lengths SWFSC removed as suspect, and market squid
+        sizes, which the source does not carry.'
+      coverage: 1951-01 to 2025-01
+      bbox: 0.0–54.3°N, 179.8–77.2°W
       color: '#cdebc6'
       link_calcofi_org: https://calcofi.org/data/marine-ecosystem-data/fish-eggs-larvae/
       link_data_source: https://www.fisheries.noaa.gov/inport/item/20691
       provider: swfsc
   - label: SIO
     items:
+    - url: ingest_sio_cetacean-sightings.html
+      title: ingest_sio_cetacean-sightings
+      dataset_name: CalCOFI Cetacean Visual Line-Transect Sightings
+      description: 'Cetacean (whale, dolphin, porpoise) sightings and the on-effort
+        visual line-transect survey segments they were made on, from quarterly CalCOFI
+        cruises, 2004-2025. The on-effort product of the Scripps Whale Acoustics Lab
+        (Hildebrand / Baumann-Pickering), quality-controlled by Michaela Alksne for
+        a density-estimation study; off-effort sightings are not included. Each effort
+        segment is published as a path (sample_track: its start, middle and end in
+        position and time, and its length) as well as the midpoint event; each sighting
+        is placed at the animal''s position by coordinate geometry from the ship''s
+        position, the angle off the bow and the reticle or recorded distance, with
+        the observer''s line of sight as its own path and the perpendicular distance,
+        radial distance, angle and Beaufort sea state as attributes. The same cruises
+        also carry the Farallon Institute''s seabird and marine mammal survey (farallon_bird-mammal),
+        run by an independent observer team: from the release that includes this dataset,
+        Farallon''s cetacean observations on the cruises this survey covers are left
+        out of farallon_bird-mammal, so a cetacean group is counted once (its seals,
+        sea lions and sea otters are kept). Behaviour (primary and other) is published
+        as the labels of the lab''s codebook (Slow travel, Feeding, Bowriding, ...);
+        a value outside the codebook is not published.'
+      coverage: 2004-07 to 2025-11
+      bbox: 29.8–44.4°N, 125.7–117.2°W
+      color: '#d6e2f0'
+      link_data_source: https://doi.org/10.5281/zenodo.25310974
+      provider: sio
     - url: ingest_sio_mesopelagic-fish.html
       title: ingest_sio_mesopelagic-fish
       dataset_name: UCSD SIO Mesopelagic Fish
-      description: Species-resolved mesopelagic fish counts (90 named species + 1
+      description: 'Species-resolved mesopelagic fish counts (90 named species + 1
         unidentified-fish catch-all) from MOHT (Matsuda-Oozeki-Hu Trawl) micronekton
         net tows, 7 CalCOFI cruises 2010-2012, all on RV New Horizon (NODC 32NM).
-        Larval-fish counts in the same source file are a separate table, not included
-        here.
+        Each tow carries the volume of water filtered, the provider''s fish per cubic
+        metre and per square metre, and the planned (target) depth, in sample_measurement;
+        a tow that caught nothing keeps the provider''s 0. Left out, and why: larval-fish
+        counts in the same source file are a separate table; the provider''s per-tow
+        notes (how a failed flowmeter or depth recorder was filled in, clock corrections,
+        one tow marked "don''t use") are text, which the database has no field for;
+        the provider''s tow numbers and station labels (e.g. "93.11" for line 93.3
+        station 110) are not yet carried, and the station is the one the tow''s position
+        falls in. All three are in the provider''s workbook (doi:10.6075/J0BZ64DH,
+        sheets "Sheet1" and "Original").'
       coverage: 2010-01 to 2012-02
       bbox: 29.8–35.0°N, 124.3–117.4°W
       color: '#bbe0f0'
@@ -217,12 +274,18 @@ categories:
     - url: ingest_sio_pic-zooplankton.html
       title: ingest_sio_pic-zooplankton
       dataset_name: SIO PIC Zooplankton Net Tows
-      description: Zooplankton net-tow sample registry from the SIO Pelagic Invertebrate
+      description: 'Zooplankton net-tow sample registry from the SIO Pelagic Invertebrate
         Collection, scoped to CalCOFI-program expeditions. Position, time, depth,
         and gear metadata per tow. Includes the historical grid (1950s-80s inshore,
         Gulf of California and Baja lines), not just the modern pattern. Biovolume
         measurements are not in the source file and are pending from the provider
-        (see Questions for Data Providers).
+        (see Questions for Data Providers). Times are the provider''s Pacific Standard
+        Time converted to UTC (+8 hours all year); a tow with no usable start time
+        (87) keeps its date at local midnight. The net''s gear code is tow_type where
+        the net type names one; mesh size, wire out and tow duration are in sample_measurement.
+        Not yet included: the net type as written, tow geometry, fixative, preservative,
+        expedition and ship name, so the two nets of one bongo tow can still look
+        alike.'
       coverage: 1939-05 to 2024-04
       bbox: 19.9–51.0°N, 164.1–107.1°W
       color: '#bbe0f0'
@@ -234,11 +297,25 @@ categories:
     - url: ingest_cce-lter_euphausiids.html
       title: ingest_cce-lter_euphausiids
       dataset_name: CCE-LTER Euphausiid Abundance
-      description: Species- and life-stage-resolved euphausiid (krill) abundance from
-        CalCOFI / CCE-LTER net tows (BTEDB export), 1951-present, one row per tow
-        x species x life stage. Supersedes the prior single-Abundance- column ingest,
-        which had no taxonomic scope (Q02, now resolved) — units remain provisional
-        pending provider confirmation (Q01).
+      description: 'Species- and life-stage-resolved euphausiid (krill) abundance
+        from CalCOFI / CCE-LTER net tows (BTEDB export), 1951-present, one row per
+        tow x species x life stage. Supersedes the prior single-Abundance- column
+        ingest, which had no taxonomic scope (Q02, now resolved) — units remain provisional
+        pending provider confirmation (Q01). Zeros are kept as the provider gives
+        them: every tow was screened for the same species, so a 0 is a recorded absence.
+        Each tow carries its end time (sample_track) and the provider''s ship name,
+        region, cruise label and station label verbatim (obs_attribute). What is left
+        out, and why: 325 tows have no cruise_key because their cruise (NORPAC 1955,
+        the autumn 1955 Paolina-T and Black Douglas surveys, the Soviet cruises of
+        1970-77 and others) is not in the SWFSC cruise list, which keys every cruise
+        in the database; 20 tows have no site_key because their station label (''45E'',
+        ''UP'', ''CL'') is not a CalCOFI station number (Q16); tow 7364 (2015-04-11)
+        is recorded at 87.25 N, 34.454 W, in the Arctic, so it is placed at its own
+        station, line 86.7 station 33 (33.89 N, 118.49 W), until the provider corrects
+        it (Q15). Each tow''s depth_max_m is the provider''s MaxDepth, likely the
+        target of a nominal 210 m tow rather than a measured depth: on 46 shallow-station
+        tows it lies below the charted seafloor, kept as given and asked of the provider
+        (Q19).'
       coverage: 1951-01 to 2019-04
       bbox: 28.0–46.6°N, 133.5–117.3°W
       color: '#d2f0bb'
@@ -259,12 +336,14 @@ categories:
     - url: ingest_cce-lter_iron.html
       title: ingest_cce-lter_iron
       dataset_name: CCE-LTER Dissolved Iron (CalCOFI Cruises)
-      description: Dissolved iron (Fe) concentrations from CalCOFI cruises in the
+      description: 'Dissolved iron (Fe) concentrations from CalCOFI cruises in the
         southern California Current System, Nov. 2002 - July 2004 (completed). Surface
         (0 m) samples collected with a pole sampler, analyzed by FeLume flow-injection
-        analysis. The source also carries total iron (no real values) and a shipboard
-        iron-addition bioassay response (Chla response to Fe+, units unconfirmed);
-        neither is released yet.
+        analysis. Times are the provider''s, in UTC. Left out of this release: the
+        22 values of the shipboard iron-addition bioassay response ("Chla response
+        to Fe+"), until the provider says what the number is (their metadata gives
+        no units or definition; question Q01), and total iron, which has no values
+        in the source.'
       coverage: 2002-11 to 2004-07
       bbox: 29.9–35.1°N, 124.3–117.3°W
       color: '#f0e0c0'
@@ -297,13 +376,20 @@ categories:
     - url: ingest_cce-lter_zoodb.html
       title: ingest_cce-lter_zoodb
       dataset_name: ZooDB Holoplankton Community
-      description: Holoplankton abundance and carbon biomass by 33 higher taxa (copepods
+      description: 'Holoplankton abundance and carbon biomass by 33 higher taxa (copepods
         to family, plus amphipods, chaetognaths, salps, pyrosomes, pteropods, ostracods,
         foraminifera, radiolaria and more) from CalCOFI net tows, 1951-2021, enumerated
         by microscopy (Ohman Lab / SIO Pelagic Invertebrate Collection). One row per
         (sample, taxon, measurement_type); unpooled tows are station-resolved, pooled
-        samples are per-cruise regional composites. Raw (uncorrected) abundance per
-        1000 m3 and per m2, plus biomass mg C/m2.
+        samples (sample_type region_pool) are per-cruise regional composites of 3-19
+        night tows, with their region, cruise label, date and tow count. Raw (uncorrected)
+        abundance per 1000 m3 and per m2, and carbon biomass per m2 and per m3, each
+        ZooDB''s own figure (until release v2026.12.09 the biomass labelled mg C/m2
+        was ZooDB''s per-m3 value). Tow times are converted from Pacific local time
+        to UTC. Left out: a pooled composite has no position, depth or time of day
+        (it spans several stations and nights), and the net-type correction factor
+        is not applied (Q03). Five taxa (Radiolaria, Foraminifera, Atlantidae, Galatheidae,
+        Gammaridea) carry a carbon biomass of 0 throughout, as ZooDB gives it (Q12).'
       coverage: 1951-03 to 2015-04
       bbox: 30.8–37.6°N, 125.8–117.3°W
       color: '#d9c2f0'
@@ -319,7 +405,12 @@ categories:
         23 bioclasses (copepod groups, euphausiids, chaetognaths, appendicularians,
         salps, doliolids, pteropods, rhizaria and more). One row per (sample, taxon,
         measurement_type); per-station tows. Source: SIO Ocean Informatics ZooScan
-        portal (Ohman Lab; interface by Marina Frants).'
+        portal (Ohman Lab; interface by Marina Frants). Tow times are UTC, converted
+        from the provider''s local_time_pst (Pacific Standard Time, UTC-8, all year);
+        the provider''s day or night call for each tow is the day_night sample measurement
+        (1 = day, 0 = night). The four classes that are not taxa (eggs, multiples,
+        nauplii, others) keep dataset-local keys with no taxon name; their class names
+        are dataset_taxon.ds_common_name.'
       coverage: 2005-07 to 2026-04
       bbox: 30.4–34.5°N, 124.0–117.8°W
       color: '#c2e8f0'
@@ -353,16 +444,22 @@ categories:
     - url: ingest_farallon_bird-mammal.html
       title: ingest_farallon_bird-mammal
       dataset_name: CalCOFI Bird & Mammal Census
-      description: Bird and mammal observations along CalCOFI (and NMFS, CPR) cruise
+      description: 'Bird and mammal observations along CalCOFI (and NMFS, CPR) cruise
         transects, 1987-present. Transect effort, counts, and species live from NOAA
         ERDDAP (CAC_FI_SBAS_tr / CAC_FI_SBAS_obs / CAC_FI_SBAS_sp); behavior lookups
         curated via CCE-LTER DataZoo 255 (PI Bill Sydeman). On CalCOFI cruises the
         Scripps Whale Acoustics Lab runs its own cetacean line-transect survey (sio_cetacean-sightings)
         with an independent observer team, so a cetacean group can be logged by both.
-        Once that survey is released, this dataset's marine-mammal observations on
-        the cruises it covers (whole cruises) are left out, so the two can be summed
-        without counting the same animals twice; birds, fish and turtles, and marine
-        mammals on other cruises, are kept.
+        Once that survey is released, this dataset''s cetacean (whale, dolphin and
+        porpoise) observations on the cruises it covers (whole cruises) are left out,
+        so the two can be summed without counting the same animals twice; seals, sea
+        lions, sea otters, birds, fish and turtles, and cetaceans on other cruises,
+        are kept. Left out by the provider''s own rule: transect bins shorter than
+        1 km, which the Farallon Institute leaves out of its analyses (274 bins holding
+        607 animals in the ERDDAP copy read for this release). An animal recorded
+        only to a group ("Unidentified Shearwater") is named at the rank the group
+        covers (the family Procellariidae), never a species. Behaviour codes 5, 6
+        and 7 are not in the provider''s code list and read "not defined by provider".'
       coverage: 1987-05 to 2022-10
       bbox: 29.8–37.8°N, 126.5–117.2°W
       color: '#f0d2e8'
@@ -378,6 +475,8 @@ categories:
         2026 (10 cruises, 671 samples). Cells are imaged, classified by an image classifier,
         and counted per taxon and per equivalent-spherical-diameter size class; taxa
         are matched to WoRMS.
+      coverage: 2022-08 to 2026-07
+      bbox: 29.8–37.8°N, 125.8–117.3°W
       color: '#bbe0f0'
       link_data_source: https://ifcb.caloos.org/timeline?dataset=calcofi-cruises-ctd
       provider: sccoos
@@ -495,12 +594,14 @@ categories:
   title: Other notebooks
   blurb: Exploratory analyses and legacy load scripts, kept for reference.
   layout: list
-  count: 27
+  count: 29
   groups:
   - label: ''
     items:
     - url: 2026-11_temperature-anomaly.html
       title: 2026-11_temperature-anomaly
+    - url: 2026-11_temperature-anomaly_2026-11-13_nov-anomalies.html
+      title: 2026-11_temperature-anomaly_2026-11-13_nov-anomalies
     - url: 2026-11_temperature-anomaly_v2026.11.09.html
       title: 2026-11_temperature-anomaly_v2026.11.09
     - url: explore_accdb_hydro-master.html
@@ -553,6 +654,8 @@ categories:
       title: load_field-labels
     - url: load_sanctuaries.html
       title: load_sanctuaries
+    - url: verify_contour-parity.html
+      title: verify_contour-parity
 dag_mermaid: |-
   graph LR
     deploy_consumers(["deploy_consumers"]):::release
@@ -575,6 +678,7 @@ dag_mermaid: |-
     ingest_cdfw_dungeness_crab(["ingest_cdfw_dungeness_crab"]):::c_ingest_cdfw_dungeness_crab
     ingest_farallon_bird_mammal(["ingest_farallon_bird_mammal"]):::c_ingest_farallon_bird_mammal
     ingest_sccoos_ifcb_ctd(["ingest_sccoos_ifcb_ctd"]):::c_ingest_sccoos_ifcb_ctd
+    ingest_sio_cetacean_sightings(["ingest_sio_cetacean_sightings"]):::c_ingest_sio_cetacean_sightings
     ingest_sio_mesopelagic_fish(["ingest_sio_mesopelagic_fish"]):::c_ingest_sio_mesopelagic_fish
     ingest_sio_pic_zooplankton(["ingest_sio_pic_zooplankton"]):::c_ingest_sio_pic_zooplankton
     ingest_spatial(["ingest_spatial"]):::ingest
@@ -610,7 +714,9 @@ dag_mermaid: |-
     ingest_swfsc_ichthyo --> ingest_cdfw_dungeness_crab
     ingest_swfsc_ichthyo --> ingest_farallon_bird_mammal
     ingest_calcofi_ctd_cast --> ingest_farallon_bird_mammal
+    ingest_sio_cetacean_sightings --> ingest_farallon_bird_mammal
     ingest_swfsc_ichthyo --> ingest_sccoos_ifcb_ctd
+    ingest_swfsc_ichthyo --> ingest_sio_cetacean_sightings
     ingest_swfsc_ichthyo --> ingest_sio_mesopelagic_fish
     ingest_swfsc_ichthyo --> ingest_sio_pic_zooplankton
     ingest_swfsc_ichthyo --> ingest_swfsc_cufes
@@ -644,6 +750,7 @@ dag_mermaid: |-
     ingest_cdfw_dungeness_crab --> release_database
     ingest_farallon_bird_mammal --> release_database
     ingest_sccoos_ifcb_ctd --> release_database
+    ingest_sio_cetacean_sightings --> release_database
     ingest_sio_mesopelagic_fish --> release_database
     ingest_sio_pic_zooplankton --> release_database
     ingest_spatial --> release_database
@@ -670,6 +777,7 @@ dag_mermaid: |-
     classDef c_ingest_cdfw_dungeness_crab fill:#f5d5b8,stroke:#00000033,color:#10161c;
     classDef c_ingest_farallon_bird_mammal fill:#f0d2e8,stroke:#00000033,color:#10161c;
     classDef c_ingest_sccoos_ifcb_ctd fill:#bbe0f0,stroke:#00000033,color:#10161c;
+    classDef c_ingest_sio_cetacean_sightings fill:#d6e2f0,stroke:#00000033,color:#10161c;
     classDef c_ingest_sio_mesopelagic_fish fill:#bbe0f0,stroke:#00000033,color:#10161c;
     classDef c_ingest_sio_pic_zooplankton fill:#bbe0f0,stroke:#00000033,color:#10161c;
     classDef ingest fill:#cdd9e5,stroke:#00000033,color:#10161c;
