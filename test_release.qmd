@@ -33,7 +33,8 @@ but **before** `latest.txt` is updated. Every `.md` query in the
 [`_queries/`](https://github.com/CalCOFI/db-query/tree/main/_queries) folder
 is rendered with its YAML defaults, executed against the just-uploaded
 release on GCS, and reported below — followed by the consumer-contract
-queries, the client packages' README examples (calcofi4r, calcofi4py) and
+queries, the client packages' README examples (calcofi4r, calcofi4py), the same
+set of tests on every public dataset, the unit tests of all the code, and
 the catalog records. If every check passes, `latest.txt` is written;
 otherwise the target fails and consumer apps keep pointing at the
 previously-promoted version.
@@ -882,6 +883,56 @@ pkg_res |>
   mutate(status_html = status_badge(status)) |>
   select(status_html, query, ms, error) |>
   DT::datatable(escape = FALSE, rownames = FALSE, colnames = c("", "package example run", "ms", "error"))
+```
+
+## Every dataset, the same tests
+
+One fixed set of tests on each public dataset, read from the objects just published
+(`calcofi4db::test_release_datasets()`): observations belong to samples, values are numbers inside their
+declared range, types and taxa are described, positions and dates are possible. Each ingest runs its own
+checks while the source is open; these ask the same of all of them, on what a reader downloads. One row per
+dataset and test joins the promote gate.
+
+```{r}
+#| label: dataset_tests
+
+# failures already understood: `n_max` may only go DOWN. calcofi_mets: 189 underway samples on six cruises (2017-01 to
+# 2021-01) have a latitude or a longitude but not both in the source; no published observation uses them
+KNOWN_DATASET_FAILURES <- tibble::tribble(
+  ~dataset_key,   ~test,                           ~n_max,
+  "calcofi_mets", "no position is half missing",   189)
+t0 <- Sys.time()
+d_dataset_tests <- test_release_datasets(con_test, rp, known = KNOWN_DATASET_FAILURES)
+cat(glue("{dplyr::n_distinct(d_dataset_tests$dataset_key)} datasets, {nrow(d_dataset_tests)} tests, ",
+         "{sum(d_dataset_tests$status == 'fail')} failed\n"))
+results <- dplyr::bind_rows(results, d_dataset_tests |> dplyr::transmute(
+  query = glue("dataset: {dataset_key}, {test}"), label = "dataset-tests", status, reason = NA_character_, rows = NA_integer_,
+  ms    = as.numeric(difftime(Sys.time(), t0, units = "secs")) * 1000 / dplyr::n(),
+  error = dplyr::if_else(status == "fail", as.character(glue("{n_bad} bad: {detail}")), NA_character_)))
+d_dataset_tests |>
+  mutate(status = status_badge(status)) |>
+  DT::datatable(escape = FALSE, rownames = FALSE, filter = "top", options = list(pageLength = 9))
+```
+
+## Unit tests
+
+The unit tests of the code that builds and reads the release: `calcofi4db`, `calcofi4r`, `calcofi4py`, the
+Explorer and the ingest helpers here (`tests/testthat/`, `scripts/test_*.R`), side by side
+(`calcofi4db::run_test_suites()`, about a minute). They were run by hand until 2026-12-30, and one had been
+failing unseen since 2026-11-16. The checkouts are tested as they are on disk, as for the README examples,
+which stay in their own section above. A suite that runs no test fails.
+
+```{r}
+#| label: unit_tests
+
+d_suites <- run_test_suites(here(".."))
+print(as.data.frame(d_suites[, c("suite", "status", "n_test", "n_fail", "n_skip")]))
+results <- dplyr::bind_rows(results, d_suites |> dplyr::transmute(
+  query = glue("unit tests: {suite} ({n_test} run, {n_skip} skipped)"), label = "unit-tests", status, reason = NA_character_,
+  rows  = as.integer(n_test), ms, error = dplyr::if_else(status == "fail", detail, NA_character_)))
+d_suites |>
+  mutate(status = status_badge(status)) |>
+  DT::datatable(escape = FALSE, rownames = FALSE)
 ```
 
 ## Dataset catalog record

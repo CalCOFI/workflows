@@ -190,10 +190,16 @@ test_that("an entity's download URL serializes as <url function=\"download\"> an
 })
 
 test_that("edi_note_excluded_table records the reason under additionalMetadata", {
-  doc <- list(additionalMetadata = list(metadata = list(calcofi = list(datasetKey = "calcofi_ctd-cast"))))
-  out <- edi_note_excluded_table(doc, "obs_ctd_full", "too large")
-  expect_equal(out$additionalMetadata$metadata$calcofi$excludedTables$obs_ctd_full, "too large")
-  expect_equal(out$additionalMetadata$metadata$calcofi$datasetKey, "calcofi_ctd-cast") # untouched
+  # one block or a list of them (what build_eml() writes since calcofi4db 4.35.1): a list comes out either way
+  one <- list(metadata = list(calcofi = list(datasetKey = "calcofi_ctd-cast"))); units <- list(metadata = list(unitList = "u"))
+  for (am in list(one, list(units, one))) {
+    out <- edi_note_excluded_table(list(additionalMetadata = am), "obs_ctd_full", "too large")$additionalMetadata
+    cc  <- Filter(Negate(is.null), lapply(out, \(b) b$metadata$calcofi))
+    expect_length(cc, 1)
+    expect_equal(cc[[1]]$excludedTables$obs_ctd_full, "too large")
+    expect_equal(cc[[1]]$datasetKey, "calcofi_ctd-cast") # untouched
+  }
+  expect_equal(out[[1]], units) # the other block too
 })
 
 # ---- edi_content_hash() / edi_manifest_row() -------------------------------
