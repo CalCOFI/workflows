@@ -897,7 +897,8 @@ dataset and test joins the promote gate.
 #| label: dataset_tests
 
 # failures already understood: `n_max` may only go DOWN. calcofi_mets: 189 underway samples on six cruises (2017-01 to
-# 2021-01) have a latitude or a longitude but not both in the source; no published observation uses them
+# 2021-01) have a latitude or a longitude but not both: the provider's workbooks leave the other cell blank (Q28 in
+# metadata/calcofi/mets/questions.csv). Their 2,347 observations are published with neither coordinate
 KNOWN_DATASET_FAILURES <- tibble::tribble(
   ~dataset_key,   ~test,                           ~n_max,
   "calcofi_mets", "no position is half missing",   189)
